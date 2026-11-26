@@ -255,6 +255,21 @@ The returned HTML is inserted as-is, so a renderer must escape anything derived 
 content. Returning `null` leaves the block showing its source. Renderers are removed
 automatically when the plugin is disabled.
 
+### Theme colours
+
+The editor and the reading view both give the theme's colours as CSS variables, so a plugin's
+HTML can follow the light, dark or external theme with one stylesheet:
+
+| Variable | Colour |
+|----------|--------|
+| `--jylos-accent` | Links and what can be clicked |
+| `--jylos-muted` | Secondary text |
+| `--jylos-border` | Borders and dividers |
+| `--jylos-panel` | Headers and raised surfaces (table headers, cards) |
+
+Give a fallback, as in `var(--jylos-border, #c6c9ce)`. The colours of the built-in themes are in
+[BRAND.md](BRAND.md). Example: `DataviewRenderer.styles`.
+
 ### Editor hooks
 
 `EditorHook` has three default methods — override what you need:

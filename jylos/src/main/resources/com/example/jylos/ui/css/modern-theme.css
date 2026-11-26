@@ -759,9 +759,8 @@
 }
 
 .folder-all-notes {
-    -fx-text-fill: #8b5cf6;
-    /* Vibrant Purple */
-    color: #8b5cf6;
+    -fx-text-fill: -fx-accent;
+    color: -fx-accent;
 }
 
 .folder-expanded {
@@ -799,8 +798,9 @@
 }
 
 .graph-toolbar {
-    -fx-background-color: -fx-header-bg;
-    background-color: -fx-header-bg;
+    /* The editor header's background: the graph's header sits where a note's does. */
+    -fx-background-color: -fx-sidebar-bg;
+    background-color: -fx-sidebar-bg;
     -fx-border-color: transparent transparent -fx-fn-border-color transparent;
     border-color: transparent transparent -fx-fn-border-color transparent;
     -fx-border-width: 0 0 1 0;
@@ -2005,8 +2005,14 @@
    tighter padding; no forced height (unlike the search field) since a note title's font
    is noticeably bigger/bolder and a hard cap risks clipping descenders/ascenders. */
 .title-field {
-    -fx-padding: 2 8;
-    padding: 2px 8px;
+    -fx-padding: 0 8;
+    padding: 0 8px;
+    /* As tall as the icon buttons in its row, whatever the title's size: the editor's header
+       then stays as tall as the side panels' headers and their bottom lines meet. The title's
+       font stops growing at 20px (EditorController.applyEditorZoom), which still fits. */
+    -fx-min-height: 28px;
+    -fx-pref-height: 28px;
+    -fx-max-height: 28px;
 }
 
 /* ========================================
@@ -3782,6 +3788,9 @@
     -fx-font-size: 0.923em;
     -fx-cursor: hand;
     -fx-min-width: 30px;
+    -fx-min-height: 24px;
+    -fx-pref-height: 24px;
+    -fx-max-height: 24px;
 }
 .viewer-btn:hover {
     -fx-background-color: -fx-hover-bg;
@@ -3802,6 +3811,10 @@
     -fx-font-size: 0.923em;
     -fx-pref-width: 54px;
     -fx-max-width: 54px;
+    /* As tall as the bar's buttons: the image viewer's bar and the PDF viewer's are equally tall. */
+    -fx-min-height: 24px;
+    -fx-pref-height: 24px;
+    -fx-max-height: 24px;
     -fx-alignment: center;
 }
 .viewer-scroll {
@@ -5267,7 +5280,7 @@
     -fx-icon-folder: #b08800;
     -fx-icon-pdf: #cf222e;
     -fx-icon-image: #1a7f37;
-    -fx-icon-canvas: #8250df;
+    -fx-icon-canvas: #0e7490;
     -fx-icon-board: #0969da;
 }
 .colored-icons .icon-type-folder {

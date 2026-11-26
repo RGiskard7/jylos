@@ -10,9 +10,11 @@
       xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.example.jylos.ui.controller.GraphController">
 
+    <!-- Same padding as the editor's header, so the graph's header is as tall as the side
+         panels' headers next to it and their bottom lines meet. -->
     <HBox alignment="CENTER_LEFT" spacing="6" styleClass="graph-toolbar">
         <padding>
-            <Insets top="8" right="16" bottom="8" left="16"/>
+            <Insets top="4" right="16" bottom="4" left="16"/>
         </padding>
 
         <!-- Back and forward in the graph's tab, as in a note's header. -->

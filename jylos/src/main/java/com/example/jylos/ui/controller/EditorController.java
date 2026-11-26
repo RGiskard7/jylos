@@ -92,6 +92,12 @@ public class EditorController implements PreviewEnhancerRegistry,
 
     private static final Logger logger = LoggerConfig.getLogger(EditorController.class);
 
+    /**
+     * The title grows with the content's font up to this size, the largest that fits the header's
+     * 28px row: past it, the header would grow taller than the side panels' headers.
+     */
+    private static final double MAX_TITLE_FONT_SIZE = 20;
+
     // ── Service / state ──────────────────────────────────────────────────────
     private EventBus eventBus;
     private NoteService noteService;
@@ -1403,7 +1409,7 @@ public class EditorController implements PreviewEnhancerRegistry,
             noteContentArea.setEditorFontSize(editorFontSize);
         }
         if (noteTitleField != null) {
-            noteTitleField.setStyle("-fx-font-size: " + (editorFontSize + 2) + "px;");
+            noteTitleField.setStyle("-fx-font-size: " + Math.min(editorFontSize + 2, MAX_TITLE_FONT_SIZE) + "px;");
         }
         if (isPreviewVisible()) {
             refreshPreview(preview.lastDarkTheme());

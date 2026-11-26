@@ -260,6 +260,21 @@ El HTML devuelto se inserta tal cual, así que el renderizador debe escapar todo
 del contenido de las notas. Devolver `null` deja el bloque mostrando su código fuente. Los
 renderizadores se eliminan automáticamente al deshabilitar el plugin.
 
+### Colores del tema
+
+El editor y la vista de lectura dan los colores del tema como variables CSS, así que el HTML de
+un plugin puede seguir al tema claro, oscuro o externo con una sola hoja de estilos:
+
+| Variable | Color |
+|----------|-------|
+| `--jylos-accent` | Enlaces y lo que se puede pulsar |
+| `--jylos-muted` | Texto secundario |
+| `--jylos-border` | Bordes y separadores |
+| `--jylos-panel` | Cabeceras y superficies elevadas (cabeceras de tabla, tarjetas) |
+
+Pon un valor de reserva, como en `var(--jylos-border, #c6c9ce)`. Los colores de los temas
+incluidos están en [BRAND.md](BRAND.md). Ejemplo: `DataviewRenderer.styles`.
+
 ## Hooks de editor
 
 - `onBeforeTextInsert` transforma inserciones programáticas (diálogos de

@@ -24,6 +24,7 @@ Technical docs for Jylos. User-facing overview: [README.md](../README.md).
 | [SEARCH.md](SEARCH.md) | Advanced search syntax and architecture |
 | [WORKSPACES.md](WORKSPACES.md) | Saved workspace behaviour and persistence |
 | [VAULT_FORMAT.md](VAULT_FORMAT.md) | What a vault note holds, `.jylos/`, Obsidian compatibility and clean-up |
+| [BRAND.md](BRAND.md) | Visual identity: brand and product colours, type, icons, shape, logo, mobile |
 
 Other repo docs:
 

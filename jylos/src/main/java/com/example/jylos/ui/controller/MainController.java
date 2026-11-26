@@ -65,6 +65,7 @@ import com.example.jylos.ui.preferences.UiPreferencesStore;
 import com.example.jylos.ui.theme.UiSizeScale;
 import com.example.jylos.util.NoteAnchors;
 import com.example.jylos.util.SystemBrowser;
+import com.example.jylos.util.ThemePalette;
 import com.example.jylos.util.WikiLinkResolver;
 import com.example.jylos.workspace.Workspace;
 import com.example.jylos.workspace.WorkspaceService;
@@ -2410,13 +2411,7 @@ public class MainController {
         if (toolbarController != null && toolbarController.getToolbarHBox() != null
                 && toolbarController.getToolbarHBox().getScene() != null) {
             Scene scene = toolbarController.getToolbarHBox().getScene();
-            StringBuilder style = new StringBuilder("-fx-font-size: ").append(uiFontSize).append("px;");
-            if (uiAccentColor != null && !uiAccentColor.isBlank()) {
-                style.append(" -fx-accent: ").append(uiAccentColor).append(';')
-                     .append(" -fx-accent-hover: derive(").append(uiAccentColor).append(", -12%);")
-                     .append(" -fx-selected-bg: ").append(uiAccentColor).append(';');
-            }
-            scene.getRoot().setStyle(style.toString());
+            scene.getRoot().setStyle("-fx-font-size: " + uiFontSize + "px;" + ThemePalette.accentStyle(uiAccentColor));
             // Icons and icon buttons are sized in pixels: rescale them for this font too.
             UiSizeScale.apply(scene, uiFontSize, uiPreferences.loadIconSize(prefs).factor());
             UiNodes.setStyleClass(scene.getRoot(), "colored-icons", uiPreferences.loadColoredIcons(prefs));

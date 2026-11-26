@@ -263,6 +263,12 @@ public final class DataviewPluginTest {
                 "<pre><code class=\"language-dataviewjs\">dv.pages()</code></pre>");
         check("dataviewjs reports unsupported", js.contains("not supported"), js);
 
+        String themed = enhancer.transformHtml(context,
+                "<pre><code class=\"language-dataview\">TABLE rating\nFROM #book</code></pre>");
+        check("reading view styles take the theme's colours (CSS vars, guide values as fallback)",
+                themed.contains("var(--jylos-border") && themed.contains("var(--jylos-panel")
+                        && !themed.contains("#3a3a3a") && !themed.contains("#252525"), themed);
+
         String noQuery = "<p>plain</p>";
         check("note without queries unchanged",
                 noQuery.equals(enhancer.transformHtml(context, noQuery)), "");

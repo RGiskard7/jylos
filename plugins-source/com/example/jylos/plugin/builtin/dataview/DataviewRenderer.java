@@ -168,11 +168,15 @@ final class DataviewRenderer {
                 """;
     }
 
-    /** Styles for every element the renderer emits, injected once per preview. */
+    /**
+     * Styles for every element the renderer emits, injected once per preview. Borders, the header
+     * and muted text take the theme's colours from the reading view's CSS variables, with the
+     * built-in theme's (docs/BRAND.md) as a fallback.
+     */
     static String styles(boolean dark) {
-        String border = dark ? "#3a3a3a" : "#e2e5ea";
-        String headerBackground = dark ? "#252525" : "#f5f6f8";
-        String muted = dark ? "#9ca3af" : "#667085";
+        String border = "var(--jylos-border, " + (dark ? "#33353d" : "#c6c9ce") + ")";
+        String headerBackground = "var(--jylos-panel, " + (dark ? "#1d1e23" : "#eef0f2") + ")";
+        String muted = "var(--jylos-muted, " + (dark ? "#a4a7b0" : "#4a4d52") + ")";
         String errorBackground = dark ? "#3a2222" : "#fdf1f1";
         String errorBorder = dark ? "#7f3b3b" : "#e6b5b5";
         String errorText = dark ? "#ff8f8f" : "#b42318";

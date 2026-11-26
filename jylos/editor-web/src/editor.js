@@ -67,25 +67,25 @@ const editableCompartment = new Compartment();
 function editorHighlight(config) {
   const dark = Boolean(config?.dark);
   const palette = config?.palette || {};
-  const accent = config?.accent || palette.accent || (dark ? "#7da6ff" : "#315fbd");
-  const foreground = palette.foreground || (dark ? "#e6e6e6" : "#23252a");
-  const muted = palette.muted || (dark ? "#9ca3af" : "#667085");
-  const code = dark ? "#d7ba7d" : "#8a4b08";
+  const accent = config?.accent || palette.accent || (dark ? "#8ea0ff" : "#5563d6");
+  const foreground = palette.foreground || (dark ? "#e3e4e8" : "#1f2024");
+  const muted = palette.muted || (dark ? "#a4a7b0" : "#4a4d52");
   const string = dark ? "#a8cc8c" : "#347a37";
   const keyword = dark ? "#c792ea" : "#7c3db5";
   const number = dark ? "#f78c6c" : "#a33b20";
 
   return HighlightStyle.define([
-    { tag: tags.heading1, color: accent, fontSize: "1.35em", fontWeight: "700" },
-    { tag: tags.heading2, color: accent, fontSize: "1.22em", fontWeight: "700" },
-    { tag: tags.heading3, color: accent, fontSize: "1.12em", fontWeight: "700" },
-    { tag: tags.heading, color: accent, fontWeight: "700" },
+    // Headings in the text colour: the accent is for what can be clicked (docs/BRAND.md).
+    { tag: tags.heading1, color: foreground, fontSize: "1.35em", fontWeight: "700" },
+    { tag: tags.heading2, color: foreground, fontSize: "1.22em", fontWeight: "700" },
+    { tag: tags.heading3, color: foreground, fontSize: "1.12em", fontWeight: "700" },
+    { tag: tags.heading, color: foreground, fontWeight: "700" },
     { tag: tags.strong, color: foreground, fontWeight: "700" },
     { tag: tags.emphasis, fontStyle: "italic" },
     { tag: tags.strikethrough, textDecoration: "line-through" },
-    { tag: markContentTag, backgroundColor: dark ? "#5a4a1f" : "#fff3b0", color: foreground },
+    { tag: markContentTag, backgroundColor: dark ? "#4a3f0a" : "#fff3b0", color: dark ? "#ffe08a" : foreground },
     { tag: [tags.link, tags.url], color: accent, textDecoration: "underline" },
-    { tag: tags.monospace, color: code, fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" },
+    { tag: tags.monospace, color: foreground, fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" },
     { tag: tags.meta, color: muted },
     { tag: tags.quote, color: muted, fontStyle: "italic" },
     { tag: [tags.keyword, tags.typeName, tags.className, tags.definitionKeyword], color: keyword },
@@ -225,15 +225,15 @@ const READABLE_LINE_LENGTH_PX = 700;
 function editorTheme(config) {
   const dark = Boolean(config.dark);
   const palette = config.palette || {};
-  const accent = config.accent || palette.accent || (dark ? "#7da6ff" : "#315fbd");
-  const background = palette.background || (dark ? "#1e1e1e" : "#ffffff");
-  const foreground = palette.foreground || (dark ? "#e6e6e6" : "#23252a");
-  const muted = palette.muted || (dark ? "#9ca3af" : "#667085");
-  const panel = palette.panel || (dark ? "#292929" : "#f5f6f8");
-  const border = palette.border || (dark ? "#3b3b3b" : "#d8dce3");
+  const accent = config.accent || palette.accent || (dark ? "#8ea0ff" : "#5563d6");
+  const background = palette.background || (dark ? "#18191d" : "#fafafa");
+  const foreground = palette.foreground || (dark ? "#e3e4e8" : "#1f2024");
+  const muted = palette.muted || (dark ? "#a4a7b0" : "#4a4d52");
+  const panel = palette.panel || (dark ? "#222329" : "#e8eaed");
+  const border = palette.border || (dark ? "#33353d" : "#c6c9ce");
   const selection = palette.selection || (dark ? "#35548a" : "#b9d2ff");
-  const surface = palette.surface || (dark ? "#242424" : "#f7f9fc");
-  const codeBackground = palette.surface || (dark ? "#252525" : "#f4f5f7");
+  const surface = palette.surface || (dark ? "#1d1e23" : "#eef0f2");
+  const codeBackground = palette.surface || (dark ? "#1d1e23" : "#eef0f2");
   const readableLineLength = Boolean(config.readableLineLength);
 
   return EditorView.theme({

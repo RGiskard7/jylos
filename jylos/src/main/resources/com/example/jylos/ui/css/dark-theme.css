@@ -17,21 +17,24 @@
     -fx-font-size: 13px;
     font-size: 13px;
 
-    /* Global Variables - Dark Theme */
-    -fx-base-bg: #1e1e1e;
-    -fx-sidebar-bg: #252525;
-    -fx-header-bg: #2a2a2a;
-    -fx-accent: #5563d6;
-    -fx-accent-hover: #4755c2;
-    -fx-accent-pressed: #3946ad;
-    -fx-accent-contrast: #ffffff;
+    /* Global Variables - Dark Theme: graphite, near-neutral with a faint cool tint (docs/BRAND.md). Every text colour meets
+       WCAG AA on the base, sidebar and header backgrounds. The accent is the light indigo, for
+       text, icons and fills (with -fx-accent-contrast on top); a selected row keeps the deeper
+       indigo with white text. */
+    -fx-base-bg: #18191d;
+    -fx-sidebar-bg: #1d1e23;
+    -fx-header-bg: #222329;
+    -fx-accent: #8ea0ff;
+    -fx-accent-hover: #a3b3ff;
+    -fx-accent-pressed: #7889f0;
+    -fx-accent-contrast: #18191d;
 
-    -fx-text-main: #e0e0e0;
-    -fx-text-muted: #a0a0a0;
-    -fx-text-faint: #777777;
-    -fx-fn-border-color: #3a3a3a;
+    -fx-text-main: #e3e4e8;
+    -fx-text-muted: #a4a7b0;
+    -fx-text-faint: #868a94;
+    -fx-fn-border-color: #33353d;
 
-    -fx-hover-bg: #333333;
+    -fx-hover-bg: #2c2e35;
     -fx-hover-text: #ffffff;
 
     -fx-selected-bg: #5563d6;
@@ -47,26 +50,26 @@
     -fx-folder-open: #48bb78;
     -fx-folder-closed: #ed8936;
 
-    -fx-button-neutral-bg: #2f3540;
-    -fx-button-neutral-hover-bg: #39424f;
-    -fx-button-neutral-pressed-bg: #28303a;
-    -fx-button-border: #495666;
+    -fx-button-neutral-bg: #26272d;
+    -fx-button-neutral-hover-bg: #2c2e35;
+    -fx-button-neutral-pressed-bg: #1b1c20;
+    -fx-button-border: #3d3f48;
     -fx-button-border-hover: -fx-button-border;
-    -fx-focus-ring: rgba(85, 99, 214, 0.24);
-    -fx-accent-soft: rgba(85, 99, 214, 0.24);
+    -fx-focus-ring: rgba(142, 160, 255, 0.28);
+    -fx-accent-soft: rgba(142, 160, 255, 0.22);
 
     /* The generic controls (labels, fields, buttons, toggles, tooltips): a theme over this
        one changes them here, not by repeating rules that would also beat the specific ones. */
-    -fx-label-text: #d0d0d0;
-    -fx-input-bg: #2d2d2d;
-    -fx-input-prompt: #666666;
-    -fx-control-bg: #333333;
-    -fx-control-hover-bg: #404040;
-    -fx-control-pressed-bg: #2a2a2a;
-    -fx-control-border: #404040;
-    -fx-control-text: #e0e0e0;
-    -fx-toggle-text: #b0b0b0;
-    -fx-tooltip-bg: #404040;
+    -fx-label-text: #d6d7dc;
+    -fx-input-bg: #1f2025;
+    -fx-input-prompt: #868a94;
+    -fx-control-bg: #26272d;
+    -fx-control-hover-bg: #2c2e35;
+    -fx-control-pressed-bg: #1b1c20;
+    -fx-control-border: #3d3f48;
+    -fx-control-text: #e3e4e8;
+    -fx-toggle-text: #a4a7b0;
+    -fx-tooltip-bg: #2c2e35;
     -fx-tooltip-text: #ffffff;
 
     -fx-background-color: -fx-base-bg;
@@ -521,8 +524,8 @@
 
 .sidebar-nav-btn-selected .feather-icon,
 .sidebar-nav-btn:selected .feather-icon {
-    -fx-icon-color: white;
-    -fx-fill: white;
+    -fx-icon-color: -fx-accent-contrast;
+    -fx-fill: -fx-accent-contrast;
 }
 
 /* Sidebar TabPane: content only (header hidden) */
@@ -752,9 +755,8 @@
 }
 
 .folder-all-notes {
-    -fx-text-fill: #a78bfa;
-    /* Vibrant Purple (slightly lighter for dark) */
-    color: #a78bfa;
+    -fx-text-fill: -fx-accent;
+    color: -fx-accent;
 }
 
 .folder-expanded {
@@ -794,8 +796,9 @@
 }
 
 .graph-toolbar {
-    -fx-background-color: -fx-header-bg;
-    background-color: -fx-header-bg;
+    /* The editor header's background: the graph's header sits where a note's does. */
+    -fx-background-color: -fx-sidebar-bg;
+    background-color: -fx-sidebar-bg;
     -fx-border-color: transparent transparent -fx-fn-border-color transparent;
     border-color: transparent transparent -fx-fn-border-color transparent;
     -fx-border-width: 0 0 1 0;
@@ -1599,17 +1602,17 @@
 
 /* Highlight: letter sitting on a marker swatch (matches preview <mark>). */
 .format-toolbar .format-highlight {
-    -fx-background-color: #564a00;
-    background-color: #564a00;
-    -fx-text-fill: #ffd700;
-    color: #ffd700;
+    -fx-background-color: #4a3f0a;
+    background-color: #4a3f0a;
+    -fx-text-fill: #ffe08a;
+    color: #ffe08a;
 }
 
 .format-toolbar .format-highlight:hover {
-    -fx-background-color: #6b5d00;
-    background-color: #6b5d00;
-    -fx-text-fill: #ffd700;
-    color: #ffd700;
+    -fx-background-color: #5c4f10;
+    background-color: #5c4f10;
+    -fx-text-fill: #ffe08a;
+    color: #ffe08a;
 }
 
 /* Quote: large curly-quote glyph, nudged to sit centered. */
@@ -1629,8 +1632,8 @@
 
 /* Duplicate removed - keeping scrollable toolbar */
 .format-toolbar-inner {
-    -fx-background-color: #252525;
-    -fx-border-color: #3a3a3a transparent transparent transparent;
+    -fx-background-color: -fx-sidebar-bg;
+    -fx-border-color: -fx-fn-border-color transparent transparent transparent;
     -fx-border-width: 1 0 0 0;
     -fx-min-height: 42px;
 }
@@ -1837,12 +1840,12 @@
 }
 
 .scroll-bar .thumb {
-    -fx-background-color: #505050;
+    -fx-background-color: #42444d;
     -fx-background-radius: 10;
 }
 
 .scroll-bar .thumb:hover {
-    -fx-background-color: #606060;
+    -fx-background-color: #52545e;
 }
 
 .scroll-bar:vertical {
@@ -1941,7 +1944,14 @@
    forced height (unlike the search field) since a note title's font is noticeably
    bigger/bolder and a hard cap risks clipping descenders/ascenders. */
 .title-field {
-    -fx-padding: 2 8;
+    -fx-padding: 0 8;
+    padding: 0 8px;
+    /* As tall as the icon buttons in its row, whatever the title's size: the editor's header
+       then stays as tall as the side panels' headers and their bottom lines meet. The title's
+       font stops growing at 20px (EditorController.applyEditorZoom), which still fits. */
+    -fx-min-height: 28px;
+    -fx-pref-height: 28px;
+    -fx-max-height: 28px;
 }
 
 /* ========================================
@@ -2051,12 +2061,12 @@
    ======================================== */
 
 .separator:horizontal .line {
-    -fx-border-color: #3a3a3a;
+    -fx-border-color: -fx-fn-border-color;
     -fx-border-width: 1 0 0 0;
 }
 
 .separator:vertical .line {
-    -fx-border-color: #3a3a3a;
+    -fx-border-color: -fx-fn-border-color;
     -fx-border-width: 0 1 0 0;
 }
 
@@ -2065,14 +2075,14 @@
    ======================================== */
 
 .right-panel {
-    -fx-background-color: #252525;
-    -fx-border-color: #3a3a3a transparent transparent transparent;
+    -fx-background-color: -fx-sidebar-bg;
+    -fx-border-color: -fx-fn-border-color transparent transparent transparent;
     -fx-border-width: 0 0 0 1;
 }
 
 .panel-header {
     -fx-background-color: -fx-sidebar-bg;
-    -fx-border-color: transparent transparent #3a3a3a transparent;
+    -fx-border-color: transparent transparent -fx-fn-border-color transparent;
     -fx-border-width: 0 0 1 0;
 }
 
@@ -2085,7 +2095,7 @@
 
 .panel-close-btn {
     -fx-background-color: transparent;
-    -fx-text-fill: #888888;
+    -fx-text-fill: -fx-text-faint;
     -fx-font-size: 1.385em;
     -fx-padding: 0 4;
     -fx-cursor: hand;
@@ -2096,8 +2106,8 @@
 }
 
 .panel-close-btn:hover {
-    -fx-text-fill: #e0e0e0;
-    -fx-background-color: #404040;
+    -fx-text-fill: -fx-text-main;
+    -fx-background-color: -fx-hover-bg;
     -fx-background-radius: 4;
 }
 
@@ -2189,12 +2199,12 @@
 
 /* Info Labels in Panels */
 .info-value {
-    -fx-text-fill: #e0e0e0;
+    -fx-text-fill: -fx-text-main;
     -fx-font-size: 0.923em;
 }
 
 .info-value-small {
-    -fx-text-fill: #b0b0b0;
+    -fx-text-fill: -fx-text-muted;
     -fx-font-size: 0.846em;
 }
 
@@ -2214,8 +2224,8 @@
 
 /* Specific color overrides for toolbar buttons vs primary */
 .toolbar-btn .feather-icon {
-    -fx-icon-color: #e0e0e0;
-    -fx-fill: #e0e0e0;
+    -fx-icon-color: -fx-text-main;
+    -fx-fill: -fx-text-main;
 }
 
 .toolbar-btn:hover .feather-icon {
@@ -2418,8 +2428,8 @@
 
 .root,
 .root-container {
-    /* Slightly stronger faint text for readability in dark mode */
-    -fx-text-faint: #8a8a8a;
+    /* Faint text that still meets WCAG AA on the graphite backgrounds */
+    -fx-text-faint: #868a94;
 }
 
 .toolbar-btn,
@@ -3618,7 +3628,7 @@
 .outline-chip.outline-bold { -fx-font-weight: bold; }
 .outline-chip.outline-italic { -fx-font-family: "Helvetica Neue"; -fx-font-style: italic; }
 .outline-chip.outline-code { -fx-font-family: monospace; -fx-background-color: -fx-header-bg; }
-.outline-chip.outline-highlight { -fx-background-color: #564a00; -fx-text-fill: #ffd700; }
+.outline-chip.outline-highlight { -fx-background-color: #4a3f0a; -fx-text-fill: #ffe08a; }
 
 
 /* ════════════════════════════════════════════════════════════════════════
@@ -3649,6 +3659,9 @@
     -fx-font-size: 0.923em;
     -fx-cursor: hand;
     -fx-min-width: 30px;
+    -fx-min-height: 24px;
+    -fx-pref-height: 24px;
+    -fx-max-height: 24px;
 }
 .viewer-btn:hover {
     -fx-background-color: -fx-hover-bg;
@@ -3669,6 +3682,10 @@
     -fx-font-size: 0.923em;
     -fx-pref-width: 54px;
     -fx-max-width: 54px;
+    /* As tall as the bar's buttons: the image viewer's bar and the PDF viewer's are equally tall. */
+    -fx-min-height: 24px;
+    -fx-pref-height: 24px;
+    -fx-max-height: 24px;
     -fx-alignment: center;
 }
 .viewer-scroll {
@@ -3687,12 +3704,12 @@
     -fx-background-color: transparent;
 }
 .viewer-scroll .scroll-bar:vertical .thumb {
-    -fx-background-color: #505050;
+    -fx-background-color: #42444d;
     -fx-background-radius: 10;
     -fx-min-height: 32px;
 }
 .viewer-scroll .scroll-bar:vertical .thumb:hover {
-    -fx-background-color: #606060;
+    -fx-background-color: #52545e;
 }
 .viewer-canvas {
     -fx-background-color: -fx-base-bg;
@@ -3908,10 +3925,10 @@
 /* Lightweight Markdown rendering (canvas note/text nodes) — Text uses -fx-fill */
 .md-mini-run { -fx-fill: -fx-text-main; }
 .md-mini-heading .md-mini-run { -fx-fill: -fx-text-main; }
-.md-mini-inline-code, .md-mini-code { -fx-fill: #ce9178; }
+.md-mini-inline-code, .md-mini-code { -fx-fill: -fx-text-main; }
 .md-mini-link { -fx-fill: -fx-accent; }
 .md-mini-codeblock {
-    -fx-background-color: #2d2d2d; -fx-background-radius: 4; -fx-padding: 6 8;
+    -fx-background-color: -fx-header-bg; -fx-background-radius: 4; -fx-padding: 6 8;
 }
 .md-mini-quote {
     -fx-border-color: -fx-fn-border-color; -fx-border-width: 0 0 0 3; -fx-padding: 0 0 0 8;
@@ -4396,7 +4413,7 @@
 .update-toast-icon,
 .update-indicator {
     -fx-background-color: -fx-accent;
-    -fx-text-fill: white;
+    -fx-text-fill: -fx-accent-contrast;
     -fx-font-weight: bold;
     -fx-alignment: center;
     -fx-background-radius: 999px;
@@ -5130,7 +5147,7 @@
     -fx-icon-folder: #d4a72c;
     -fx-icon-pdf: #e5534b;
     -fx-icon-image: #57ab5a;
-    -fx-icon-canvas: #b083f0;
+    -fx-icon-canvas: #27dffc;
     -fx-icon-board: #539bf5;
 }
 .colored-icons .icon-type-folder {

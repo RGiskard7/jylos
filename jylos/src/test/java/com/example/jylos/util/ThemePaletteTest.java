@@ -103,7 +103,7 @@ class ThemePaletteTest {
         assertEquals("#d0ffe1", palette.text());
         assertEquals("#7dffb3", palette.accent());
         assertEquals("#2f7f5d", palette.border());
-        assertEquals("#1e1e1e", ThemePalette.fromStylesheets(List.of(dark)).background());
+        assertEquals("#18191d", ThemePalette.fromStylesheets(List.of(dark)).background());
     }
 
     @Test
@@ -125,5 +125,37 @@ class ThemePaletteTest {
         try (InputStream in = ThemePaletteTest.class.getResourceAsStream(path)) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
+    }
+
+    @Test
+    void textOnAnAccentIsWhiteOnADarkOneAndGraphiteOnALightOne() {
+        assertEquals("#ffffff", ThemePalette.readableOn("#5563d6"), "the light theme's indigo");
+        assertEquals("#ffffff", ThemePalette.readableOn("#7c3aed"));
+        assertEquals("#ffffff", ThemePalette.readableOn("#000000"));
+        assertEquals("#18191d", ThemePalette.readableOn("#8ea0ff"), "the dark theme's light indigo");
+        assertEquals("#18191d", ThemePalette.readableOn("#fabd2f"));
+        assertEquals("#18191d", ThemePalette.readableOn("#ffffff"));
+    }
+
+    @Test
+    void textOnSomethingThatIsNotAColourIsWhite() {
+        assertEquals("#ffffff", ThemePalette.readableOn("no es un color"));
+        assertEquals("#ffffff", ThemePalette.readableOn(""));
+        assertEquals("#ffffff", ThemePalette.readableOn(null));
+    }
+
+    @Test
+    void anAccentThePersonPicksRecoloursTheFillsAndTheTextOnThem() {
+        assertEquals(" -fx-accent: #8ea0ff; -fx-accent-hover: derive(#8ea0ff, -12%); -fx-selected-bg: #8ea0ff;"
+                + " -fx-accent-contrast: #18191d; -fx-selected-text: #18191d;", ThemePalette.accentStyle("#8ea0ff"));
+        assertEquals(" -fx-accent: #7c3aed; -fx-accent-hover: derive(#7c3aed, -12%); -fx-selected-bg: #7c3aed;"
+                + " -fx-accent-contrast: #ffffff; -fx-selected-text: #ffffff;", ThemePalette.accentStyle("#7c3aed"));
+    }
+
+    @Test
+    void noAccentPickedLeavesTheThemes() {
+        assertEquals("", ThemePalette.accentStyle(""));
+        assertEquals("", ThemePalette.accentStyle("  "));
+        assertEquals("", ThemePalette.accentStyle(null));
     }
 }

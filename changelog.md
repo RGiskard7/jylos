@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+- **Identidad visual propia:** una guía, en `docs/BRAND.md`, fija los colores de la marca y de la app, la tipografía, los iconos, la forma, el uso del logo y cómo llevarlo a una app móvil. La app la sigue:
+  - el tema oscuro es grafito, un gris casi neutro con un tinte frío, con el índigo claro como acento (enlaces, iconos, botones) y todos los textos con el contraste que pide WCAG AA;
+  - el editor, la vista de lectura y el grafo toman los colores del tema claro u oscuro, como ya hacían con un tema externo: un solo juego de colores en toda la ventana. Los enlaces y las etiquetas van en el acento; los encabezados y el código en línea, en el color del texto; el resaltado es igual en el editor, la lectura y la barra de formato. El cuadro que aparece al arrancar también toma los colores del tema;
+  - las etiquetas del grafo son cian, y nada de la interfaz es violeta: la carpeta *Todas las notas*, el icono de los lienzos (con iconos de colores) y el acento que propone Preferencias pasan al índigo o al cian.
+  - **Corregido:** con un acento elegido en Preferencias, el texto de los botones y de las filas seleccionadas sale en blanco o en oscuro, lo que se lea mejor sobre ese acento; antes era siempre blanco, y sobre un acento claro casi no se veía.
+  - **Corregido:** la cabecera de la Vista de Grafo era más alta que las de los paneles laterales y de otro tono; ahora es como la del editor, a la misma altura y con el mismo fondo, y su línea inferior sigue la de los paneles. La barra de las imágenes y la de los PDF, bajo la cabecera, miden lo mismo. Con el texto de las notas a 16 o más, la cabecera del editor (notas, tableros, lienzos, imágenes y PDF) quedaba un píxel más alta que la de los paneles laterales; ahora mide siempre lo mismo, y el título crece con el texto hasta un máximo de 20 px.
+  - En la vista previa en vivo, las viñetas de las listas van en gris (el texto secundario) en lugar del acento. Las tablas de Dataview toman los colores del tema: bordes, cabecera y texto secundario.
+  - Para plugins: el editor y la vista de lectura dan los colores del tema como variables CSS (`--jylos-accent`, `--jylos-muted`, `--jylos-border`, `--jylos-panel`); ver `docs/PLUGINS.md`.
+  - **Corregido:** el icono del cuadro de arranque y de Acerca de se veía borroso en pantallas Retina: se cargaba a 72 píxeles y la pantalla lo estiraba; ahora tiene los píxeles que pide la pantalla.
+  - Icono nuevo: la J en constelación con un degradado de menta a índigo sobre azul noche, con caras sombreadas, reflejos en un índigo que tira a violeta y nodos con brillo y un borde claro y fino, en la app, los instaladores, la web y el banner. Su fuente es `icons/app-icon.svg`.
+  - Para temas: con un tema externo, el código en línea de la vista de lectura va en el color del texto en lugar del acento. La plantilla de temas (`themes/_template`) usa el acento de Jylos.
+
 ## [2.7.0] - 2026-11-25
 
 - **Panel derecho con pestañas:** arriba, una fila de pestañas con icono, una por vista, alineada con la cabecera del editor; al pulsar una, el panel muestra solo esa vista, con su propio scroll. Si las pestañas no caben, la fila se desplaza en horizontal con la rueda. Las vistas son *Enlaces entrantes* (menciones con enlace y sin enlace), *Enlaces salientes* y las de los plugins: cada panel de plugin, como *Esquema* o *Calendario*, es una pestaña más en lugar de una sección apilada. La vista elegida se recuerda para la próxima vez, también la de un plugin. Los enlaces solo se calculan mientras una de sus vistas está a la vista.

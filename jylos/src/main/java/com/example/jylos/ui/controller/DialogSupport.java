@@ -47,7 +47,6 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Separator;
 import javafx.scene.control.TextInputDialog;
 import javafx.scene.control.Tooltip;
-import javafx.scene.image.ImageView;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.HBox;
@@ -241,9 +240,9 @@ class DialogSupport {
         UiNodes.show(accentPicker, hasCustomAccent);
         try {
             accentPicker.setValue(Color.web(
-                    hasCustomAccent ? current.accentColor() : "#7c3aed"));
+                    hasCustomAccent ? current.accentColor() : "#5563d6"));
         } catch (IllegalArgumentException ignored) {
-            accentPicker.setValue(Color.web("#7c3aed"));
+            accentPicker.setValue(Color.web("#5563d6"));
         }
         customAccentCheck.selectedProperty()
                 .addListener((obs, oldVal, newVal) -> UiNodes.show(accentPicker, newVal));
@@ -517,13 +516,7 @@ class DialogSupport {
         content.setAlignment(Pos.CENTER);
         content.getStyleClass().add("about-content");
 
-        AppIconLoader.load(72).ifPresent(img -> {
-            ImageView icon = new ImageView(img);
-            icon.setFitWidth(72);
-            icon.setFitHeight(72);
-            icon.setPreserveRatio(true);
-            content.getChildren().add(icon);
-        });
+        AppIconLoader.view(72).ifPresent(icon -> content.getChildren().add(icon));
 
         Label titleLabel = new Label(i18n("about.app_name"));
         titleLabel.getStyleClass().add("about-title");
