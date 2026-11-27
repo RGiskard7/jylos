@@ -98,14 +98,14 @@ final class PublishTemplates {
         return """
                 :root {
                   color-scheme: light dark;
-                  --bg: #ffffff;
-                  --bg-sidebar: #fafafa;
-                  --fg: #1a1a1a;
-                  --muted: #6b7280;
-                  --border: #e5e7eb;
+                  --bg: #fafafa;
+                  --bg-sidebar: #eef0f2;
+                  --fg: #1f2024;
+                  --muted: #4a4d52;
+                  --border: #c6c9ce;
                   --accent: #5563d6;
-                  --accent-bg: rgba(85, 99, 214, 0.1);
-                  --code-bg: #f4f4f5;
+                  --accent-bg: rgba(85, 99, 214, 0.18);
+                  --code-bg: #e8eaed;
                   --sidebar-width: 260px;
                   --toc-width: 220px;
                 }
@@ -116,25 +116,25 @@ final class PublishTemplates {
                    explicit dark choice apply even on a light system. */
                 @media (prefers-color-scheme: dark) {
                   :root:not([data-theme="light"]) {
-                    --bg: #16161a;
-                    --bg-sidebar: #1b1b20;
-                    --fg: #e5e5e8;
-                    --muted: #9aa0ac;
-                    --border: #2b2b31;
-                    --accent: #8b93f0;
-                    --accent-bg: rgba(139, 147, 240, 0.14);
-                    --code-bg: #202024;
+                    --bg: #18191d;
+                    --bg-sidebar: #1d1e23;
+                    --fg: #e3e4e8;
+                    --muted: #a4a7b0;
+                    --border: #33353d;
+                    --accent: #8ea0ff;
+                    --accent-bg: rgba(142, 160, 255, 0.22);
+                    --code-bg: #222329;
                   }
                 }
                 :root[data-theme="dark"] {
-                  --bg: #16161a;
-                  --bg-sidebar: #1b1b20;
-                  --fg: #e5e5e8;
-                  --muted: #9aa0ac;
-                  --border: #2b2b31;
-                  --accent: #8b93f0;
-                  --accent-bg: rgba(139, 147, 240, 0.14);
-                  --code-bg: #202024;
+                  --bg: #18191d;
+                  --bg-sidebar: #1d1e23;
+                  --fg: #e3e4e8;
+                  --muted: #a4a7b0;
+                  --border: #33353d;
+                  --accent: #8ea0ff;
+                  --accent-bg: rgba(142, 160, 255, 0.22);
+                  --code-bg: #222329;
                 }
                 * { box-sizing: border-box; }
                 body {
@@ -649,16 +649,16 @@ final class PublishTemplates {
 
                   const PALETTES = {
                     light: {
-                      bg: '#f4f4f6', node: '#5562c9', tag: '#7c3aed', ghost: '#9aa0bf',
-                      nodeRing: 'rgba(35,38,58,0.55)', link: 'rgba(58,63,112,0.30)',
-                      linkActive: 'rgba(91,33,182,0.95)', linkDim: 'rgba(58,63,112,0.07)',
-                      text: '#2a2e44', accent: '#e0723a'
+                      bg: '#fafafa', node: '#4a4d52', tag: '#0e7490', ghost: '#6b6e74',
+                      nodeRing: 'rgba(31,32,36,0.45)', link: 'rgba(31,32,36,0.22)',
+                      linkActive: 'rgba(85,99,214,0.95)', linkDim: 'rgba(31,32,36,0.06)',
+                      text: '#1f2024', accent: '#5563d6'
                     },
                     dark: {
-                      bg: '#1a1a1a', node: '#aab6da', tag: '#c39bff', ghost: '#6b7390',
-                      nodeRing: 'rgba(13,15,22,0.55)', link: 'rgba(255,255,255,0.18)',
-                      linkActive: 'rgba(234,240,255,0.95)', linkDim: 'rgba(255,255,255,0.05)',
-                      text: '#d4dcf0', accent: '#ffb066'
+                      bg: '#18191d', node: '#a4a7b0', tag: '#27dffc', ghost: '#868a94',
+                      nodeRing: 'rgba(10,11,14,0.55)', link: 'rgba(227,228,232,0.18)',
+                      linkActive: 'rgba(142,160,255,0.95)', linkDim: 'rgba(227,228,232,0.05)',
+                      text: '#e3e4e8', accent: '#8ea0ff'
                     }
                   };
 

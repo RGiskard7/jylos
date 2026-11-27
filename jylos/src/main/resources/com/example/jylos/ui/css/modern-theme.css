@@ -2556,12 +2556,6 @@
    FINAL UI PASS (CONTRAST + CONSISTENCY)
    ======================================== */
 
-.root,
-.root-container {
-    /* Slightly stronger secondary/faint text for accessibility in light mode */
-    -fx-text-faint: #767676;
-}
-
 .toolbar-btn,
 .modern-toggle-btn,
 .format-btn,
@@ -4054,7 +4048,7 @@
 /* Lightweight Markdown rendering (canvas note/text nodes) — Text uses -fx-fill */
 .md-mini-run { -fx-fill: -fx-text-main; }
 .md-mini-heading .md-mini-run { -fx-fill: -fx-text-main; }
-.md-mini-inline-code, .md-mini-code { -fx-fill: #d63384; }
+.md-mini-inline-code, .md-mini-code { -fx-fill: -fx-text-main; }
 .md-mini-link { -fx-fill: -fx-accent; }
 .md-mini-codeblock {
     -fx-background-color: #f0f0f0; -fx-background-radius: 4; -fx-padding: 6 8;

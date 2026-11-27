@@ -162,7 +162,9 @@ its links in `accent`, tags in `cyan`. Colour groups chosen by the person are th
 
 ## Mobile
 
-The same tokens and rules, with the platform's sizes:
+The full brief for the mobile app (tokens in JSON, components, Markdown, graph, app icon per
+platform) is in [es/ESTILO_MOVIL.md](es/ESTILO_MOVIL.md). In short, the same tokens and rules, with the
+platform's sizes:
 
 - **Font:** system (SF Pro on iOS, Roboto on Android). Body and note content 16–17 pt, interface
   15 pt, captions 13 pt.

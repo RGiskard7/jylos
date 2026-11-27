@@ -58,8 +58,8 @@ class GraphCanvasThemeTest {
             return new Color[] {dark, snapshot(gc).getColor(1, 1)};
         });
 
-        assertEquals(Color.web("#1a1a1a"), opaque(seen[0]));
-        assertEquals(Color.web("#f4f4f6"), opaque(seen[1]));
+        assertEquals(Color.web("#18191d"), opaque(seen[0])); // graphite base-bg (docs/BRAND.md)
+        assertEquals(Color.web("#fafafa"), opaque(seen[1])); // light base-bg
         assertTrue(!seen[0].equals(seen[1]));
     }
 

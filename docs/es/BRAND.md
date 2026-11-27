@@ -169,6 +169,9 @@ persona son la excepción.
 
 ## Móvil
 
+El encargo completo para la app móvil (tokens en JSON, componentes, Markdown, grafo, icono por
+plataforma) está en [ESTILO_MOVIL.md](ESTILO_MOVIL.md). En resumen:
+
 Las mismas variables y reglas, con los tamaños de cada plataforma:
 
 - **Fuente:** la del sistema (SF Pro en iOS, Roboto en Android). Texto y contenido de las notas a
