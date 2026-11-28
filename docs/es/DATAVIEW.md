@@ -164,7 +164,7 @@ WHERE file.mtime >= date(today) - dur("30 days")
 `default` `ifnull` `choice` `nonnull`
 `link` `elink`
 `sort` `reverse` `unique` `flat` `first` `last` `any` `all` `none`
-`list` `array` `object` `map` `filter` `reduce` `minby` `maxby`
+`list` `array` `object` `map` `filter` `reduce` `minby` `maxby` `embed`
 
 ## Consultas inline
 
@@ -174,8 +174,23 @@ Escribe `` `= expresión` `` en el texto para mostrar un valor calculado:
 Esta nota se llama `= this.file.name` y enlaza a `= length(this.file.outlinks)` más.
 ```
 
-Lo que no sea una expresión válida se deja tal cual, así que un `` `= 1 + 1` `` usado como
-texto normal nunca se altera.
+Se ve en la vista de lectura y en la vista previa en vivo del editor, donde vuelve a salir el
+código mientras el cursor está dentro. Lo que no sea una expresión válida se deja tal cual,
+así que un `` `= 1 +` `` usado como texto normal nunca se altera.
+
+## Markdown en los resultados
+
+Un valor que lleva Markdown se dibuja como en una nota: una imagen o una nota incrustada
+(`portada:: ![[portada.jpg]]`), el formato, los enlaces y las etiquetas, con el mismo aspecto
+que la vista de lectura. Las imágenes se buscan desde la nota de la consulta. El HTML escrito
+en un valor sigue siendo texto. `embed(enlace)` dibuja una nota incrustada, y
+`embed(enlace, false)`, como enlace normal; `![[Nota]]` en una expresión es un enlace
+incrustado.
+
+```
+TABLE portada, embed(file.link) AS "Resumen"
+FROM #libro
+```
 
 ## Índice y rendimiento
 

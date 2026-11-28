@@ -72,6 +72,10 @@ Dates and durations can be written without quotes: `date(2021-01-14)`, `date(som
 
 The [technical guide](https://github.com/RGiskard7/jylos/blob/main/docs/DATAVIEW.md) lists every function.
 
+## Markdown in results
+
+A value with an image or an embedded note (`cover:: ![[cover.jpg]]`), formatting or links is drawn as in the note. `embed(file.link)` shows a note embedded in the result.
+
 ## Inline queries
 
 Write `` `= expression` `` in prose to show a computed value:
@@ -79,6 +83,8 @@ Write `` `= expression` `` in prose to show a computed value:
 ```markdown
 This note is called `= this.file.name` and links to `= length(this.file.outlinks)` others.
 ```
+
+They show in the reading view and in Live Preview.
 
 ## Private notes
 

@@ -398,12 +398,13 @@ final class DqlParser {
                 advance();
                 return new Ast.Literal(token.text());
             }
-            case LINK -> {
+            case LINK, EMBED -> {
                 advance();
                 String inner = token.text();
                 String[] parts = inner.split("\\|", 2);
                 String target = parts[0].split("#", 2)[0].trim();
-                return new Ast.Literal(new Link(target, parts.length > 1 ? parts[1].trim() : target));
+                return new Ast.Literal(new Link(target, parts.length > 1 ? parts[1].trim() : target,
+                        token.type() == Type.EMBED));
             }
             case TAG -> {
                 advance();

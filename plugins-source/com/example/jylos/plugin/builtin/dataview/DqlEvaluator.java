@@ -474,6 +474,9 @@ final class DqlEvaluator {
             case "link" -> new Link(DqlValue.toDisplayString(first),
                     second == null ? null : DqlValue.toDisplayString(second));
             case "elink" -> externalLink(first, second);
+            case "embed" -> first instanceof Link link
+                    ? new Link(link.target(), link.display(), second == null || DqlValue.truthy(second))
+                    : null;
 
             case "sort" -> second == null ? sortList(first) : sortBy(first, second);
             case "list", "array" -> new ArrayList<>(arguments);

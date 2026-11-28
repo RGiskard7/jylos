@@ -15,7 +15,15 @@ import java.util.Objects;
  * @author Edu Díaz (RGiskard7)
  * @since 2.5.1
  */
-record Link(String target, String display) {
+/**
+ * @param embed whether it is drawn embedded ({@code ![[Note]]} or {@code embed(link)})
+ *              rather than as a link
+ */
+record Link(String target, String display, boolean embed) {
+
+    Link(String target, String display) {
+        this(target, display, false);
+    }
 
     Link {
         target = target == null ? "" : target.trim();

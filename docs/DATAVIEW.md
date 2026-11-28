@@ -162,7 +162,7 @@ WHERE file.mtime >= date(today) - dur("30 days")
 `default` `ifnull` `choice` `nonnull`
 `link` `elink`
 `sort` `reverse` `unique` `flat` `first` `last` `any` `all` `none`
-`list` `array` `object` `map` `filter` `reduce` `minby` `maxby`
+`list` `array` `object` `map` `filter` `reduce` `minby` `maxby` `embed`
 
 ## Inline queries
 
@@ -172,8 +172,22 @@ Write `` `= expression` `` in prose to show a computed value:
 This note is called `= this.file.name` and links to `= length(this.file.outlinks)` others.
 ```
 
-Anything that is not a valid expression is left exactly as written, so `` `= 1 + 1` ``
-used as prose is never mangled.
+It shows in the reading view and in the editor's Live Preview, where the code comes back
+while the cursor is in it. Anything that is not a valid expression is left exactly as
+written, so `` `= 1 +` `` used as prose is never mangled.
+
+## Markdown in results
+
+A value that holds Markdown is drawn as in a note: an image or an embedded note
+(`cover:: ![[cover.jpg]]`), formatting, links and tags, with the same look as the reading
+view. Images are found from the note holding the query. HTML written in a value stays text.
+`embed(link)` draws a note embedded, and `embed(link, false)` as a plain link; `![[Note]]` in
+an expression is an embedded link.
+
+```
+TABLE cover, embed(file.link) AS "Summary"
+FROM #book
+```
 
 ## Indexing and performance
 

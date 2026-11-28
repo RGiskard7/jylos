@@ -362,6 +362,18 @@ final class DqlValue {
 
     /** HTML rendering: links become anchors, lists become comma-separated anchors. */
     static String toHtml(Object value) {
+        return toHtml(value, null);
+    }
+
+    /** Characters that make a text worth drawing as Markdown rather than as plain text. */
+    private static final Pattern MARKDOWN_SIGNS = Pattern.compile("[*_`~=$!\\[\\]#<>\\n]");
+
+    /**
+     * The HTML of a value in a result. With {@code cells}, a text that holds Markdown (an
+     * embed, an image, formatting) and an embedded link are drawn by the host as the reading
+     * view draws them; HTML written in the text stays text either way.
+     */
+    static String toHtml(Object value, DataviewRenderer.Cells cells) {
         if (value == null) {
             return "";
         }
@@ -369,7 +381,14 @@ final class DqlValue {
             return raw.html();
         }
         if (value instanceof Link link) {
+            if (link.embed() && cells != null) {
+                return unwrapParagraph(cells.markdown("![[" + link.target() + "]]"));
+            }
             return link.toHtml();
+        }
+        if (value instanceof CharSequence text && cells != null && MARKDOWN_SIGNS.matcher(text).find()) {
+            String markdown = text.toString().replace("<", "&lt;").replace(">", "&gt;");
+            return unwrapParagraph(cells.markdown(markdown));
         }
         if (value instanceof Task task) {
             return task.toHtmlText();
@@ -383,7 +402,7 @@ final class DqlValue {
                 if (out.length() > 0) {
                     out.append(", ");
                 }
-                out.append(toHtml(element));
+                out.append(toHtml(element, cells));
             }
             return out.toString();
         }
@@ -395,10 +414,22 @@ final class DqlValue {
                     out.append(", ");
                 }
                 out.append(Html.escape(String.valueOf(entry.getKey())))
-                        .append(": ").append(toHtml(entry.getValue()));
+                        .append(": ").append(toHtml(entry.getValue(), cells));
             }
             return out.toString();
         }
         return Html.escape(toDisplayString(value));
+    }
+
+    /** A single paragraph loses its {@code <p>}, so a short value sits in its cell like text. */
+    private static String unwrapParagraph(String html) {
+        if (html == null) {
+            return "";
+        }
+        String trimmed = html.strip();
+        if (trimmed.startsWith("<p>") && trimmed.endsWith("</p>") && trimmed.indexOf("<p>", 3) < 0) {
+            return trimmed.substring(3, trimmed.length() - 4);
+        }
+        return trimmed;
     }
 }

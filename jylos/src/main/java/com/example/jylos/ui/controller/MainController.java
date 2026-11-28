@@ -955,7 +955,7 @@ public class MainController {
             // What plugins add to the window lives in PluginUi; what they add to the editor and
             // the reading view, in the editor.
             pluginManager = new PluginManager(noteService, folderService, tagService, eventBus, commandPalette, pluginUi,
-                    pluginUi, editorController, editorHooks, pluginUi, editorController, this::handleUiNoteOpenRequest,
+                    pluginUi, editorController, editorHooks, pluginUi, editorController.blockRenderers(), this::handleUiNoteOpenRequest,
                     this::handleUiHeadingNavigationRequest, pluginUi, pluginUi);
             pluginManager.setOpenNote(() -> tabsSupport.inSight(getCurrentNote()));
 

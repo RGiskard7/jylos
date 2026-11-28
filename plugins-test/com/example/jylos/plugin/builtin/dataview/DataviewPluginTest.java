@@ -178,6 +178,50 @@ public final class DataviewPluginTest {
         check("a column header is the expression as written", table.contains(">length(file.tasks)<"), table);
     }
 
+    /** Stands in for PluginContext.renderMarkdown: marks what it was handed. */
+    private static final DataviewRenderer.Cells MARKED = markdown -> "<md>" + markdown + "</md>";
+
+    private static void checkMarkdownCells() {
+        FakeSource vault = new FakeSource();
+        vault.add("Dune.md", "Dune", "", "---\ncover: \"![[dune.png]]\"\nplain: hello there\n"
+                + "styled: \"**bold** <img src=x onerror=alert(1)>\"\n---\n#book\n");
+        vault.add("Other.md", "Other", "", "#book\n");
+        vault.linkUp();
+        Page dune = vault.pageByTitle("Dune");
+        QueryEngine engine = new QueryEngine(vault);
+
+        String table = DataviewRenderer.render(engine.run(DqlParser.parse(
+                "TABLE WITHOUT ID cover, plain, styled FROM #book WHERE file.name = \"Dune\""), dune), MARKED);
+        check("a cell with an embed goes to the host's Markdown", table.contains("<md>![[dune.png]]</md>"), table);
+        check("a cell of plain text stays plain", table.contains(">hello there<") && !table.contains("<md>hello"),
+                table);
+        check("Markdown in a cell keeps its HTML as text", table.contains("<md>**bold** &lt;img src=x")
+                && !table.contains("<img src=x"), table);
+        String plainTable = DataviewRenderer.render(engine.run(DqlParser.parse(
+                "TABLE WITHOUT ID styled FROM #book WHERE file.name = \"Dune\""), dune));
+        check("without the host, a cell is escaped text", plainTable.contains("**bold** &lt;img")
+                && !plainTable.contains("<md>"), plainTable);
+
+        String embedded = DataviewRenderer.render(engine.run(DqlParser.parse(
+                "LIST WITHOUT ID embed(file.link) WHERE file.name = \"Other\""), dune), MARKED);
+        check("embed(link) draws the note embedded", embedded.contains("<md>![[Other]]</md>"), embedded);
+        String notEmbedded = DataviewRenderer.render(engine.run(DqlParser.parse(
+                "LIST WITHOUT ID embed(file.link, false) WHERE file.name = \"Other\""), dune), MARKED);
+        check("embed(link, false) is the plain link", !notEmbedded.contains("<md>")
+                && notEmbedded.contains("jylos://open-note/Other"), notEmbedded);
+        Object literal = new DqlEvaluator(vault, dune).evaluate(DqlParser.parseExpression("![[Other]]"),
+                DqlEvaluator.Row.of(dune));
+        check("![[link]] in an expression is an embedded link", literal instanceof Link link && link.embed()
+                && "Other".equals(link.target()), String.valueOf(literal));
+
+        DataviewRunner runner = new DataviewRunner(vault);
+        String inline = runner.renderInline("= this.file.name", dune, MARKED);
+        check("an inline query renders for Live Preview", inline != null && inline.contains("Dune")
+                && inline.contains("dataview-inline"), String.valueOf(inline));
+        check("a span that is not an expression is left as code", runner.renderInline("= 1 +", dune, MARKED) == null,
+                String.valueOf(runner.renderInline("= 1 +", dune, MARKED)));
+    }
+
     private static void check(String name, boolean condition, String detail) {
         if (condition) {
             passed++;
@@ -398,6 +442,9 @@ public final class DataviewPluginTest {
 
         System.out.println("\n-- expression syntax (lambdas, operators, dates) --");
         checkExpressionSyntax(source, dune);
+
+        System.out.println("\n-- Markdown in results, through the host --");
+        checkMarkdownCells();
 
         System.out.println("\n========================================");
         System.out.println("passed: " + passed + "   failed: " + failed);

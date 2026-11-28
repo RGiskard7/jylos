@@ -19,6 +19,7 @@ import com.example.jylos.service.NoteService;
 import com.example.jylos.service.TagService;
 import com.example.jylos.ui.UiDialogs;
 import com.example.jylos.ui.components.CommandPalette;
+import com.example.jylos.util.NoteMarkdown;
 
 import javafx.application.Platform;
 import javafx.concurrent.Task;
@@ -799,6 +800,45 @@ public class PluginContext {
         if (editorBlockRendererRegistry != null) {
             editorBlockRendererRegistry.registerEditorBlockRenderer(pluginId, language, renderer);
         }
+    }
+
+    /**
+     * Registers an {@link EditorInlineRenderer}: in the editor's Live Preview, inline code
+     * that starts with {@code prefix} (such as {@code `= this.file.name`} for {@code "="})
+     * shows the returned HTML while the cursor is elsewhere, and its source while it is in.
+     * {@link #unregisterEditorBlockRenderers()} removes it too.
+     *
+     * @param prefix   what the code must start with, after its backticks (e.g. {@code "="})
+     * @param renderer the renderer implementation
+     * @since 2.8.0
+     */
+    public void registerEditorInlineRenderer(String prefix, EditorInlineRenderer renderer) {
+        if (editorBlockRendererRegistry != null) {
+            editorBlockRendererRegistry.registerEditorInlineRenderer(pluginId, prefix, renderer);
+        }
+    }
+
+    /**
+     * The HTML the reading view draws for {@code markdown} written in {@code source}:
+     * formatting, {@code #tags}, links to the vault's notes, embedded notes and images,
+     * found from that note. For a plugin to draw Markdown inside its own output (a table
+     * cell, a card) as the page around it does.
+     *
+     * <p>What plugins add to the reading view (query blocks, diagrams) is not run on it,
+     * so a result cannot contain itself; embedded notes are drawn up to a few levels deep
+     * and an embed that leads back to a note already shown becomes a short notice. Raw HTML
+     * in the Markdown passes through, as in the reading view, where the page's
+     * Content-Security-Policy keeps script from running: escape anything that must stay
+     * text before handing it over.</p>
+     *
+     * @param markdown the text (may be {@code null}, giving {@code ""})
+     * @param source   the note it is written in, or {@code null}
+     * @param darkTheme whether the page it goes into is dark, for the colour of emoji
+     * @return the body HTML, without a page around it
+     * @since 2.8.0
+     */
+    public String renderMarkdown(String markdown, Note source, boolean darkTheme) {
+        return NoteMarkdown.renderBody(noteService, markdown, source, darkTheme);
     }
 
     /** Removes every editor block renderer registered by this plugin (safe from {@code shutdown()}). */

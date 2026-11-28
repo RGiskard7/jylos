@@ -24,6 +24,8 @@ final class DqlLexer {
 
     enum Type {
         IDENT, NUMBER, STRING, LINK, TAG, OPERATOR,
+        /** {@code ![[Note]]}: a link drawn embedded; the token is what is inside the brackets. */
+        EMBED,
         /** A bare date or date shorthand inside {@code date(…)}; the token is the whole call. */
         DATE,
         /** A bare duration inside {@code dur(…)}; the token is the whole call. */
@@ -134,6 +136,10 @@ final class DqlLexer {
         }
         if (c == '[' && peekIs(position + 1, '[')) {
             return token(Type.LINK, readLink(), start);
+        }
+        if (c == '!' && peekIs(position + 1, '[') && peekIs(position + 2, '[')) {
+            position++;
+            return token(Type.EMBED, readLink(), start);
         }
         if (c == '#') {
             return token(Type.TAG, readTag(), start);

@@ -34,9 +34,17 @@ final class DataviewEnhancer implements PreviewEnhancer {
     private final PageSource index;
     private final DataviewRunner runner;
 
+    private final DataviewRenderer.CellsFor cellsFor;
+
     DataviewEnhancer(PageSource index, DataviewRunner runner) {
+        this(index, runner, null);
+    }
+
+    /** @param cellsFor draws Markdown in results as the page does; {@code null} keeps it as text */
+    DataviewEnhancer(PageSource index, DataviewRunner runner, DataviewRenderer.CellsFor cellsFor) {
         this.index = index;
         this.runner = runner;
+        this.cellsFor = cellsFor;
     }
 
     @Override
@@ -62,12 +70,12 @@ final class DataviewEnhancer implements PreviewEnhancer {
         boolean rendered = false;
 
         if (hasBlock) {
-            String replaced = replaceBlocks(result, currentPage);
+            String replaced = replaceBlocks(result, currentPage, cells(context));
             rendered = !replaced.equals(result);
             result = replaced;
         }
         if (hasInline) {
-            String replaced = replaceInline(result, currentPage);
+            String replaced = replaceInline(result, currentPage, cells(context));
             rendered |= !replaced.equals(result);
             result = replaced;
         }
@@ -75,7 +83,12 @@ final class DataviewEnhancer implements PreviewEnhancer {
         return rendered ? DataviewRenderer.styles(context != null && context.darkTheme()) + result : result;
     }
 
-    private String replaceBlocks(String html, Page currentPage) {
+    private DataviewRenderer.Cells cells(PreviewContext context) {
+        return cellsFor == null ? null
+                : cellsFor.of(context == null ? null : context.note(), context != null && context.darkTheme());
+    }
+
+    private String replaceBlocks(String html, Page currentPage, DataviewRenderer.Cells cells) {
         Matcher matcher = BLOCK.matcher(html);
         StringBuilder out = new StringBuilder();
         while (matcher.find()) {
@@ -85,29 +98,22 @@ final class DataviewEnhancer implements PreviewEnhancer {
                     ? DataviewRenderer.renderError(
                             "JavaScript queries (dataviewjs) are not supported — use a "
                                     + "dataview query block instead.", query)
-                    : runner.render(query, currentPage);
+                    : runner.render(query, currentPage, cells);
             matcher.appendReplacement(out, Matcher.quoteReplacement(replacement));
         }
         matcher.appendTail(out);
         return out.toString();
     }
 
-    private String replaceInline(String html, Page currentPage) {
+    private String replaceInline(String html, Page currentPage, DataviewRenderer.Cells cells) {
         Matcher matcher = INLINE.matcher(html);
         StringBuilder out = new StringBuilder();
         while (matcher.find()) {
             String expression = Html.unescape(matcher.group(1)).trim();
-            String replacement;
-            try {
-                Ast.Expr parsed = DqlParser.parseExpression(expression);
-                Object value = new DqlEvaluator(index, currentPage)
-                        .evaluate(parsed, DqlEvaluator.Row.of(currentPage));
-                replacement = "<span class=\"dataview-inline\">" + DqlValue.toHtml(value) + "</span>";
-            } catch (RuntimeException e) {
-                // Leave anything that is not a valid expression exactly as the reader
-                // wrote it: `= 1 + 1` in prose is far more likely than a broken query.
-                replacement = matcher.group(0);
-            }
+            // Anything that is not a valid expression stays exactly as the reader wrote it:
+            // `= 1 +` in prose is far more likely than a broken query.
+            String rendered = runner.renderInline("= " + expression, currentPage, cells);
+            String replacement = rendered != null ? rendered : matcher.group(0);
             matcher.appendReplacement(out, Matcher.quoteReplacement(replacement));
         }
         matcher.appendTail(out);

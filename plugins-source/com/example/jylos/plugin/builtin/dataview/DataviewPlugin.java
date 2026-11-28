@@ -42,8 +42,6 @@ import com.example.jylos.plugin.PluginI18n;
  * <ul>
  *   <li><b>{@code dataviewjs}</b> — arbitrary JavaScript queries would need a scripting
  *       surface the host does not expose; such blocks render an explanatory notice.</li>
- *   <li><b>Rendering inside a block</b> — a query result is a table, list or task list;
- *       arbitrary Markdown inside a result cell is rendered as inline formatting only.</li>
  * </ul>
  *
  * @author Edu Díaz (RGiskard7)
@@ -96,8 +94,13 @@ public class DataviewPlugin implements Plugin {
         this.index = new DataviewIndex(context.getNoteService(), context.getFolderService());
 
         DataviewRunner runner = new DataviewRunner(index);
-        context.registerPreviewEnhancer(new DataviewEnhancer(index, runner));
-        context.registerEditorBlockRenderer("dataview", new DataviewBlockRenderer(runner));
+        // Markdown in results (an embedded note, an image, formatting) is drawn by the app,
+        // as the page around the query draws it.
+        DataviewRenderer.CellsFor cellsFor = (note, dark) -> markdown -> context.renderMarkdown(markdown, note, dark);
+        context.registerPreviewEnhancer(new DataviewEnhancer(index, runner, cellsFor));
+        context.registerEditorBlockRenderer("dataview", new DataviewBlockRenderer(runner, cellsFor));
+        context.registerEditorInlineRenderer("=", (note, code, dark) ->
+                runner.renderInline(code, runner.resolvePage(note), cellsFor.of(note, dark)));
         subscribeToInvalidationEvents(context);
 
         context.registerCommand("Dataview: Rebuild index",
@@ -210,7 +213,7 @@ public class DataviewPlugin implements Plugin {
               regexmatch regexreplace number string round floor ceil abs
               min max sum average date dateformat striptime dur
               default choice nonnull link elink sort reverse unique flat
-              first last any all none list array object
+              first last any all none list array object embed
               map filter reduce minby maxby, which take a function:
                 map(file.tasks, (t) => t.text)
 
@@ -220,7 +223,12 @@ public class DataviewPlugin implements Plugin {
 
             INLINE
               Write `= expression` in text to show a computed value,
-              for example `= this.file.name`.
+              for example `= this.file.name`. It shows in the reading
+              view and in Live Preview.
+
+            MARKDOWN IN RESULTS
+              A value with an image, an embed or formatting is drawn
+              as in the note: cover:: ![[cover.jpg]], embed(file.link).
 
             WHERE RESULTS APPEAR
               Both the reading-mode preview and the editor's Live Preview.

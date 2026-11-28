@@ -72,6 +72,10 @@ Las fechas y las duraciones se pueden escribir sin comillas: `date(2021-01-14)`,
 
 La [guía técnica](https://github.com/RGiskard7/jylos/blob/main/docs/es/DATAVIEW.md) recoge todas las funciones.
 
+## Markdown en los resultados
+
+Un valor con una imagen o una nota incrustada (`portada:: ![[portada.jpg]]`), formato o enlaces se dibuja como en la nota. `embed(file.link)` muestra una nota incrustada en el resultado.
+
 ## Consultas inline
 
 Escribe `` `= expresión` `` en prosa para mostrar un valor calculado:
@@ -79,6 +83,8 @@ Escribe `` `= expresión` `` en prosa para mostrar un valor calculado:
 ```markdown
 Esta nota se llama `= this.file.name` y enlaza a `= length(this.file.outlinks)` otras.
 ```
+
+Se ven en la vista de lectura y en la vista previa en vivo.
 
 ## Notas privadas
 

@@ -203,6 +203,8 @@ fichero independiente, sin `isPluginRemovable`) a cambio de disponibilidad incon
 | `registerStatusBarItem(itemId, contenido)` | Nodo en la barra de estado: se guarda el nodo para actualizarlo (p. ej. un `Label` con `setText`); el mismo `itemId` lo sustituye; se quita solo al desactivar el plugin (`removeStatusBarItem(itemId)` / `removeStatusBarItems()` para quitarlo antes) |
 | `registerEditorHook(EditorHook)` | Hooks del editor |
 | `registerEditorBlockRenderer(language, renderer)` | Renderiza un bloque cercado dentro del Live Preview del editor |
+| `registerEditorInlineRenderer(prefix, renderer)` | Renderiza el código en línea que empieza por `prefix` (como `` `= expresión` ``) dentro del Live Preview del editor |
+| `renderMarkdown(markdown, source, darkTheme)` | El HTML que dibuja la vista de lectura para un trozo de Markdown escrito en `source` (más abajo) |
 | `requestOpenNote(note)` | Pedir al shell abrir nota |
 | `requestRefreshNotes()` | Pedir refresh fan-out |
 | `publish(new NoteEvents.ExternalNoteChangesEvent(created, changed, deleted, foldersChanged, renamed))` | Decir a la app qué notas creó, cambió, movió (id antiguo a id nuevo) o borró tu plugin con los servicios. Esas escrituras pasan por el almacenamiento de la propia app, así que el vigilante de la carpeta las toma por suyas y nada en la ventana las sigue hasta refrescar: este evento hace que el explorador, las listas, las etiquetas, el grafo y la nota abierta en el editor las sigan, como un cambio hecho fuera de la app (se recarga, se sigue a su nuevo nombre o, con cambios sin guardar, se conserva con un aviso). Varios seguidos se muestran una vez, cuando paran. Publícalo cuando la escritura haya terminado, y solo si salió bien. El plugin servidor MCP lo hace en cada herramienta que escribe |
@@ -259,6 +261,37 @@ puede resumir toda la bóveda.
 El HTML devuelto se inserta tal cual, así que el renderizador debe escapar todo lo que venga
 del contenido de las notas. Devolver `null` deja el bloque mostrando su código fuente. Los
 renderizadores se eliminan automáticamente al deshabilitar el plugin.
+
+Un renderizador cuyo marcado dependa del tema sobrescribe `render(note, source, darkTheme)`;
+el `render` de dos argumentos es el que implementan los demás.
+
+`registerEditorInlineRenderer(String prefix, EditorInlineRenderer renderer)` hace lo mismo con
+el código en línea: `` `= this.file.name` `` (prefijo `=`) muestra el HTML devuelto mientras el
+cursor está en otro sitio de la línea, y su código mientras el cursor está dentro. El
+renderizador recibe el código entre las comillas invertidas, recortado y con su prefijo; se
+elimina junto con los renderizadores de bloques del plugin.
+
+### Dibujar Markdown (`renderMarkdown`)
+
+`renderMarkdown(String markdown, Note source, boolean darkTheme)` devuelve el HTML del cuerpo
+que la vista de lectura dibuja para `markdown` escrito en la nota `source`:
+- el formato y las `#etiquetas`;
+- los enlaces a las notas de la bóveda, resueltos desde `source`;
+- las notas incrustadas y las imágenes encontradas desde ella, en línea, para que el HTML
+  funcione en cualquier sitio (la vista de lectura y el Live Preview del editor).
+
+Sirve para el Markdown que va dentro de lo que dibuja un plugin, como la celda de una tabla o
+una tarjeta, para que se vea como la página que lo rodea. Dataview lo usa para dibujar las
+incrustaciones y las imágenes de sus resultados.
+
+Lo que otros plugins añaden a la vista de lectura (bloques de consulta, diagramas) no se
+aplica al resultado, así que un resultado nunca puede contenerse a sí mismo. Las notas
+incrustadas llegan a unos pocos niveles, y una incrustación que vuelve a una nota ya mostrada
+se convierte en un aviso corto.
+
+El HTML que lleve el Markdown pasa tal cual, como en la vista de lectura, cuya
+Content-Security-Policy impide que se ejecuten scripts. Escapa `<` en el texto que deba
+seguir siendo texto antes de pasarlo. `darkTheme` decide el color de los emojis.
 
 ### Colores del tema
 

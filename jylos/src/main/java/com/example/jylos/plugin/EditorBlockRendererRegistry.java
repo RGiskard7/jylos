@@ -26,4 +26,16 @@ public interface EditorBlockRendererRegistry {
      * @param pluginId the plugin whose renderers should be dropped
      */
     void unregisterEditorBlockRenderers(String pluginId);
+
+    /**
+     * Registers a renderer for inline code starting with {@code prefix}; removed with the
+     * plugin's block renderers. A shell without inline rendering ignores it.
+     *
+     * @param pluginId the registering plugin
+     * @param prefix   what the code must start with (e.g. {@code "="})
+     * @param renderer the renderer invoked for each matching span
+     * @since 2.8.0
+     */
+    default void registerEditorInlineRenderer(String pluginId, String prefix, EditorInlineRenderer renderer) {
+    }
 }

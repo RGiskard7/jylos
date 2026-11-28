@@ -1,5 +1,6 @@
 package com.example.jylos.plugin.builtin.dataview;
 
+import com.example.jylos.data.models.Note;
 import java.util.List;
 
 import com.example.jylos.plugin.builtin.dataview.QueryEngine.QueryResult;
@@ -17,14 +18,34 @@ final class DataviewRenderer {
     private DataviewRenderer() {
     }
 
+    /**
+     * Draws Markdown as the page around the result does (the host's
+     * {@code PluginContext.renderMarkdown}, for the note holding the query).
+     */
+    @FunctionalInterface
+    interface Cells {
+        String markdown(String markdown);
+    }
+
+    /** The {@link Cells} for a query written in {@code note}, in a light or dark page. */
+    @FunctionalInterface
+    interface CellsFor {
+        Cells of(Note note, boolean darkTheme);
+    }
+
     static String render(QueryResult result) {
+        return render(result, null);
+    }
+
+    /** As {@link #render(QueryResult)}, with Markdown in values drawn by {@code cells} when given. */
+    static String render(QueryResult result, Cells cells) {
         if (result.total() == 0) {
             return "<div class=\"dataview dataview-empty\">No results.</div>";
         }
         return switch (result.kind()) {
-            case TABLE -> renderTable(result);
-            case LIST -> renderList(result);
-            case TASK -> renderTasks(result);
+            case TABLE -> renderTable(result, cells);
+            case LIST -> renderList(result, cells);
+            case TASK -> renderTasks(result, cells);
         };
     }
 
@@ -38,11 +59,11 @@ final class DataviewRenderer {
 
     // ── TABLE ────────────────────────────────────────────────────────────────
 
-    private static String renderTable(QueryResult result) {
+    private static String renderTable(QueryResult result, Cells cells) {
         StringBuilder out = new StringBuilder();
         for (ResultGroup group : result.groups()) {
             if (result.grouped()) {
-                out.append(groupHeading(group, countLabel(group.rows().size())));
+                out.append(groupHeading(group, cells, countLabel(group.rows().size())));
             }
             out.append("<table class=\"dataview dataview-table\"><thead><tr>");
             for (String header : result.headers()) {
@@ -53,7 +74,7 @@ final class DataviewRenderer {
                 out.append("<tr>");
                 for (int column = 0; column < result.headers().size(); column++) {
                     Object value = column < row.values().size() ? row.values().get(column) : null;
-                    out.append("<td>").append(DqlValue.toHtml(value)).append("</td>");
+                    out.append("<td>").append(DqlValue.toHtml(value, cells)).append("</td>");
                 }
                 out.append("</tr>");
             }
@@ -64,11 +85,11 @@ final class DataviewRenderer {
 
     // ── LIST ─────────────────────────────────────────────────────────────────
 
-    private static String renderList(QueryResult result) {
+    private static String renderList(QueryResult result, Cells cells) {
         StringBuilder out = new StringBuilder();
         for (ResultGroup group : result.groups()) {
             if (result.grouped()) {
-                out.append(groupHeading(group, countLabel(group.rows().size())));
+                out.append(groupHeading(group, cells, countLabel(group.rows().size())));
             }
             out.append("<ul class=\"dataview dataview-list\">");
             for (ResultRow row : group.rows()) {
@@ -78,7 +99,7 @@ final class DataviewRenderer {
                     if (i > 0) {
                         out.append(": ");
                     }
-                    out.append(DqlValue.toHtml(values.get(i)));
+                    out.append(DqlValue.toHtml(values.get(i), cells));
                 }
                 out.append("</li>");
             }
@@ -89,10 +110,10 @@ final class DataviewRenderer {
 
     // ── TASK ─────────────────────────────────────────────────────────────────
 
-    private static String renderTasks(QueryResult result) {
+    private static String renderTasks(QueryResult result, Cells cells) {
         StringBuilder out = new StringBuilder();
         for (ResultGroup group : result.groups()) {
-            out.append(groupHeading(group, countLabel(group.rows().size())));
+            out.append(groupHeading(group, cells, countLabel(group.rows().size())));
             out.append("<ul class=\"dataview dataview-tasks\">");
             for (ResultRow row : group.rows()) {
                 Task task = row.task();
@@ -126,9 +147,9 @@ final class DataviewRenderer {
 
     // ── Shared ───────────────────────────────────────────────────────────────
 
-    private static String groupHeading(ResultGroup group, String count) {
+    private static String groupHeading(ResultGroup group, Cells cells, String count) {
         return "<div class=\"dataview-group-header\">"
-                + DqlValue.toHtml(group.key())
+                + DqlValue.toHtml(group.key(), cells)
                 + "<span class=\"dataview-group-count\">" + count + "</span></div>";
     }
 

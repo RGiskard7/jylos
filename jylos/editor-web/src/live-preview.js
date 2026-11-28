@@ -831,6 +831,55 @@ class RenderedBlockWidget extends WidgetType {
   }
 }
 
+/**
+ * The key a plugin's HTML for inline code arrives under: "inline\n" + the code between its
+ * backticks, trimmed. Shared with EditorBlockRenderSupport.inlineKey() on the Java side.
+ */
+export function inlineRenderKey(source) {
+  return `inline\n${source.replace(/^`+/, "").replace(/`+$/, "").trim()}`;
+}
+
+/** Inline code drawn as a plugin rendered it (Dataview's `= expression`), in the line's flow. */
+class RenderedInlineWidget extends WidgetType {
+  constructor(html, from) {
+    super();
+    this.html = html;
+    this.from = from;
+  }
+
+  eq(other) {
+    return this.html === other.html && this.from === other.from;
+  }
+
+  toDOM(view) {
+    const span = document.createElement("span");
+    span.className = "cm-live-inline-render";
+    // Same trust boundary as RenderedBlockWidget: the renderer escapes note content.
+    span.innerHTML = this.html;
+    span.addEventListener("mousedown", event => {
+      const anchor = event.target.closest("a");
+      if (anchor) {
+        if (event.button === 1 && followAnchor(anchor, true)) event.preventDefault();
+        return;
+      }
+      // Anywhere else shows the code, to edit it.
+      event.preventDefault();
+      placeCursorAt(view, span, this.from + 1);
+    });
+    span.addEventListener("click", event => {
+      const anchor = event.target.closest("a");
+      if (!anchor || event.button !== 0) return;
+      event.preventDefault();
+      followAnchor(anchor, event.metaKey || event.ctrlKey);
+    });
+    return span;
+  }
+
+  ignoreEvent() {
+    return false;
+  }
+}
+
 function computeBlockDecorations(state, blocks = renderedBlocks(state)) {
   const decorations = blocks.map(block => {
     const lines = state.doc.lineAt(block.to).number - state.doc.lineAt(block.from).number + 1;
@@ -1172,6 +1221,17 @@ function buildDecorations(view, layoutGeneration = 0) {
             htmlTags.push({ from: node.from, to: node.to, open: true });
           } else if (CLOSE_UNDERLINE_TAG.test(source)) {
             htmlTags.push({ from: node.from, to: node.to, open: false });
+          }
+        }
+
+        if (node.name === "InlineCode" && !revealed(state, node.from, node.to)) {
+          const html = (state.field(blockRenderField, false) || {})[inlineRenderKey(source)];
+          if (html) {
+            decorations.push(Decoration.replace({
+              widget: new RenderedInlineWidget(html, node.from)
+            }).range(node.from, node.to));
+            replacements.push({ from: node.from, to: node.to });
+            return false;
           }
         }
 

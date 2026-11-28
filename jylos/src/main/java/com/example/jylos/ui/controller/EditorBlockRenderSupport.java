@@ -21,6 +21,8 @@ import java.util.regex.Pattern;
 import com.example.jylos.config.LoggerConfig;
 import com.example.jylos.data.models.Note;
 import com.example.jylos.plugin.EditorBlockRenderer;
+import com.example.jylos.plugin.EditorBlockRendererRegistry;
+import com.example.jylos.plugin.EditorInlineRenderer;
 import com.example.jylos.util.MarkdownProcessor;
 
 /**
@@ -43,7 +45,7 @@ import com.example.jylos.util.MarkdownProcessor;
  * @author Edu Díaz (RGiskard7)
  * @since 2.5.1
  */
-final class EditorBlockRenderSupport {
+final class EditorBlockRenderSupport implements EditorBlockRendererRegistry {
 
     private static final Logger logger = LoggerConfig.getLogger(EditorBlockRenderSupport.class);
 
@@ -60,6 +62,12 @@ final class EditorBlockRenderSupport {
             Pattern.MULTILINE | Pattern.DOTALL);
 
     private final Map<String, Registration> renderersByLanguage = new ConcurrentHashMap<>();
+    /** Inline renderers by the prefix their code starts with ({@code "="}). */
+    private final Map<String, InlineRegistration> inlineRenderers = new ConcurrentHashMap<>();
+    private volatile boolean darkTheme;
+    /** Told when a plugin adds or removes a renderer, so the open note is drawn again. */
+    private volatile Runnable renderersChanged = () -> {
+    };
 
     /** Renders a note embedded on a line of its own ({@code ![[link]]}), or null to leave it as source. */
     private volatile Function<String, String> embedRenderer = link -> null;
@@ -84,6 +92,15 @@ final class EditorBlockRenderSupport {
     private record Registration(String pluginId, EditorBlockRenderer renderer) {
     }
 
+    private record InlineRegistration(String pluginId, EditorInlineRenderer renderer) {
+    }
+
+    /**
+     * Inline code on one line, between equal runs of backticks: group 2 is the code. The
+     * editor finds the same spans in its syntax tree and keys them the same way.
+     */
+    private static final Pattern INLINE_CODE = Pattern.compile("(?<!`)(`+)(?!`)(.+?)(?<!`)\\1(?!`)");
+
     void registerRenderer(String pluginId, String language, EditorBlockRenderer renderer) {
         if (pluginId == null || language == null || language.isBlank() || renderer == null) {
             return;
@@ -91,10 +108,47 @@ final class EditorBlockRenderSupport {
         renderersByLanguage.put(normalizeLanguage(language), new Registration(pluginId, renderer));
     }
 
+    void onRenderersChanged(Runnable listener) {
+        this.renderersChanged = listener != null ? listener : () -> {
+        };
+    }
+
+    @Override
+    public void registerEditorBlockRenderer(String pluginId, String language, EditorBlockRenderer renderer) {
+        registerRenderer(pluginId, language, renderer);
+        renderersChanged.run();
+    }
+
+    @Override
+    public void unregisterEditorBlockRenderers(String pluginId) {
+        unregisterRenderers(pluginId);
+        renderersChanged.run();
+    }
+
+    @Override
+    public void registerEditorInlineRenderer(String pluginId, String prefix, EditorInlineRenderer renderer) {
+        registerInlineRenderer(pluginId, prefix, renderer);
+        renderersChanged.run();
+    }
+
     void unregisterRenderers(String pluginId) {
         if (pluginId != null) {
             renderersByLanguage.values().removeIf(registration -> pluginId.equals(registration.pluginId()));
+            inlineRenderers.values().removeIf(registration -> pluginId.equals(registration.pluginId()));
         }
+    }
+
+    /** Renders inline code starting with {@code prefix}, keyed {@code "inline\n" + code}. */
+    void registerInlineRenderer(String pluginId, String prefix, EditorInlineRenderer renderer) {
+        if (pluginId == null || prefix == null || prefix.isEmpty() || renderer == null) {
+            return;
+        }
+        inlineRenderers.put(prefix, new InlineRegistration(pluginId, renderer));
+    }
+
+    /** Whether the editor is dark, told to renderers whose markup depends on it. */
+    void setDarkTheme(boolean dark) {
+        this.darkTheme = dark;
     }
 
     /** How to render a note embedded on its own line, given the link as written (without display text). */
@@ -102,9 +156,9 @@ final class EditorBlockRenderSupport {
         this.embedRenderer = renderer != null ? renderer : link -> null;
     }
 
-    /** True when no plugin claims any language, letting callers skip the work entirely. */
+    /** True when no plugin claims any language or inline prefix, letting callers skip the work entirely. */
     boolean isEmpty() {
-        return renderersByLanguage.isEmpty();
+        return renderersByLanguage.isEmpty() && inlineRenderers.isEmpty();
     }
 
     /**
@@ -174,7 +228,7 @@ final class EditorBlockRenderSupport {
                 continue;
             }
             try {
-                String html = registration.renderer().render(note, block.body());
+                String html = registration.renderer().render(note, block.body(), darkTheme);
                 if (html != null && !html.isBlank()) {
                     rendered.put(block.key(), html);
                 }
@@ -184,7 +238,73 @@ final class EditorBlockRenderSupport {
                         + "' failed for language '" + block.language() + "'", e);
             }
         }
+        renderInline(note, markdown, rendered);
         return rendered;
+    }
+
+    /** The inline code of {@code markdown}, outside fenced code, that a registered prefix claims. */
+    private void renderInline(Note note, String markdown, Map<String, String> rendered) {
+        if (inlineRenderers.isEmpty()) {
+            return;
+        }
+        for (String code : inlineCode(markdown)) {
+            String key = inlineKey(code);
+            if (rendered.containsKey(key)) {
+                continue;
+            }
+            for (Map.Entry<String, InlineRegistration> entry : inlineRenderers.entrySet()) {
+                if (!code.startsWith(entry.getKey()) || code.length() == entry.getKey().length()) {
+                    continue;
+                }
+                try {
+                    String html = entry.getValue().renderer().render(note, code, darkTheme);
+                    if (html != null && !html.isBlank()) {
+                        rendered.put(key, html);
+                    }
+                } catch (RuntimeException e) {
+                    logger.log(Level.WARNING, "Editor inline renderer '" + entry.getValue().pluginId()
+                            + "' failed for '" + entry.getKey() + "'", e);
+                }
+                break;
+            }
+        }
+    }
+
+    /** The key the editor looks an inline span up by: {@code "inline\n"} then the trimmed code. */
+    static String inlineKey(String code) {
+        return "inline\n" + (code == null ? "" : code.trim());
+    }
+
+    /** The trimmed code of every inline span outside fenced blocks, in document order. */
+    static List<String> inlineCode(String markdown) {
+        List<String> spans = new ArrayList<>();
+        if (markdown == null || markdown.indexOf('`') < 0) {
+            return spans;
+        }
+        String fence = null;
+        for (String line : markdown.split("\n", -1)) {
+            Matcher fenceMatch = FENCE_LINE.matcher(line);
+            if (fenceMatch.find()) {
+                String marker = fenceMatch.group(1);
+                if (fence == null) {
+                    fence = marker;
+                } else if (marker.charAt(0) == fence.charAt(0) && marker.length() >= fence.length()) {
+                    fence = null;
+                }
+                continue;
+            }
+            if (fence != null) {
+                continue;
+            }
+            Matcher code = INLINE_CODE.matcher(line);
+            while (code.find()) {
+                String text = code.group(2).trim();
+                if (!text.isEmpty()) {
+                    spans.add(text);
+                }
+            }
+        }
+        return spans;
     }
 
     /**
