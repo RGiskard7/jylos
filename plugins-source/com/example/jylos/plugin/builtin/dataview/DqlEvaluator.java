@@ -1,10 +1,15 @@
 package com.example.jylos.plugin.builtin.dataview;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAdjusters;
+import java.time.temporal.WeekFields;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -42,6 +47,13 @@ final class DqlEvaluator {
             merged.put(Page.normalizeKey(name), value);
             return new Row(page, merged);
         }
+    }
+
+    /**
+     * A {@code (a, b) => body} value: its parameters, its body, and the row it was written
+     * in, whose names the body still sees when the function runs elsewhere.
+     */
+    record Closure(List<String> parameters, Ast.Expr body, Row row) {
     }
 
     private final PageSource index;
@@ -85,14 +97,51 @@ final class DqlEvaluator {
         if (expression instanceof Ast.Binary binary) {
             return applyBinary(binary, row);
         }
+        if (expression instanceof Ast.Lambda lambda) {
+            return new Closure(lambda.parameters(), lambda.body(), row);
+        }
+        if (expression instanceof Ast.Invoke invoke) {
+            Object target = evaluate(invoke.target(), row);
+            if (!(target instanceof Closure closure)) {
+                throw new DqlException("Cannot call a " + DqlValue.typeName(target) + " — only a function, "
+                        + "such as (x) => x + 1, can be called");
+            }
+            return apply(closure, evaluateAll(invoke.arguments(), row));
+        }
         if (expression instanceof Ast.Call call) {
-            List<Object> arguments = new ArrayList<>(call.arguments().size());
-            for (Ast.Expr argument : call.arguments()) {
-                arguments.add(evaluate(argument, row));
+            List<Object> arguments = evaluateAll(call.arguments(), row);
+            // A name bound to a function (by FLATTEN, GROUP BY or a lambda parameter) calls it.
+            if (row.bindings().get(Page.normalizeKey(call.name())) instanceof Closure closure) {
+                return apply(closure, arguments);
             }
             return callFunction(call.name(), arguments);
         }
         throw new DqlException("Cannot evaluate expression");
+    }
+
+    private List<Object> evaluateAll(List<Ast.Expr> expressions, Row row) {
+        List<Object> values = new ArrayList<>(expressions.size());
+        for (Ast.Expr expression : expressions) {
+            values.add(evaluate(expression, row));
+        }
+        return values;
+    }
+
+    /** Runs a function value: its parameters bound to the arguments, missing ones to null. */
+    Object apply(Closure closure, List<Object> arguments) {
+        Row row = closure.row();
+        for (int i = 0; i < closure.parameters().size(); i++) {
+            row = row.bind(closure.parameters().get(i), i < arguments.size() ? arguments.get(i) : null);
+        }
+        return evaluate(closure.body(), row);
+    }
+
+    private Object apply(Object function, Object... arguments) {
+        if (!(function instanceof Closure closure)) {
+            throw new DqlException("Expected a function, such as (x) => x + 1, but got a "
+                    + DqlValue.typeName(function));
+        }
+        return apply(closure, Arrays.asList(arguments));
     }
 
     // ── Names ────────────────────────────────────────────────────────────────
@@ -168,7 +217,28 @@ final class DqlEvaluator {
             Page linked = index == null ? null : index.pageByTitle(link.target());
             return linked == null ? null : accessField(pageObject(linked), name);
         }
+        if (target instanceof LocalDate || target instanceof LocalDateTime) {
+            return dateField(target instanceof LocalDate date ? date.atStartOfDay() : (LocalDateTime) target,
+                    name.toLowerCase(Locale.ROOT));
+        }
         return null;
+    }
+
+    /** The parts of a date a query can read, as {@code file.mday.year}. */
+    private static Object dateField(LocalDateTime date, String name) {
+        return switch (name) {
+            case "year" -> (double) date.getYear();
+            case "month" -> (double) date.getMonthValue();
+            case "day" -> (double) date.getDayOfMonth();
+            case "hour" -> (double) date.getHour();
+            case "minute" -> (double) date.getMinute();
+            case "second" -> (double) date.getSecond();
+            case "millisecond" -> (double) (date.getNano() / 1_000_000);
+            case "weekday" -> (double) date.getDayOfWeek().getValue();
+            case "week" -> (double) date.get(WeekFields.ISO.weekOfWeekBasedYear());
+            case "weekyear" -> (double) date.get(WeekFields.ISO.weekBasedYear());
+            default -> null;
+        };
     }
 
     private static Object accessTaskField(Task task, String key) {
@@ -183,9 +253,20 @@ final class DqlEvaluator {
         };
     }
 
-    private static Object accessIndex(Object target, Object index) {
+    private Object accessIndex(Object target, Object index) {
         if (target == null) {
             return null;
+        }
+        if (target instanceof CharSequence text) {
+            Double position = DqlValue.asNumber(index);
+            if (position == null) {
+                return accessField(target, DqlValue.toDisplayString(index));
+            }
+            int at = position.intValue();
+            return at >= 0 && at < text.length() ? String.valueOf(text.charAt(at)) : null;
+        }
+        if (target instanceof LocalDate || target instanceof LocalDateTime) {
+            return accessField(target, DqlValue.toDisplayString(index));
         }
         if (target instanceof List<?> list) {
             Double position = DqlValue.asNumber(index);
@@ -245,7 +326,7 @@ final class DqlEvaluator {
             case "<=" -> DqlValue.compare(left, right) <= 0;
             case "+" -> add(left, right);
             case "-" -> subtract(left, right);
-            case "*" -> arithmetic(left, right, (a, b) -> a * b);
+            case "*" -> multiply(left, right);
             case "/" -> divide(left, right);
             case "%" -> arithmetic(left, right, (a, b) -> b == 0 ? Double.NaN : a % b);
             default -> throw new DqlException("Unknown operator '" + operator + "'");
@@ -263,6 +344,17 @@ final class DqlEvaluator {
             return null;
         }
         return operation.apply(a, b);
+    }
+
+    /** Numbers multiply; a text times a number repeats it, as {@code "a" * 3} is {@code "aaa"}. */
+    private static Object multiply(Object left, Object right) {
+        if (left instanceof CharSequence text && right instanceof Number times) {
+            return String.valueOf(text).repeat(Math.max(0, times.intValue()));
+        }
+        if (left instanceof Number times && right instanceof CharSequence text) {
+            return String.valueOf(text).repeat(Math.max(0, times.intValue()));
+        }
+        return arithmetic(left, right, (a, b) -> a * b);
     }
 
     private static Object divide(Object left, Object right) {
@@ -370,7 +462,7 @@ final class DqlEvaluator {
             case "sum" -> sum(arguments);
             case "average" -> average(arguments);
 
-            case "date" -> DqlValue.asDate(first);
+            case "date" -> dateOf(first);
             case "dateformat" -> formatDate(first, second);
             case "striptime" -> stripTime(first);
             case "dur" -> durationInDays(first);
@@ -383,15 +475,22 @@ final class DqlEvaluator {
                     second == null ? null : DqlValue.toDisplayString(second));
             case "elink" -> externalLink(first, second);
 
-            case "sort" -> sortList(first);
+            case "sort" -> second == null ? sortList(first) : sortBy(first, second);
+            case "list", "array" -> new ArrayList<>(arguments);
+            case "object" -> objectOf(arguments);
+            case "map" -> first == null ? null : mapList(first, second);
+            case "filter" -> first == null ? null : filterList(first, second);
+            case "reduce" -> first == null || second == null ? null : reduceList(first, second);
+            case "minby" -> first == null ? null : extremumBy(first, second, true);
+            case "maxby" -> first == null ? null : extremumBy(first, second, false);
             case "reverse" -> reverseList(first);
             case "unique" -> uniqueList(first);
             case "flat" -> flatten(first);
             case "first" -> firstOf(first);
             case "last" -> lastOf(first);
-            case "any" -> anyTruthy(first);
-            case "all" -> allTruthy(first);
-            case "none" -> !anyTruthy(first);
+            case "any" -> anyOf(arguments);
+            case "all" -> allOf(arguments);
+            case "none" -> !anyOf(arguments);
 
             default -> throw new DqlException("Unknown function '" + name + "()'");
         };
@@ -641,21 +740,179 @@ final class DqlEvaluator {
         return list.isEmpty() ? null : list.get(list.size() - 1);
     }
 
-    private static boolean anyTruthy(Object value) {
-        for (Object element : DqlValue.asList(value)) {
-            if (DqlValue.truthy(element)) {
+    /**
+     * {@code any(list)}, {@code any(list, (x) => test)} or {@code any(a, b, …)}: whether one
+     * of them is true. {@code all} and {@code none} read their arguments the same way.
+     */
+    private boolean anyOf(List<Object> arguments) {
+        for (Object value : truthTargets(arguments)) {
+            if (DqlValue.truthy(value)) {
                 return true;
             }
         }
         return false;
     }
 
-    private static boolean allTruthy(Object value) {
-        for (Object element : DqlValue.asList(value)) {
-            if (!DqlValue.truthy(element)) {
+    private boolean allOf(List<Object> arguments) {
+        for (Object value : truthTargets(arguments)) {
+            if (!DqlValue.truthy(value)) {
                 return false;
             }
         }
         return true;
+    }
+
+    private List<Object> truthTargets(List<Object> arguments) {
+        if (arguments.size() == 1) {
+            return DqlValue.asList(arguments.get(0));
+        }
+        if (arguments.size() == 2 && arguments.get(0) instanceof List<?> list
+                && arguments.get(1) instanceof Closure test) {
+            List<Object> results = new ArrayList<>(list.size());
+            for (Object element : list) {
+                results.add(apply(test, element));
+            }
+            return results;
+        }
+        return arguments;
+    }
+
+    private Object sortBy(Object value, Object key) {
+        List<Object> sorted = new ArrayList<>(DqlValue.asList(value));
+        sorted.sort((a, b) -> DqlValue.compare(apply(key, a), apply(key, b)));
+        return sorted;
+    }
+
+    private List<Object> mapList(Object value, Object function) {
+        List<Object> mapped = new ArrayList<>();
+        for (Object element : DqlValue.asList(value)) {
+            mapped.add(apply(function, element));
+        }
+        return mapped;
+    }
+
+    private List<Object> filterList(Object value, Object test) {
+        List<Object> kept = new ArrayList<>();
+        for (Object element : DqlValue.asList(value)) {
+            if (DqlValue.truthy(apply(test, element))) {
+                kept.add(element);
+            }
+        }
+        return kept;
+    }
+
+    /**
+     * {@code reduce(list, (acc, x) => …)} folds from the first element, skipping null
+     * elements; {@code reduce(list, "+")} folds with that operator ({@code + - * / & |}).
+     */
+    private Object reduceList(Object value, Object operation) {
+        List<Object> list = DqlValue.asList(value);
+        if (list.isEmpty()) {
+            return null;
+        }
+        Object result = list.get(0);
+        for (int i = 1; i < list.size(); i++) {
+            Object element = list.get(i);
+            if (operation instanceof Closure closure) {
+                if (element != null) {
+                    result = apply(closure, Arrays.asList(result, element));
+                }
+                continue;
+            }
+            String operator = DqlValue.toDisplayString(operation);
+            result = switch (operator) {
+                case "+" -> add(result, element);
+                case "-" -> subtract(result, element);
+                case "*" -> multiply(result, element);
+                case "/" -> divide(result, element);
+                case "&" -> DqlValue.truthy(result) && DqlValue.truthy(element);
+                case "|" -> DqlValue.truthy(result) || DqlValue.truthy(element);
+                default -> throw new DqlException("reduce(list, operator) supports '+', '-', '*', '/', '&' and '|'");
+            };
+        }
+        return result;
+    }
+
+    /**
+     * The element whose key is smallest (or largest); elements whose key is null are
+     * skipped, and when every key is null the first element is the answer.
+     */
+    private Object extremumBy(Object value, Object key, boolean smallest) {
+        List<Object> list = DqlValue.asList(value);
+        if (list.isEmpty()) {
+            return null;
+        }
+        Object best = null;
+        Object bestKey = null;
+        for (Object element : list) {
+            Object elementKey = apply(key, element);
+            if (elementKey == null) {
+                continue;
+            }
+            int order = bestKey == null ? 0 : DqlValue.compare(elementKey, bestKey);
+            if (best == null || (smallest ? order < 0 : order > 0)) {
+                best = element;
+                bestKey = elementKey;
+            }
+        }
+        return best != null ? best : list.get(0);
+    }
+
+    /** {@code object("a", 1, "b", 2)}: keys and values in turn. */
+    private static Object objectOf(List<Object> arguments) {
+        if (arguments.size() % 2 != 0) {
+            throw new DqlException("object() needs an even number of arguments: a key, then its value");
+        }
+        Map<String, Object> object = new LinkedHashMap<>();
+        for (int i = 0; i < arguments.size(); i += 2) {
+            if (!(arguments.get(i) instanceof CharSequence key)) {
+                throw new DqlException("object() keys must be text, as in object(\"a\", 1)");
+            }
+            object.put(key.toString(), arguments.get(i + 1));
+        }
+        return object;
+    }
+
+    /** {@code date(…)}: a date, a text holding one, or a shorthand such as {@code today} or {@code eom}. */
+    private static Object dateOf(Object value) {
+        if (value instanceof CharSequence text) {
+            LocalDate today = LocalDate.now();
+            switch (text.toString().trim().toLowerCase(Locale.ROOT)) {
+                case "now" -> {
+                    return LocalDateTime.now();
+                }
+                case "today" -> {
+                    return today;
+                }
+                case "yesterday" -> {
+                    return today.minusDays(1);
+                }
+                case "tomorrow" -> {
+                    return today.plusDays(1);
+                }
+                case "sow", "start-of-week" -> {
+                    return today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+                }
+                case "eow", "end-of-week" -> {
+                    return today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY)).atTime(LocalTime.MAX);
+                }
+                case "som", "start-of-month" -> {
+                    return today.withDayOfMonth(1);
+                }
+                case "eom", "end-of-month" -> {
+                    return today.with(TemporalAdjusters.lastDayOfMonth()).atTime(LocalTime.MAX);
+                }
+                case "soy", "start-of-year" -> {
+                    return today.withDayOfYear(1);
+                }
+                case "eoy", "end-of-year" -> {
+                    return today.with(TemporalAdjusters.lastDayOfYear()).atTime(LocalTime.MAX);
+                }
+                default -> {
+                    // an ordinary date, below
+                }
+            }
+        }
+        return DqlValue.asDate(value);
     }
 }

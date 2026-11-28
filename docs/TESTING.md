@@ -102,6 +102,23 @@ Rules:
 - for SQLite/filesystem parity, assert the same visible behaviour even when the
   internal persistence mechanism differs
 
+### Acceptance Benches
+
+Use when Jylos reads a format or language defined by another project, and that project
+publishes test cases with expected results.
+
+Example: `DataviewAcceptanceTest` runs the inputs and expected results of the official Dataview
+test suite (MIT, cited in `THIRD-PARTY-NOTICES.md`) against the Dataview plugin.
+
+Rules:
+
+- take only inputs and expected results, rewritten as data, never code
+- a check of the other project's internal structures is ported as the result a user sees
+- the cases not passed yet are listed by name, each with the work that will fix it; the bench
+  fails when an unlisted case fails and also when a listed case starts passing, so the list
+  only shrinks, and only on purpose
+- the bench pins its exact number of cases, so a dropped case shows
+
 ### Architecture Guard Tests
 
 Use sparingly for project rules that normal unit tests cannot express well.

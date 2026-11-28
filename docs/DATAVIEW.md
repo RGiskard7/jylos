@@ -79,7 +79,9 @@ In a `TASK` query the task's own fields resolve first: `text`, `completed`, `sta
 | `outgoing([[Note]])` | Pages `Note` links to |
 | `incoming([[Note]])` | Same as `[[Note]]` |
 
-Combine with `AND` / `OR`, negate with `-` or `NOT`, group with parentheses:
+Combine with `AND` / `OR` (also `&` / `|`), negate with `-`, `!` or `NOT`, group with
+parentheses. `AND` and `OR` bind equally and read left to right, so `#a OR #b AND #c` means
+`(#a OR #b) AND #c`; use parentheses to say otherwise:
 
 ```
 FROM (#book OR #article) AND -"archive"
@@ -101,7 +103,9 @@ Clauses may appear in any order after the projection.
 
 ## Expressions
 
-Operators: `+ - * / %`, `= != > >= < <=`, `AND OR NOT` (`&& || !`).
+Operators: `+ - * / %`, `= != > >= < <=`, `AND OR NOT` (`& | !`, `&& ||`). `AND` and `OR`
+bind equally and read left to right: `a OR b AND c` is `(a OR b) AND c`. A text times a
+number repeats it (`"ab" * 2` is `"abab"`), and `"text"[0]` is its first character.
 
 `AND` and `OR` short-circuit, so `field AND length(field) > 0` is safe on pages that lack
 the field. Comparisons are total: comparing a string to a date, or a missing field to a
@@ -110,7 +114,36 @@ number, yields a defined result rather than dropping the row with an error.
 Literals: numbers, `"strings"`, `true`/`false`/`null`, `[[links]]`, `#tags`, lists
 (`[1, 2]`) and objects (`{a: 1}`). `today`, `now`, `tomorrow` and `yesterday` are built in.
 
+Names may contain letters of any alphabet, digits, `_`, `-` and emoji: `time-played` is one
+field, while `time - played`, with spaces, is a subtraction.
+
+In a string, a backslash escapes a quote (`"say \"hi\""`) or itself (`"\\"`); before any
+other character it stays, so `"\d+"` is the regular expression `\d+`.
+
+### Functions as values
+
+`(x) => expression` is a function, for the functions that take one: `map(list, f)`,
+`filter(list, f)`, `reduce(list, f)` (also `reduce(list, "+")`), `sort(list, key)`,
+`minby(list, key)`, `maxby(list, key)`, and `any`, `all` and `none` as `any(list, test)`. It
+sees the fields of the note, and can take several arguments or none: `(a, b) => a + b`,
+`() => 1`.
+
+```
+TABLE map(file.tasks, (t) => t.text) AS "Tasks"
+WHERE any(file.tasks, (t) => !t.completed)
+```
+
 ### Dates and durations
+
+A date can be written without quotes inside `date(…)`: `date(2021-01-14)`,
+`date(2021-01-14T09:30)` or `date(2021-01)`, the first of that month. A time zone after the
+seconds (`Z`, `+02:00`, `[Europe/Madrid]`) keeps the clock time written. `date(…)` also
+takes `today`, `now`, `yesterday`, `tomorrow`, and the start or end of this week, month or
+year: `sow`/`eow`, `som`/`eom`, `soy`/`eoy` (or `start-of-week`, `end-of-month`, …). A date's
+parts are `.year`, `.month`, `.day`, `.hour`, `.minute`, `.second`, `.millisecond`,
+`.weekday` (1 is Monday), `.week` and `.weekyear`.
+
+A duration can be written without quotes too: `dur(1 week)`, `dur(4h15m)`.
 
 Durations are day counts: `date(today) - 7` and `date(today) - dur("1 week")` both mean
 seven days ago, and subtracting two dates gives the number of days between them.
@@ -129,6 +162,7 @@ WHERE file.mtime >= date(today) - dur("30 days")
 `default` `ifnull` `choice` `nonnull`
 `link` `elink`
 `sort` `reverse` `unique` `flat` `first` `last` `any` `all` `none`
+`list` `array` `object` `map` `filter` `reduce` `minby` `maxby`
 
 ## Inline queries
 
@@ -172,6 +206,11 @@ Compiles `plugins-source/` together with `plugins-test/` and runs the behavioura
 `plugins-test/com/example/jylos/plugin/builtin/dataview/DataviewPluginTest.java` (metadata
 extraction, every clause, functions, HTML escaping, the end-to-end preview transform, and
 that the editor and preview surfaces agree on the same query).
+
+`DataviewAcceptanceTest.java`, in the same folder, runs the inputs and expected results of
+the official Dataview test suite (MIT; see `THIRD-PARTY-NOTICES.md`). The cases not passed
+yet are listed by name with the work that will fix them; the bench fails when another case
+fails, or when a listed one starts passing.
 
 The host-side hooks are covered by `PreviewEnhancerTransformTest` and
 `EditorBlockRenderSupportTest` in the Maven suite, and the editor's side of the block

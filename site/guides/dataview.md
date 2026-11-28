@@ -51,11 +51,26 @@ Field names match case-insensitively, and `-`, `_` and spaces are equivalent. Va
 | `[[Note]]` | Pages that link **to** `Note` |
 | `outgoing([[Note]])` | Pages `Note` links to |
 
-Combine with `AND` / `OR`, negate with `-` or `NOT`, group with parentheses.
+Combine with `AND` / `OR` (or `&` / `|`), negate with `-` or `NOT`, group with parentheses. `AND` and `OR` bind equally and read left to right.
 
 ## Clauses
 
 `WHERE` (repeatable), `SORT expr [ASC|DESC]`, `GROUP BY expr [AS name]`, `FLATTEN list AS name`, `LIMIT n`.
+
+## Expressions
+
+Functions such as `map`, `filter`, `reduce`, `sort`, `minby` and `maxby` take a function written `(x) => …`:
+
+````markdown
+```dataview
+TABLE map(file.tasks, (t) => t.text) AS "Tasks"
+WHERE any(file.tasks, (t) => !t.completed)
+```
+````
+
+Dates and durations can be written without quotes: `date(2021-01-14)`, `date(som)` (start of this month), `dur(1 week)`. A field name may contain a dash, as in `time-played`.
+
+The [technical guide](https://github.com/RGiskard7/jylos/blob/main/docs/DATAVIEW.md) lists every function.
 
 ## Inline queries
 

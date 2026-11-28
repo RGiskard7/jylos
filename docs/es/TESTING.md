@@ -54,6 +54,23 @@ Reglas: `@TempDir`, no escribir rutas de usuario, verificar estado tras reabrir/
 
 En filesystem, comprobar que las colisiones conservan la extensión original y que un sidecar corrupto falla sin sobrescribirse. En paridad SQLite/filesystem, comprobar el mismo comportamiento visible aunque la persistencia interna sea distinta.
 
+### Bancos de aceptación
+
+Para cuando Jylos lee un formato o un lenguaje que define otro proyecto, y ese proyecto publica
+casos de prueba con su resultado esperado. Ejemplo: `DataviewAcceptanceTest` pasa al plugin
+Dataview las entradas y los resultados esperados de los tests oficiales de Dataview (MIT,
+citados en `THIRD-PARTY-NOTICES.md`).
+
+Reglas:
+
+- se toman solo las entradas y los resultados esperados, reescritos como datos, nunca código;
+- una comprobación de las estructuras internas del otro proyecto se pasa al resultado que ve
+  quien usa la app;
+- los casos que aún no pasan se listan por nombre, cada uno con el trabajo que lo arreglará; el
+  banco falla si falla un caso que no está en la lista y también si uno de la lista empieza a
+  pasar, así que la lista solo se reduce, y siempre a propósito;
+- el banco fija su número exacto de casos, para que se note si se pierde alguno.
+
 ### Guardas arquitectónicas
 
 Solo para reglas difíciles de expresar como comportamiento: `service` sin JavaFX, `data` sin UI, no volver a localizadores globales eliminados, fronteras UI/service.

@@ -51,11 +51,26 @@ Los nombres de campo coinciden sin distinguir mayúsculas, y `-`, `_` y espacios
 | `[[Nota]]` | Páginas que enlazan **a** `Nota` |
 | `outgoing([[Nota]])` | Páginas a las que `Nota` enlaza |
 
-Combina con `AND` / `OR`, niega con `-` o `NOT`, agrupa con paréntesis.
+Combina con `AND` / `OR` (o `&` / `|`), niega con `-` o `NOT`, agrupa con paréntesis. `AND` y `OR` pesan lo mismo y se leen de izquierda a derecha.
 
 ## Cláusulas
 
 `WHERE` (repetible), `SORT expr [ASC|DESC]`, `GROUP BY expr [AS nombre]`, `FLATTEN lista AS nombre`, `LIMIT n`.
+
+## Expresiones
+
+Funciones como `map`, `filter`, `reduce`, `sort`, `minby` y `maxby` reciben una función escrita `(x) => …`:
+
+````markdown
+```dataview
+TABLE map(file.tasks, (t) => t.text) AS "Tareas"
+WHERE any(file.tasks, (t) => !t.completed)
+```
+````
+
+Las fechas y las duraciones se pueden escribir sin comillas: `date(2021-01-14)`, `date(som)` (principio de este mes), `dur(1 week)`. Un nombre de campo puede llevar guion, como `time-played`.
+
+La [guía técnica](https://github.com/RGiskard7/jylos/blob/main/docs/es/DATAVIEW.md) recoge todas las funciones.
 
 ## Consultas inline
 

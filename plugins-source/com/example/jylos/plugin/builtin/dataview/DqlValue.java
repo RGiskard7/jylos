@@ -1,5 +1,6 @@
 package com.example.jylos.plugin.builtin.dataview;
 
+import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -7,6 +8,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Value semantics for the query language: coercion, truthiness, ordering and display.
@@ -59,6 +62,9 @@ final class DqlValue {
         }
         if (value instanceof Map) {
             return "object";
+        }
+        if (value instanceof DqlEvaluator.Closure) {
+            return "function";
         }
         return "string";
     }
@@ -161,16 +167,45 @@ final class DqlValue {
         if (text.isEmpty()) {
             return null;
         }
-        // ISO instants (the format Jylos stores note timestamps in) carry a zone that
-        // LocalDateTime cannot parse directly; the local part is what queries compare.
-        try {
-            return LocalDateTime.parse(text.replace("Z", "").replace(" ", "T"));
-        } catch (RuntimeException ignored) {
-            // fall through to date-only parsing
+        Object literal = parseDateLiteral(text.replace(' ', 'T'));
+        if (literal != null) {
+            return literal;
         }
         try {
             return LocalDate.parse(text.length() > 10 ? text.substring(0, 10) : text);
         } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private static final Pattern DATE_LITERAL = Pattern.compile(
+            "(\\d{4})-(\\d{2})(?:-(\\d{2})(?:T(\\d{2})(?::(\\d{2})(?::(\\d{2})(?:\\.(\\d{1,9}))?"
+                    + "(?:Z|[+-]\\d{1,2}(?::\\d{2})?|\\[[0-9A-Za-z+\\-/_]+\\])?)?)?)?)?");
+
+    /**
+     * {@code YYYY-MM[-DD[THH[:mm[:ss[.SSS][zone]]]]]}. A month alone is its first day. A
+     * time zone keeps the clock time written ({@code 12:40-07:00} reads as 12:40), which is
+     * what a query compares; an invalid date ({@code 2021-14-73}) is {@code null}.
+     */
+    static Object parseDateLiteral(String text) {
+        Matcher m = DATE_LITERAL.matcher(text);
+        if (!m.matches()) {
+            return null;
+        }
+        try {
+            int year = Integer.parseInt(m.group(1));
+            int month = Integer.parseInt(m.group(2));
+            int day = m.group(3) == null ? 1 : Integer.parseInt(m.group(3));
+            LocalDate date = LocalDate.of(year, month, day);
+            if (m.group(4) == null) {
+                return date;
+            }
+            int hour = Integer.parseInt(m.group(4));
+            int minute = m.group(5) == null ? 0 : Integer.parseInt(m.group(5));
+            int second = m.group(6) == null ? 0 : Integer.parseInt(m.group(6));
+            int nanos = m.group(7) == null ? 0 : Integer.parseInt((m.group(7) + "000000000").substring(0, 9));
+            return date.atTime(hour, minute, second, nanos);
+        } catch (DateTimeException e) {
             return null;
         }
     }

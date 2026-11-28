@@ -81,7 +81,9 @@ En una consulta `TASK` los campos de la propia tarea se resuelven primero: `text
 | `outgoing([[Nota]])` | Páginas a las que `Nota` enlaza |
 | `incoming([[Nota]])` | Igual que `[[Nota]]` |
 
-Combina con `AND` / `OR`, niega con `-` o `NOT`, agrupa con paréntesis:
+Combina con `AND` / `OR` (también `&` / `|`), niega con `-`, `!` o `NOT`, agrupa con
+paréntesis. `AND` y `OR` pesan lo mismo y se leen de izquierda a derecha, así que
+`#a OR #b AND #c` es `(#a OR #b) AND #c`; para otra cosa, usa paréntesis:
 
 ```
 FROM (#libro OR #articulo) AND -"archivo"
@@ -103,7 +105,9 @@ Las cláusulas pueden ir en cualquier orden tras la proyección.
 
 ## Expresiones
 
-Operadores: `+ - * / %`, `= != > >= < <=`, `AND OR NOT` (`&& || !`).
+Operadores: `+ - * / %`, `= != > >= < <=`, `AND OR NOT` (`& | !`, `&& ||`). `AND` y `OR`
+pesan lo mismo y se leen de izquierda a derecha: `a OR b AND c` es `(a OR b) AND c`. Un
+texto por un número se repite (`"ab" * 2` es `"abab"`), y `"texto"[0]` es su primer carácter.
 
 `AND` y `OR` cortocircuitan, así que `campo AND length(campo) > 0` es seguro en páginas que
 no tienen el campo. Las comparaciones son totales: comparar un texto con una fecha, o un
@@ -112,7 +116,36 @@ campo ausente con un número, da un resultado definido en vez de descartar la fi
 Literales: números, `"textos"`, `true`/`false`/`null`, `[[enlaces]]`, `#etiquetas`, listas
 (`[1, 2]`) y objetos (`{a: 1}`). `today`, `now`, `tomorrow` y `yesterday` están integrados.
 
+Un nombre puede llevar letras de cualquier alfabeto, cifras, `_`, `-` y emojis: `time-played`
+es un solo campo, y `time - played`, con espacios, es una resta.
+
+En un texto, la barra invertida escapa una comilla (`"di \"hola\""`) o a sí misma (`"\\"`);
+delante de cualquier otro carácter se queda, así que `"\d+"` es la expresión regular `\d+`.
+
+### Funciones como valores
+
+`(x) => expresión` es una función, para las funciones que piden una: `map(lista, f)`,
+`filter(lista, f)`, `reduce(lista, f)` (también `reduce(lista, "+")`), `sort(lista, clave)`,
+`minby(lista, clave)`, `maxby(lista, clave)`, y `any`, `all` y `none` como
+`any(lista, prueba)`. Ve los campos de la nota, y puede tener varios argumentos o ninguno:
+`(a, b) => a + b`, `() => 1`.
+
+```
+TABLE map(file.tasks, (t) => t.text) AS "Tareas"
+WHERE any(file.tasks, (t) => !t.completed)
+```
+
 ### Fechas y duraciones
+
+Dentro de `date(…)` una fecha se puede escribir sin comillas: `date(2021-01-14)`,
+`date(2021-01-14T09:30)` o `date(2021-01)`, el día 1 de ese mes. Una zona horaria después de
+los segundos (`Z`, `+02:00`, `[Europe/Madrid]`) conserva la hora escrita. `date(…)` también
+acepta `today`, `now`, `yesterday`, `tomorrow`, y el principio o el final de esta semana, este
+mes o este año: `sow`/`eow`, `som`/`eom`, `soy`/`eoy` (o `start-of-week`, `end-of-month`…). Las
+partes de una fecha son `.year`, `.month`, `.day`, `.hour`, `.minute`, `.second`,
+`.millisecond`, `.weekday` (1 es el lunes), `.week` y `.weekyear`.
+
+Una duración también se puede escribir sin comillas: `dur(1 week)`, `dur(4h15m)`.
 
 Las duraciones son días: `date(today) - 7` y `date(today) - dur("1 week")` significan lo
 mismo, y restar dos fechas da los días entre ellas.
@@ -131,6 +164,7 @@ WHERE file.mtime >= date(today) - dur("30 days")
 `default` `ifnull` `choice` `nonnull`
 `link` `elink`
 `sort` `reverse` `unique` `flat` `first` `last` `any` `all` `none`
+`list` `array` `object` `map` `filter` `reduce` `minby` `maxby`
 
 ## Consultas inline
 
@@ -172,6 +206,11 @@ Compila `plugins-source/` junto a `plugins-test/` y ejecuta las comprobaciones d
 `plugins-test/com/example/jylos/plugin/builtin/dataview/DataviewPluginTest.java` (extracción
 de metadatos, todas las cláusulas, funciones, escapado HTML, la transformación end-to-end de
 la vista previa y que las superficies de editor y vista previa coincidan en la misma consulta).
+
+`DataviewAcceptanceTest.java`, en la misma carpeta, pasa las entradas y los resultados
+esperados de los tests oficiales de Dataview (MIT; ver `THIRD-PARTY-NOTICES.md`). Los casos
+que aún no pasan están listados por nombre con el trabajo que los arreglará; el banco falla si
+falla otro caso o si uno de la lista empieza a pasar.
 
 Los hooks del lado de la aplicación los cubren `PreviewEnhancerTransformTest` y
 `EditorBlockRenderSupportTest` en la suite de Maven, y el lado del editor

@@ -188,7 +188,8 @@ public class DataviewPlugin implements Plugin {
               "folder"          pages in that folder
               [[Note]]          pages that link to Note
               outgoing([[Note]]) pages Note links to
-              Combine with AND / OR, negate with - or NOT.
+              Combine with AND / OR (& |), negate with - or NOT.
+              AND and OR bind equally, left to right.
 
             CLAUSES
               WHERE expression      SORT expression [ASC|DESC]
@@ -209,7 +210,13 @@ public class DataviewPlugin implements Plugin {
               regexmatch regexreplace number string round floor ceil abs
               min max sum average date dateformat striptime dur
               default choice nonnull link elink sort reverse unique flat
-              first last any all none
+              first last any all none list array object
+              map filter reduce minby maxby, which take a function:
+                map(file.tasks, (t) => t.text)
+
+            DATES
+              date(2021-01-14) date(today) date(som) date(eoy) dur(1 week)
+              .year .month .day .hour .minute .weekday
 
             INLINE
               Write `= expression` in text to show a computed value,

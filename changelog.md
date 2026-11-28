@@ -15,6 +15,17 @@
   - Icono nuevo: la J en constelación con un degradado de menta a índigo sobre azul noche, con caras sombreadas, reflejos en un índigo que tira a violeta y nodos con brillo y un borde claro y fino, en la app, los instaladores, la web y el banner. Su fuente es `icons/app-icon.svg`.
   - Para temas: con un tema externo, el código en línea de la vista de lectura va en el color del texto en lugar del acento. La plantilla de temas (`themes/_template`) usa el acento de Jylos.
 
+- **Dataview: funciones y más sintaxis.**
+  - `(x) => …` es una función, para `map`, `filter`, `reduce`, `sort`, `minby`, `maxby` y para `any`, `all` y `none` (por ejemplo, `any(file.tasks, (t) => !t.completed)`).
+  - Nuevas `list`, `array` y `object`. `any`, `all` y `none` aceptan también varios valores sueltos.
+  - Las fechas y las duraciones se pueden escribir sin comillas: `date(2021-01-14)`, `date(2021-01-14T09:30)`, `date(2021-01)` o `dur(1 week)`. `date(…)` acepta además `som`, `eom`, `sow`, `eow`, `soy` y `eoy` (principio y final de este mes, esta semana y este año). Una fecha da sus partes: `.year`, `.month`, `.day`, `.hour` y las demás.
+  - `&` y `|` sirven como `and` y `or`, también en `FROM`, que admite etiquetas con emojis.
+  - Un nombre de campo puede llevar guion o emojis: `time-played` es un solo campo y `time - played`, con espacios, una resta. **Cambia:** una resta sin espacios entre dos nombres, como `precio-descuento`, pasa a leerse como un campo; con espacios sigue restando.
+  - Un texto por un número se repite, y `"texto"[0]` da su primer carácter.
+  - La cabecera de una columna calculada es lo que se escribió (`length(file.tasks)`) en lugar de «value».
+  - **Corregido:** en un texto, la barra invertida delante de una letra desaparecía, así que `"\d+"` buscaba `d+` y no cifras. Ahora se queda, y solo escapa una comilla o a sí misma; por eso `"\n"` ya no es un salto de línea.
+  - **Cambia:** `and` y `or` pesan lo mismo y se leen de izquierda a derecha, como define Dataview: `a or b and c` es `(a or b) and c`. Antes `and` iba primero. Para otra cosa hay que usar paréntesis.
+
 ## [2.7.0] - 2026-11-25
 
 - **Panel derecho con pestañas:** arriba, una fila de pestañas con icono, una por vista, alineada con la cabecera del editor; al pulsar una, el panel muestra solo esa vista, con su propio scroll. Si las pestañas no caben, la fila se desplaza en horizontal con la rueda. Las vistas son *Enlaces entrantes* (menciones con enlace y sin enlace), *Enlaces salientes* y las de los plugins: cada panel de plugin, como *Esquema* o *Calendario*, es una pestaña más en lugar de una sección apilada. La vista elegida se recuerda para la próxima vez, también la de un plugin. Los enlaces solo se calculan mientras una de sus vistas está a la vista.

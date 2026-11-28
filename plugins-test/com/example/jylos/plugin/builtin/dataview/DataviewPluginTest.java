@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -107,6 +109,73 @@ public final class DataviewPluginTest {
 
     private static String run(FakeSource source, String query, Page current) {
         return DataviewRenderer.render(new QueryEngine(source).run(DqlParser.parse(query), current));
+    }
+
+    private static Object eval(String expression, FakeSource source, Page page) {
+        return new DqlEvaluator(source, page).evaluate(DqlParser.parseExpression(expression), DqlEvaluator.Row.of(page));
+    }
+
+    /** Whether {@code value} is the number {@code expected}; false for null, so a failure reports instead of crashing. */
+    private static boolean isNumber(Object value, double expected) {
+        Double number = DqlValue.asNumber(value);
+        return number != null && number == expected;
+    }
+
+    private static void checkExpressionSyntax(FakeSource source, Page dune) {
+        // and / or bind equally, left to right: (true or false) and false.
+        check("and/or read left to right", Boolean.FALSE.equals(eval("true or false and false", source, dune)),
+                String.valueOf(eval("true or false and false", source, dune)));
+        check("and/or read left to right, the other way",
+                Boolean.TRUE.equals(eval("false and false or true", source, dune)),
+                String.valueOf(eval("false and false or true", source, dune)));
+
+        // A lambda sees the fields of the page it was written on.
+        Object scaled = eval("map([1, 2], (x) => x * rating)", source, dune);
+        check("a lambda reads the page's fields", DqlValue.asList(scaled).size() == 2
+                && isNumber(DqlValue.asList(scaled).get(1), 10.0), String.valueOf(scaled));
+        Object reduced = eval("reduce([1, 2, 3, 4], (a, b) => a + b)", source, dune);
+        check("reduce folds from the first element", isNumber(reduced, 10.0), String.valueOf(reduced));
+        Object byOperator = eval("reduce([\"a\", \"b\"], \"+\")", source, dune);
+        check("reduce with an operator", "ab".equals(byOperator), String.valueOf(byOperator));
+        check("typeof a lambda is function", "function".equals(eval("typeof((x) => x)", source, dune)),
+                String.valueOf(eval("typeof((x) => x)", source, dune)));
+        String error = null;
+        try {
+            eval("(1)(2)", source, dune);
+        } catch (DqlException e) {
+            error = e.getMessage();
+        }
+        check("calling a number says only a function can be called",
+                error != null && error.contains("only a function"), String.valueOf(error));
+
+        // A name may hold a dash; with spaces around it, '-' still subtracts.
+        Page withDash = PageParser.parse(new Note("Game.md", "Game", "time-played:: 12\ntime:: 5\nplayed:: 2"),
+                "", "Game.md");
+        check("a dash inside a name is part of it",
+                isNumber(eval("time-played", source, withDash), 12.0),
+                String.valueOf(eval("time-played", source, withDash)));
+        check("a dash between spaces subtracts", isNumber(eval("time - played", source, withDash), 3.0),
+                String.valueOf(eval("time - played", source, withDash)));
+
+        // Date shorthands inside date(…).
+        LocalDate today = LocalDate.now();
+        check("date(som) is the first of the month", today.withDayOfMonth(1).equals(eval("date(som)", source, dune)),
+                String.valueOf(eval("date(som)", source, dune)));
+        check("date(start-of-year) is the first of the year",
+                today.withDayOfYear(1).equals(eval("date(start-of-year)", source, dune)),
+                String.valueOf(eval("date(start-of-year)", source, dune)));
+        Object endOfMonth = eval("date(eom)", source, dune);
+        check("date(eom) is the last day of the month", endOfMonth instanceof LocalDateTime end
+                && end.toLocalDate().equals(today.withDayOfMonth(today.lengthOfMonth())), String.valueOf(endOfMonth));
+        Object weekday = eval("date(sow).weekday", source, dune);
+        check("date(sow) is a Monday", isNumber(weekday, 1.0), String.valueOf(weekday));
+        check("date(2021-01-14) without quotes is that date",
+                LocalDate.of(2021, 1, 14).equals(eval("date(2021-01-14)", source, dune)),
+                String.valueOf(eval("date(2021-01-14)", source, dune)));
+
+        // A column's header is what was written.
+        String table = stripStyles(run(source, "TABLE WITHOUT ID length(file.tasks) FROM \"books\"", dune));
+        check("a column header is the expression as written", table.contains(">length(file.tasks)<"), table);
     }
 
     private static void check(String name, boolean condition, String detail) {
@@ -326,6 +395,9 @@ public final class DataviewPluginTest {
         checkASummaryParsesLikeTheText();
         checkTheIndexOfAnUnchangedVaultReadsNoNote();
         checkAPageFromTheCacheIsThePageOfTheWholeNote();
+
+        System.out.println("\n-- expression syntax (lambdas, operators, dates) --");
+        checkExpressionSyntax(source, dune);
 
         System.out.println("\n========================================");
         System.out.println("passed: " + passed + "   failed: " + failed);
