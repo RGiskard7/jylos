@@ -34,6 +34,14 @@
 
 - **Corregido en Dataview:** `regextest(patrón, texto)` y `regexmatch(patrón, texto)` tomaban los argumentos al revés y daban el resultado contrario a lo que dice la documentación de Dataview; ahora van en ese orden y `regexmatch` exige que coincida todo el texto salvo que el patrón lleve `^` o `$`. `startswith` y `endswith` distinguen mayúsculas. `truncate` añade `...` (o el sufijo indicado) solo cuando corta el texto. `sum` de una lista vacía es nulo y suma textos uniéndolos. Estas funciones aceptan también listas y dan una lista de resultados.
 
+- **Dataview: el resto de funciones, duraciones y CSV.**
+  - Funciones nuevas: `display`, `meta`, `hash` (da el mismo número que Dataview), `containsword`, `substring`, `padleft`, `padright`, `slice`, `firstvalue`, `extract`, `ldefault`, `product`, `currencyformat`, `localtime` y `durationformat`. `date(texto, "MM/dd/yyyy")` lee una fecha en ese formato (`"x"` y `"X"`, milisegundos y segundos). `split` recibe una expresión regular y un límite, y `flat` una profundidad. `number("17 años")` da 17.
+  - Campos `file.ext`, `file.aliases`, `file.day` (la propiedad `date`, o una fecha en el nombre) y `file.frontmatter`.
+  - Una duración conserva sus unidades y se suma por calendario: el 31 de enero más un mes es el 28 de febrero. Restar dos fechas da una duración con sus partes (`.years`, `.days`…), que se lee en palabras («2 days, 6 minutes»). Un número junto a una fecha, o comparado con una duración, sigue contando días.
+  - Los enlaces a un encabezado o a un bloque (`[[Nota#Encabezado]]`, `[[Nota#^bloque]]`) lo conservan, abren ahí y no son iguales al enlace a la nota entera; `\|` es una barra dentro del nombre.
+  - `FROM csv("datos/libros.csv")` consulta las filas de un CSV de la bóveda.
+  - **Cambia:** `contains` distingue mayúsculas en un texto, como en Dataview (`icontains` no), y mira dentro de los elementos de una lista. `lower`, `upper`, `replace`, `default` y `number` aplicados a una lista dan una lista.
+
 ## [2.7.0] - 2026-11-25
 
 - **Panel derecho con pestañas:** arriba, una fila de pestañas con icono, una por vista, alineada con la cabecera del editor; al pulsar una, el panel muestra solo esa vista, con su propio scroll. Si las pestañas no caben, la fila se desplaza en horizontal con la rueda. Las vistas son *Enlaces entrantes* (menciones con enlace y sin enlace), *Enlaces salientes* y las de los plugins: cada panel de plugin, como *Esquema* o *Calendario*, es una pestaña más en lugar de una sección apilada. La vista elegida se recuerda para la próxima vez, también la de un plugin. Los enlaces solo se calculan mientras una de sus vistas está a la vista.

@@ -38,7 +38,7 @@ Field names match case-insensitively, and `-`, `_` and spaces are equivalent. Va
 
 ## Implicit `file` fields
 
-`file.name` · `file.path` · `file.folder` · `file.link` · `file.size` · `file.ctime` · `file.cday` · `file.mtime` · `file.mday` · `file.tags` · `file.etags` · `file.outlinks` · `file.inlinks` · `file.tasks` · `file.starred` · `file.pinned`
+`file.name` · `file.path` · `file.folder` · `file.link` · `file.size` · `file.ctime` · `file.cday` · `file.mtime` · `file.mday` · `file.tags` · `file.etags` · `file.outlinks` · `file.inlinks` · `file.tasks` · `file.starred` · `file.pinned` · `file.ext` · `file.aliases` · `file.day` · `file.frontmatter`
 
 `this` refers to the note holding the query, e.g. `this.file.name`.
 
@@ -50,6 +50,7 @@ Field names match case-insensitively, and `-`, `_` and spaces are equivalent. Va
 | `"folder"` | Pages in that folder |
 | `[[Note]]` | Pages that link **to** `Note` |
 | `outgoing([[Note]])` | Pages `Note` links to |
+| `csv("data/books.csv")` | The rows of a CSV file in the vault |
 
 Combine with `AND` / `OR` (or `&` / `|`), negate with `-` or `NOT`, group with parentheses. `AND` and `OR` bind equally and read left to right.
 

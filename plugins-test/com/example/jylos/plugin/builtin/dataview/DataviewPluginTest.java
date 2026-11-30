@@ -28,7 +28,7 @@ public final class DataviewPluginTest {
     private static int passed;
     private static int failed;
 
-    static final class FakeSource implements PageSource {
+    static class FakeSource implements PageSource {
         private final List<Page> pages = new ArrayList<>();
 
         void add(String id, String title, String folder, String content) {
@@ -222,6 +222,69 @@ public final class DataviewPluginTest {
                 String.valueOf(runner.renderInline("= 1 +", dune, MARKED)));
     }
 
+    private static void checkFileFieldsAndFunctions() {
+        FakeSource vault = new FakeSource();
+        vault.add("Journal/2024-03-17 Sunday.md", "2024-03-17 Sunday", "Journal",
+                "---\nRating: 5\naliases: [Sunday walk, Rest day]\n---\nWalk:: long\n");
+        vault.add("Plan.md", "Plan", "", "---\ndate: 2025-01-02\n---\nbody\n");
+        vault.linkUp();
+        Page day = vault.pageByTitle("2024-03-17 Sunday");
+        Page plan = vault.pageByTitle("Plan");
+        check("file.ext", "md".equals(eval(vault, day, "file.ext")), String.valueOf(eval(vault, day, "file.ext")));
+        check("file.aliases", String.valueOf(eval(vault, day, "file.aliases")).equals("[Sunday walk, Rest day]"),
+                String.valueOf(eval(vault, day, "file.aliases")));
+        check("file.day from the name", LocalDate.of(2024, 3, 17).equals(eval(vault, day, "file.day")),
+                String.valueOf(eval(vault, day, "file.day")));
+        check("file.day from a date field", LocalDate.of(2025, 1, 2).equals(eval(vault, plan, "file.day")),
+                String.valueOf(eval(vault, plan, "file.day")));
+        check("file.frontmatter has the properties only, as written",
+                isNumber(eval(vault, day, "file.frontmatter[\"Rating\"]"), 5)
+                        && eval(vault, day, "file.frontmatter.walk") == null,
+                String.valueOf(eval(vault, day, "file.frontmatter")));
+        check("product", isNumber(eval(vault, day, "product([2, 3, 4])"), 24),
+                String.valueOf(eval(vault, day, "product([2, 3, 4])")));
+        Object money = eval(vault, day, "currencyformat(1234.5, \"EUR\")");
+        check("currencyformat", String.valueOf(money).contains("€") && String.valueOf(money).replaceAll("\\D", "")
+                .startsWith("123450"), String.valueOf(money));
+        check("durationformat", "1 days, 3 h".equals(eval(vault, day, "durationformat(dur(\"1 day 3 hours\"), \"d 'days', h 'h'\")")),
+                String.valueOf(eval(vault, day, "durationformat(dur(\"1 day 3 hours\"), \"d 'days', h 'h'\")")));
+        check("localtime keeps the clock time", LocalDate.of(2024, 3, 17)
+                .equals(eval(vault, day, "localtime(date(2024-03-17))")), String.valueOf(eval(vault, day,
+                        "localtime(date(2024-03-17))")));
+        check("a large whole number reads without an exponent", "3041844187830523".equals(
+                        DqlValue.toDisplayString(eval(vault, day, "hash(\"2024-03-17\", \"Home\")"))),
+                DqlValue.toDisplayString(eval(vault, day, "hash(\"2024-03-17\", \"Home\")")));
+        check("contains in text minds case, icontains does not",
+                Boolean.FALSE.equals(eval(vault, day, "contains(\"Hello\", \"hello\")"))
+                        && Boolean.TRUE.equals(eval(vault, day, "icontains(\"Hello\", \"hello\")")),
+                String.valueOf(eval(vault, day, "contains(\"Hello\", \"hello\")")));
+    }
+
+    private static void checkCsvSource() {
+        String csv = "name,age,city\nAna,34,\"Madrid, Spain\"\nLuis,28,Lima\n\"Eva \"\"E\"\"\",41,Quito\n";
+        List<Page> rows = CsvRows.parse(csv, "people.csv");
+        check("a CSV gives one row per line", rows.size() == 3, String.valueOf(rows.size()));
+        check("quoted cells keep their commas and quotes", rows.size() == 3
+                && "Madrid, Spain".equals(rows.get(0).resolve("city")) && "Eva \"E\"".equals(rows.get(2).resolve("name")),
+                rows.isEmpty() ? "" : rows.get(0).resolve("city") + " / " + rows.get(rows.size() - 1).resolve("name"));
+        check("numbers in a CSV are numbers", rows.size() == 3 && isNumber(rows.get(1).resolve("age"), 28),
+                rows.isEmpty() ? "" : String.valueOf(rows.get(1).resolve("age")));
+
+        FakeSource vault = new FakeSource() {
+            @Override
+            public List<Page> csvRows(String path) {
+                return "people.csv".equals(path) ? CsvRows.parse(csv, path) : List.of();
+            }
+        };
+        vault.add("Note.md", "Note", "", "body");
+        String table = stripStyles(run(vault, "TABLE WITHOUT ID name, city FROM csv(\"people.csv\") WHERE age > 30 SORT age",
+                null));
+        check("FROM csv() queries the rows", table.contains(">Ana<") && table.contains(">Eva &quot;E&quot;<")
+                && !table.contains(">Luis<") && table.indexOf(">Ana<") < table.indexOf(">Eva"), table);
+        check("a missing CSV has no rows", stripStyles(run(vault, "LIST FROM csv(\"nope.csv\")", null))
+                .contains("No results"), "");
+    }
+
     private static void check(String name, boolean condition, String detail) {
         if (condition) {
             passed++;
@@ -327,13 +390,35 @@ public final class DataviewPluginTest {
                 String.valueOf(eval(source, dune, "round(7/3, 2)")));
         check("join()", "scifi|classic".equals(eval(source, dune, "join(genres, \"|\")")), "");
         check("dateformat()", "1965".equals(eval(source, dune, "dateformat(published, \"yyyy\")")), "");
-        check("date arithmetic (days between)",
-                eval(source, dune, "date(\"2026-01-10\") - date(\"2026-01-01\")").equals(9.0),
+        check("a gap between dates is a duration in days",
+                "duration".equals(eval(source, dune, "typeof(date(\"2026-01-10\") - date(\"2026-01-01\"))"))
+                        && isNumber(eval(source, dune, "(date(\"2026-01-10\") - date(\"2026-01-01\")).days"), 9),
                 String.valueOf(eval(source, dune, "date(\"2026-01-10\") - date(\"2026-01-01\")")));
+        check("a month is a calendar month", "2026-02-28".equals(DqlValue.toDisplayString(
+                        eval(source, dune, "date(\"2026-01-31\") + dur(1 month)"))),
+                String.valueOf(eval(source, dune, "date(\"2026-01-31\") + dur(1 month)")));
+        check("a duration reads as words", "2 days, 6 minutes".equals(
+                        DqlValue.toDisplayString(eval(source, dune, "dur(\"2 days, 6 minutes\")"))),
+                String.valueOf(eval(source, dune, "dur(\"2 days, 6 minutes\")")));
         check("dur() shifts a date",
                 "2026-01-01".equals(DqlValue.toDisplayString(
                         eval(source, dune, "date(\"2026-01-08\") - dur(\"1 week\")"))),
                 String.valueOf(eval(source, dune, "date(\"2026-01-08\") - dur(\"1 week\")")));
+        // Kept from day-count durations: a number next to a date counts days, and a gap
+        // between dates compares with a number of days.
+        check("a date minus a number of days",
+                "2026-01-01".equals(DqlValue.toDisplayString(eval(source, dune, "date(\"2026-01-08\") - 7"))),
+                String.valueOf(eval(source, dune, "date(\"2026-01-08\") - 7")));
+        check("dur() adds to a date", "2026-01-15".equals(DqlValue.toDisplayString(
+                        eval(source, dune, "date(\"2026-01-08\") + dur(\"1 week\")"))),
+                String.valueOf(eval(source, dune, "date(\"2026-01-08\") + dur(\"1 week\")")));
+        check("a gap between dates equals its days", Boolean.TRUE.equals(
+                        eval(source, dune, "date(\"2026-01-10\") - date(\"2026-01-01\") = 9")),
+                String.valueOf(eval(source, dune, "date(\"2026-01-10\") - date(\"2026-01-01\") = 9")));
+        check("a gap between dates compares with days", Boolean.TRUE.equals(
+                        eval(source, dune, "date(\"2026-01-10\") - date(\"2026-01-01\") > 5")
+                ) && Boolean.FALSE.equals(eval(source, dune, "date(\"2026-01-10\") - date(\"2026-01-01\") > 10")),
+                String.valueOf(eval(source, dune, "date(\"2026-01-10\") - date(\"2026-01-01\") > 5")));
         check("this.file.name", "Dune".equals(eval(source, dune, "this.file.name")), "");
         check("sum over list", eval(source, dune, "sum([1,2,3])").equals(6.0), "");
         check("nested field access", "Isaac Asimov".equals(
@@ -442,6 +527,12 @@ public final class DataviewPluginTest {
 
         System.out.println("\n-- expression syntax (lambdas, operators, dates) --");
         checkExpressionSyntax(source, dune);
+
+        System.out.println("\n-- file.* and more functions --");
+        checkFileFieldsAndFunctions();
+
+        System.out.println("\n-- FROM csv(…) --");
+        checkCsvSource();
 
         System.out.println("\n-- Markdown in results, through the host --");
         checkMarkdownCells();

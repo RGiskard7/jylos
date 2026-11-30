@@ -1,5 +1,8 @@
 package com.example.jylos.plugin.builtin.dataview;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -93,6 +96,28 @@ final class DataviewIndex implements PageSource {
     }
 
     /** Finds a page by note title, case-insensitively — used to resolve {@code this}. */
+    /**
+     * The rows of a CSV file in the vault folder; {@code path} is relative to the vault and may
+     * not leave it. A vault in a database has no files, so no rows.
+     */
+    @Override
+    public List<Page> csvRows(String path) {
+        Optional<Path> root = noteService.getStorageRoot();
+        if (root.isEmpty() || path == null || path.isBlank()) {
+            return List.of();
+        }
+        Path base = root.get().toAbsolutePath().normalize();
+        Path file = base.resolve(path.replace('\\', '/')).normalize();
+        if (!file.startsWith(base) || !Files.isRegularFile(file)) {
+            return List.of();
+        }
+        try {
+            return CsvRows.parse(Files.readString(file, StandardCharsets.UTF_8), path);
+        } catch (IOException | RuntimeException e) {
+            return List.of();
+        }
+    }
+
     @Override
     public Page pageByTitle(String title) {
         if (title == null) {

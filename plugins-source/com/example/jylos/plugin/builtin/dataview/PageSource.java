@@ -18,4 +18,9 @@ interface PageSource {
 
     /** Resolves a page by note title, case-insensitively, or {@code null} if absent. */
     Page pageByTitle(String title);
+
+    /** The rows of the CSV file at {@code path} in the vault, as pages; none when there is no such file. */
+    default List<Page> csvRows(String path) {
+        return List.of();
+    }
 }

@@ -66,6 +66,9 @@ final class DqlValue {
         if (value instanceof DqlEvaluator.Closure) {
             return "function";
         }
+        if (value instanceof Dur) {
+            return "duration";
+        }
         return "string";
     }
 
@@ -108,6 +111,9 @@ final class DqlValue {
         if (value instanceof Number number) {
             return number.doubleValue() != 0;
         }
+        if (value instanceof Dur dur) {
+            return dur.inDays() != 0;
+        }
         if (value instanceof CharSequence text) {
             return !text.isEmpty();
         }
@@ -127,6 +133,9 @@ final class DqlValue {
         }
         if (value instanceof Boolean bool) {
             return bool ? 1.0 : 0.0;
+        }
+        if (value instanceof Dur dur) {
+            return dur.inDays();
         }
         if (value instanceof CharSequence text) {
             try {
@@ -240,7 +249,7 @@ final class DqlValue {
             return leftDate.compareTo(rightDate);
         }
 
-        if (left instanceof Number || right instanceof Number) {
+        if (left instanceof Number || right instanceof Number || left instanceof Dur || right instanceof Dur) {
             Double leftNumber = asNumber(left);
             Double rightNumber = asNumber(right);
             if (leftNumber != null && rightNumber != null) {
@@ -254,6 +263,10 @@ final class DqlValue {
 
         if (left instanceof Boolean leftBool && right instanceof Boolean rightBool) {
             return Boolean.compare(leftBool, rightBool);
+        }
+
+        if (left instanceof Link leftLink && right instanceof Link rightLink) {
+            return leftLink.compareTo(rightLink);
         }
 
         if (left instanceof List<?> leftList && right instanceof List<?> rightList) {
@@ -287,8 +300,9 @@ final class DqlValue {
             return false;
         }
         if (haystack instanceof List<?> list) {
+            // Looks inside each element too: contains(list("hello"), "he") is true.
             for (Object element : list) {
-                if (equal(element, needle)) {
+                if (contains(element, needle)) {
                     return true;
                 }
             }
@@ -302,8 +316,11 @@ final class DqlValue {
             }
             return false;
         }
-        return toDisplayString(haystack).toLowerCase()
-                .contains(toDisplayString(needle).toLowerCase());
+        if (haystack instanceof CharSequence text && needle instanceof CharSequence part) {
+            // Case matters, as in Dataview; icontains ignores it.
+            return text.toString().contains(part);
+        }
+        return equal(haystack, needle);
     }
 
     // ── Display ──────────────────────────────────────────────────────────────
@@ -354,7 +371,7 @@ final class DqlValue {
         if (Double.isNaN(number) || Double.isInfinite(number)) {
             return String.valueOf(number);
         }
-        if (number == Math.rint(number) && Math.abs(number) < 1e15) {
+        if (number == Math.rint(number) && Math.abs(number) <= 9007199254740992d) {
             return String.valueOf((long) number);
         }
         return String.valueOf(number);

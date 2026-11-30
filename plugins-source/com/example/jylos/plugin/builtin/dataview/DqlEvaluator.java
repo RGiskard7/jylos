@@ -1,16 +1,21 @@
 package com.example.jylos.plugin.builtin.dataview;
 
+import java.text.NumberFormat;
 import java.time.DayOfWeek;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoUnit;
+import java.time.temporal.ChronoField;
+import java.time.temporal.TemporalAccessor;
 import java.time.temporal.TemporalAdjusters;
 import java.time.temporal.WeekFields;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Currency;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -217,6 +222,9 @@ final class DqlEvaluator {
             Page linked = index == null ? null : index.pageByTitle(link.target());
             return linked == null ? null : accessField(pageObject(linked), name);
         }
+        if (target instanceof Dur dur) {
+            return dur.field(name);
+        }
         if (target instanceof LocalDate || target instanceof LocalDateTime) {
             return dateField(target instanceof LocalDate date ? date.atStartOfDay() : (LocalDateTime) target,
                     name.toLowerCase(Locale.ROOT));
@@ -326,8 +334,11 @@ final class DqlEvaluator {
             case "<=" -> DqlValue.compare(left, right) <= 0;
             case "+" -> add(left, right);
             case "-" -> subtract(left, right);
-            case "*" -> multiply(left, right);
-            case "/" -> divide(left, right);
+            case "*" -> left instanceof Dur dur && right instanceof Number n ? dur.times(n.doubleValue())
+                    : right instanceof Dur dur && left instanceof Number n ? dur.times(n.doubleValue())
+                    : multiply(left, right);
+            case "/" -> left instanceof Dur dur && right instanceof Number n && n.doubleValue() != 0
+                    ? dur.times(1 / n.doubleValue()) : divide(left, right);
             case "%" -> arithmetic(left, right, (a, b) -> b == 0 ? Double.NaN : a % b);
             default -> throw new DqlException("Unknown operator '" + operator + "'");
         };
@@ -366,6 +377,10 @@ final class DqlEvaluator {
     }
 
     private static Object add(Object left, Object right) {
+        Object timed = durationArithmetic(left, right, 1);
+        if (timed != null) {
+            return timed;
+        }
         if (left instanceof List<?> || right instanceof List<?>) {
             List<Object> combined = new ArrayList<>(DqlValue.asList(left));
             combined.addAll(DqlValue.asList(right));
@@ -384,17 +399,50 @@ final class DqlEvaluator {
     }
 
     private static Object subtract(Object left, Object right) {
-        // Two dates yield the gap between them, in days.
+        // Two dates yield the duration between them: (date(2021-05-04) - date(1997-05-17)).years is 23.
         if (isDate(left) && isDate(right)) {
-            LocalDateTime a = toDateTime(left);
-            LocalDateTime b = toDateTime(right);
-            return (double) ChronoUnit.DAYS.between(b, a);
+            return Dur.between(toDateTime(left), toDateTime(right));
+        }
+        Object timed = durationArithmetic(left, right, -1);
+        if (timed != null) {
+            return timed;
         }
         Object shifted = shiftDate(left, right, -1);
         if (shifted != null) {
             return shifted;
         }
         return arithmetic(left, right, (a, b) -> a - b);
+    }
+
+    /**
+     * A date plus or minus a duration (by calendar), two durations added or subtracted, or a
+     * duration and a number of days; {@code null} when neither side is a duration.
+     */
+    private static Object durationArithmetic(Object left, Object right, int sign) {
+        if (right instanceof Dur dur && isDate(left)) {
+            return dur.shift(left, sign);
+        }
+        if (left instanceof Dur dur && isDate(right) && sign > 0) {
+            return dur.shift(right, 1);
+        }
+        if (left instanceof Dur a && right instanceof Dur b) {
+            return a.plus(b, sign);
+        }
+        if (left instanceof Dur a && right instanceof Number days) {
+            return a.plus(new Dur(0, 0, 0, days.doubleValue(), 0, 0, 0, 0), sign);
+        }
+        return null;
+    }
+
+    /** {@code dur(…)}: a duration from text ({@code "1 week"}), a number of days, or itself. */
+    private static Object durOf(Object value) {
+        if (value instanceof Dur dur) {
+            return dur;
+        }
+        if (value instanceof Number days) {
+            return new Dur(0, 0, 0, days.doubleValue(), 0, 0, 0, 0);
+        }
+        return value == null ? null : Dur.parse(DqlValue.toDisplayString(value));
     }
 
     /** Adds or subtracts a day count from a date, preserving date vs date-time type. */
@@ -436,11 +484,25 @@ final class DqlEvaluator {
             case "econtains" -> exactContains(first, second);
             case "typeof" -> DqlValue.typeName(first);
 
-            case "lower" -> DqlValue.toDisplayString(first).toLowerCase(Locale.ROOT);
-            case "upper" -> DqlValue.toDisplayString(first).toUpperCase(Locale.ROOT);
-            case "replace" -> DqlValue.toDisplayString(first)
-                    .replace(DqlValue.toDisplayString(second), DqlValue.toDisplayString(third));
-            case "split" -> splitText(first, second);
+            case "lower" -> vectorize(first, null, (text, unused) -> text == null ? null
+                    : DqlValue.toDisplayString(text).toLowerCase(Locale.ROOT));
+            case "upper" -> vectorize(first, null, (text, unused) -> text == null ? null
+                    : DqlValue.toDisplayString(text).toUpperCase(Locale.ROOT));
+            case "replace" -> vectorize3(first, second, third, (text, from, to) -> text == null ? null
+                    : DqlValue.toDisplayString(text).replace(DqlValue.toDisplayString(from),
+                            DqlValue.toDisplayString(to)));
+            case "split" -> splitText(first, second, third);
+            case "containsword" -> vectorize(first, second, (text, word) -> text == null || word == null ? null
+                    : Pattern.compile(".*\\b" + Pattern.quote(DqlValue.toDisplayString(word)) + "\\b.*",
+                            Pattern.CASE_INSENSITIVE | Pattern.DOTALL).matcher(DqlValue.toDisplayString(text)).matches());
+            case "substring" -> vectorize3(first, second, third, DqlEvaluator::substring);
+            case "padleft" -> vectorize3(first, second, third, (text, length, pad) -> pad(text, length, pad, true));
+            case "padright" -> vectorize3(first, second, third, (text, length, pad) -> pad(text, length, pad, false));
+            case "slice" -> first instanceof List<?> list ? slice(list, second, third) : null;
+            case "firstvalue" -> firstValue(first);
+            case "extract" -> extract(arguments);
+            case "display" -> display(first);
+            case "hash" -> hash(first, second, third);
             case "join" -> joinList(first, second);
             case "truncate" -> truncate(first, second, third);
             case "startswith" -> vectorize(first, second, (text, start) -> text == null || start == null ? null
@@ -451,7 +513,7 @@ final class DqlEvaluator {
             case "regexmatch" -> vectorize(first, second, (pattern, text) -> regexTest(pattern, text, true));
             case "regexreplace" -> regexReplace(first, second, third);
 
-            case "number" -> DqlValue.asNumber(first);
+            case "number" -> vectorize(first, null, (value, unused) -> numberIn(value));
             case "string" -> DqlValue.toDisplayString(first);
             case "round" -> round(first, second);
             case "floor" -> applyMath(first, Math::floor);
@@ -460,23 +522,28 @@ final class DqlEvaluator {
             case "min" -> extremum(arguments, true);
             case "max" -> extremum(arguments, false);
             case "sum" -> first instanceof List<?> list ? reduceList(list, "+") : first;
+            case "product" -> first instanceof List<?> list ? reduceList(list, "*") : first;
+            case "currencyformat" -> currency(first, second);
+            case "localtime" -> first;
             case "average" -> average(arguments);
 
-            case "date" -> dateOf(first);
+            case "date" -> second == null ? dateOf(first) : dateIn(first, second);
             case "dateformat" -> formatDate(first, second);
             case "striptime" -> stripTime(first);
-            case "dur" -> durationInDays(first);
+            case "dur" -> durOf(first);
+            case "durationformat" -> first instanceof Dur dur && second != null
+                    ? dur.format(DqlValue.toDisplayString(second)) : null;
 
-            case "default", "ifnull" -> first == null ? second : first;
-            case "nonnull" -> nonNull(first);
+            case "default" -> vectorize(first, second, (value, fallback) -> value == null ? fallback : value);
+            case "ldefault", "ifnull" -> first == null ? second : first;
+            case "nonnull" -> arguments.size() == 1 && first instanceof List<?> ? nonNull(first) : nonNull(arguments);
             case "choice" -> DqlValue.truthy(first) ? second : third;
 
             case "link" -> new Link(DqlValue.toDisplayString(first),
                     second == null ? null : DqlValue.toDisplayString(second));
             case "elink" -> externalLink(first, second);
-            case "embed" -> first instanceof Link link
-                    ? new Link(link.target(), link.display(), second == null || DqlValue.truthy(second))
-                    : null;
+            case "embed" -> first instanceof Link link ? link.withEmbed(second == null || DqlValue.truthy(second)) : null;
+            case "meta" -> first instanceof Link link ? link.meta() : null;
 
             case "sort" -> second == null ? sortList(first) : sortBy(first, second);
             case "list", "array" -> new ArrayList<>(arguments);
@@ -488,7 +555,7 @@ final class DqlEvaluator {
             case "maxby" -> first == null ? null : extremumBy(first, second, false);
             case "reverse" -> reverseList(first);
             case "unique" -> uniqueList(first);
-            case "flat" -> flatten(first);
+            case "flat" -> first == null ? null : flatten(first, second == null ? 1 : DqlValue.asNumber(second));
             case "first" -> firstOf(first);
             case "last" -> lastOf(first);
             case "any" -> anyOf(arguments);
@@ -521,14 +588,256 @@ final class DqlEvaluator {
         return false;
     }
 
-    private static Object splitText(Object value, Object separator) {
+    /**
+     * {@code split(text, pattern[, limit])}: the pattern is a regular expression, and what its
+     * groups capture is kept between the parts, as in {@code split("a b", "( )")} giving
+     * {@code ["a", " ", "b"]}; with a limit, only that many parts.
+     */
+    private static Object splitText(Object value, Object separator, Object limit) {
+        if (value == null || separator == null) {
+            return null;
+        }
         String text = DqlValue.toDisplayString(value);
-        String delimiter = separator == null ? "\\s+" : Pattern.quote(DqlValue.toDisplayString(separator));
+        Matcher matcher;
+        try {
+            matcher = Pattern.compile(DqlValue.toDisplayString(separator)).matcher(text);
+        } catch (PatternSyntaxException e) {
+            throw new DqlException("Invalid regular expression: " + e.getDescription());
+        }
         List<Object> parts = new ArrayList<>();
-        for (String part : text.split(delimiter)) {
-            parts.add(part);
+        int last = 0;
+        while (matcher.find()) {
+            if (matcher.end() == matcher.start()) {
+                continue;
+            }
+            parts.add(text.substring(last, matcher.start()));
+            for (int group = 1; group <= matcher.groupCount(); group++) {
+                parts.add(matcher.group(group) == null ? "" : matcher.group(group));
+            }
+            last = matcher.end();
+        }
+        parts.add(text.substring(last));
+        Double cap = DqlValue.asNumber(limit);
+        if (cap != null && cap >= 0 && cap < parts.size()) {
+            return new ArrayList<>(parts.subList(0, cap.intValue()));
         }
         return parts;
+    }
+
+    private interface Triple {
+        Object apply(Object first, Object second, Object third);
+    }
+
+    /** As {@link #vectorize}, for three arguments. */
+    private static Object vectorize3(Object first, Object second, Object third, Triple function) {
+        List<?> a = first instanceof List<?> l ? l : null;
+        List<?> b = second instanceof List<?> l ? l : null;
+        List<?> c = third instanceof List<?> l ? l : null;
+        if (a == null && b == null && c == null) {
+            return function.apply(first, second, third);
+        }
+        int size = Math.max(a != null ? a.size() : 0, Math.max(b != null ? b.size() : 0, c != null ? c.size() : 0));
+        List<Object> results = new ArrayList<>(size);
+        for (int i = 0; i < size; i++) {
+            results.add(function.apply(a == null ? first : i < a.size() ? a.get(i) : null,
+                    b == null ? second : i < b.size() ? b.get(i) : null,
+                    c == null ? third : i < c.size() ? c.get(i) : null));
+        }
+        return results;
+    }
+
+    private static Object substring(Object value, Object start, Object end) {
+        Double from = DqlValue.asNumber(start);
+        if (value == null || from == null) {
+            return null;
+        }
+        String text = DqlValue.toDisplayString(value);
+        int begin = Math.max(0, Math.min(text.length(), from.intValue()));
+        Double to = DqlValue.asNumber(end);
+        int finish = to == null ? text.length() : Math.max(0, Math.min(text.length(), to.intValue()));
+        return begin <= finish ? text.substring(begin, finish) : text.substring(finish, begin);
+    }
+
+    private static Object pad(Object value, Object length, Object padding, boolean left) {
+        Double width = DqlValue.asNumber(length);
+        if (value == null || width == null) {
+            return null;
+        }
+        String text = DqlValue.toDisplayString(value);
+        String fill = padding == null ? " " : DqlValue.toDisplayString(padding);
+        int missing = width.intValue() - text.length();
+        if (missing <= 0 || fill.isEmpty()) {
+            return text;
+        }
+        String extra = fill.repeat(missing / fill.length() + 1).substring(0, missing);
+        return left ? extra + text : text + extra;
+    }
+
+    /** {@code slice(list, start[, end])}, with negative positions counted from the end. */
+    private static Object slice(List<?> list, Object start, Object end) {
+        int size = list.size();
+        Double from = DqlValue.asNumber(start);
+        Double to = DqlValue.asNumber(end);
+        int begin = from == null ? 0 : from.intValue() < 0 ? Math.max(0, size + from.intValue()) : Math.min(size, from.intValue());
+        int finish = to == null ? size : to.intValue() < 0 ? Math.max(0, size + to.intValue()) : Math.min(size, to.intValue());
+        return begin >= finish ? new ArrayList<>() : new ArrayList<>(list.subList(begin, finish));
+    }
+
+    private static Object firstValue(Object value) {
+        if (value instanceof List<?> list) {
+            for (Object element : list) {
+                if (element != null) {
+                    return element;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** {@code extract(object, key, …)}: an object with just those keys; over a list, one per element. */
+    private Object extract(List<Object> arguments) {
+        if (arguments.isEmpty()) {
+            return null;
+        }
+        Object source = arguments.get(0);
+        if (source instanceof List<?> list) {
+            List<Object> results = new ArrayList<>();
+            for (Object element : list) {
+                List<Object> each = new ArrayList<>(arguments);
+                each.set(0, element);
+                results.add(extract(each));
+            }
+            return results;
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        for (Object key : arguments.subList(1, arguments.size())) {
+            result.put(DqlValue.toDisplayString(key), accessIndex(source, key));
+        }
+        return result;
+    }
+
+    /** {@code currencyformat(1234.5, "EUR")}: the amount in that currency, in the app's language. */
+    private static Object currency(Object amount, Object code) {
+        Double number = DqlValue.asNumber(amount);
+        if (number == null || code == null) {
+            return null;
+        }
+        try {
+            NumberFormat format = NumberFormat.getCurrencyInstance(Locale.getDefault());
+            format.setCurrency(Currency.getInstance(DqlValue.toDisplayString(code).trim().toUpperCase(Locale.ROOT)));
+            return format.format(number);
+        } catch (IllegalArgumentException e) {
+            throw new DqlException("Unknown currency '" + DqlValue.toDisplayString(code) + "'");
+        }
+    }
+
+    private static final Pattern NUMBER_IN_TEXT = Pattern.compile("-?[0-9]+(\\.[0-9]+)?");
+
+    /** {@code number(x)}: a number, or the first number written in a text ({@code "17 years"} is 17). */
+    private static Object numberIn(Object value) {
+        if (value instanceof Number number) {
+            return number.doubleValue();
+        }
+        if (value instanceof CharSequence text) {
+            Matcher matcher = NUMBER_IN_TEXT.matcher(text);
+            return matcher.find() ? Double.parseDouble(matcher.group()) : null;
+        }
+        return null;
+    }
+
+    /** {@code date(text, format)}: the text read with a date format, or as milliseconds ({@code x}) or seconds ({@code X}). */
+    private static Object dateIn(Object value, Object format) {
+        if (value == null) {
+            return null;
+        }
+        String text = DqlValue.toDisplayString(value);
+        String pattern = DqlValue.toDisplayString(format);
+        if ("x".equals(pattern) || "X".equals(pattern)) {
+            Matcher matcher = NUMBER_IN_TEXT.matcher(text);
+            if (!matcher.find()) {
+                return null;
+            }
+            long millis = (long) (Double.parseDouble(matcher.group()) * ("X".equals(pattern) ? 1000 : 1));
+            return LocalDateTime.ofInstant(Instant.ofEpochMilli(millis), ZoneId.systemDefault());
+        }
+        try {
+            DateTimeFormatter formatter = DateTimeFormatter.ofPattern(pattern, Locale.ENGLISH);
+            TemporalAccessor parsed = formatter.parse(text);
+            LocalDate date = LocalDate.from(parsed);
+            return parsed.isSupported(ChronoField.HOUR_OF_DAY)
+                    ? date.atTime(LocalTime.from(parsed)) : date;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static final Pattern WIKI_DISPLAY = Pattern.compile("\\[\\[([^\\]|]*?)(?:\\|([^\\]]*?))?\\]\\]");
+    private static final Pattern MARKDOWN_LINK = Pattern.compile("\\[([^\\]]*)\\]\\([^)]*\\)");
+
+    /**
+     * {@code display(x)}: the text a reader sees. Links show their name (or what follows
+     * {@code |}), Markdown marks are dropped, a list is joined with commas and null is empty.
+     */
+    private static Object display(Object value) {
+        if (value == null) {
+            return "";
+        }
+        if (value instanceof List<?> list) {
+            List<String> parts = new ArrayList<>();
+            for (Object element : list) {
+                parts.add(String.valueOf(display(element)));
+            }
+            return String.join(", ", parts);
+        }
+        if (value instanceof Link link) {
+            if (link.alias() != null) {
+                return display(link.alias());
+            }
+            String name = link.target().substring(link.target().lastIndexOf('/') + 1);
+            return name.toLowerCase(Locale.ROOT).endsWith(".md") ? name.substring(0, name.length() - 3) : name;
+        }
+        if (value instanceof CharSequence text) {
+            Matcher wiki = WIKI_DISPLAY.matcher(text);
+            StringBuilder out = new StringBuilder();
+            while (wiki.find()) {
+                wiki.appendReplacement(out, Matcher.quoteReplacement(wiki.group(2) != null ? wiki.group(2) : wiki.group(1)));
+            }
+            wiki.appendTail(out);
+            String plain = MARKDOWN_LINK.matcher(out).replaceAll("$1");
+            return plain.replaceAll("(\\*\\*|__|\\*|_|~~|==|`)", "");
+        }
+        return DqlValue.toDisplayString(value);
+    }
+
+    /**
+     * {@code hash(seed[, text][, variant])}: the 53-bit cyrb53 hash Dataview gives, so the
+     * same seed picks the same note or colour in both apps.
+     */
+    private static Object hash(Object seed, Object second, Object third) {
+        if (seed == null) {
+            return null;
+        }
+        String text = DqlValue.toDisplayString(seed);
+        int variant = 0;
+        if (second instanceof Number number) {
+            variant = number.intValue();
+        } else if (second != null) {
+            text += DqlValue.toDisplayString(second);
+            Double v = DqlValue.asNumber(third);
+            variant = v == null ? 0 : v.intValue();
+        }
+        int h1 = 0xdeadbeef ^ variant;
+        int h2 = 0x41c6ce57 ^ variant;
+        for (int i = 0; i < text.length(); i++) {
+            int ch = text.charAt(i);
+            h1 = (h1 ^ ch) * (int) 2654435761L;
+            h2 = (h2 ^ ch) * 1597334677;
+        }
+        h1 = (h1 ^ (h1 >>> 16)) * (int) 2246822507L;
+        h1 ^= (h2 ^ (h2 >>> 13)) * (int) 3266489909L;
+        h2 = (h2 ^ (h2 >>> 16)) * (int) 2246822507L;
+        h2 ^= (h1 ^ (h1 >>> 13)) * (int) 3266489909L;
+        return (double) (4294967296L * (2097151L & h2) + (h1 & 0xFFFFFFFFL));
     }
 
     private static Object joinList(Object value, Object separator) {
@@ -693,31 +1002,6 @@ final class DqlEvaluator {
     }
 
     /** Parses "3 days", "2 weeks", "1 month" and bare numbers into a day count. */
-    private static Object durationInDays(Object value) {
-        if (value instanceof Number number) {
-            return number.doubleValue();
-        }
-        String text = DqlValue.toDisplayString(value).trim().toLowerCase(Locale.ROOT);
-        Matcher matcher =
-                Pattern.compile("(\\d+(?:\\.\\d+)?)\\s*([a-z]*)").matcher(text);
-        double days = 0;
-        boolean matched = false;
-        while (matcher.find()) {
-            matched = true;
-            double amount = Double.parseDouble(matcher.group(1));
-            String unit = matcher.group(2);
-            days += amount * switch (unit) {
-                case "week", "weeks", "w" -> 7;
-                case "month", "months", "mo" -> 30;
-                case "year", "years", "y" -> 365;
-                case "hour", "hours", "h" -> 1.0 / 24;
-                case "minute", "minutes", "m" -> 1.0 / 1440;
-                default -> 1;
-            };
-        }
-        return matched ? days : null;
-    }
-
     private static Object nonNull(Object value) {
         List<Object> result = new ArrayList<>();
         for (Object element : DqlValue.asList(value)) {
@@ -750,10 +1034,16 @@ final class DqlEvaluator {
         return new ArrayList<Object>(new LinkedHashSet<>(DqlValue.asList(value)));
     }
 
-    private static Object flatten(Object value) {
+    /** {@code flat(list[, depth])}: nested lists opened {@code depth} levels (one by default). */
+    private static Object flatten(Object value, Double depth) {
         List<Object> flat = new ArrayList<>();
+        int levels = depth == null ? 1 : depth.intValue();
         for (Object element : DqlValue.asList(value)) {
-            flat.addAll(DqlValue.asList(element));
+            if (element instanceof List<?> && levels > 0) {
+                flat.addAll(DqlValue.asList(flatten(element, (double) levels - 1)));
+            } else {
+                flat.add(element);
+            }
         }
         return flat;
     }

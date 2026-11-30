@@ -18,7 +18,8 @@ final class Ast {
 
     /** Selects which pages a query starts from, before {@code WHERE} narrows them. */
     sealed interface Source
-            permits AllPages, TagSource, FolderSource, IncomingLinks, OutgoingLinks, BinarySource, NotSource {
+            permits AllPages, TagSource, FolderSource, IncomingLinks, OutgoingLinks, BinarySource, NotSource,
+            CsvSource {
     }
 
     /** No {@code FROM} clause: every indexed page. */
@@ -44,6 +45,10 @@ final class Ast {
     }
 
     record NotSource(Source inner) implements Source {
+    }
+
+    /** {@code FROM csv("data/books.csv")}: the rows of a CSV file in the vault. */
+    record CsvSource(String path) implements Source {
     }
 
     // ── Expressions ──────────────────────────────────────────────────────────

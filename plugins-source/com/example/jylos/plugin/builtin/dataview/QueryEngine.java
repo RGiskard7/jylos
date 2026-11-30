@@ -221,6 +221,9 @@ final class QueryEngine {
     // ── FROM ─────────────────────────────────────────────────────────────────
 
     private List<Page> selectPages(Ast.Source source, Page currentPage) {
+        if (source instanceof Ast.CsvSource csv) {
+            return new ArrayList<>(index.csvRows(csv.path()));
+        }
         List<Page> selected = new ArrayList<>();
         for (Page page : index.pages()) {
             if (matchesSource(source, page, currentPage)) {
@@ -260,6 +263,10 @@ final class QueryEngine {
                     return true;
                 }
             }
+            return false;
+        }
+        if (source instanceof Ast.CsvSource) {
+            // A CSV's rows are not notes: only a FROM that is the CSV alone selects them.
             return false;
         }
         if (source instanceof Ast.NotSource not) {

@@ -79,18 +79,20 @@ final class PageParser {
         String raw = note.getContent() == null ? "" : note.getContent();
 
         Map<String, Object> fields = new LinkedHashMap<>();
+        Map<String, Object> frontmatterFields = new LinkedHashMap<>();
         List<String> tags = new ArrayList<>();
 
         String body = raw;
         Matcher frontmatter = FRONTMATTER.matcher(raw);
         if (frontmatter.find()) {
-            parseFrontmatter(frontmatter.group(1), fields, tags);
+            parseFrontmatter(frontmatter.group(1), fields, tags, frontmatterFields);
             body = raw.substring(frontmatter.end());
         } else if (note.getStructuredFrontmatterProperties() != null) {
             // No literal frontmatter in the content we hold (SQLite storage strips it, and
             // an attachment has none) — fall back to whatever the model already carries.
             for (Map.Entry<String, Object> entry : note.getStructuredFrontmatterProperties().entrySet()) {
                 fields.put(Page.normalizeKey(entry.getKey()), coerce(entry.getValue()));
+                frontmatterFields.put(entry.getKey(), coerce(entry.getValue()));
             }
             collectTagField(fields, tags);
         }
@@ -133,7 +135,8 @@ final class PageParser {
                 tags,
                 outlinks,
                 tasks,
-                fields);
+                fields,
+                frontmatterFields);
     }
 
     private static List<Tag> safeTags(Note note) {
@@ -143,7 +146,9 @@ final class PageParser {
 
     // ── Frontmatter ──────────────────────────────────────────────────────────
 
-    private static void parseFrontmatter(String yaml, Map<String, Object> fields, List<String> tags) {
+    /** Reads the properties into {@code fields} (by normalised name) and {@code raw} (as written). */
+    private static void parseFrontmatter(String yaml, Map<String, Object> fields, List<String> tags,
+            Map<String, Object> raw) {
         String[] lines = yaml.split("\r?\n");
         String pendingKey = null;
         List<Object> pendingList = null;
@@ -167,6 +172,7 @@ final class PageParser {
 
             if (pendingKey != null) {
                 fields.put(Page.normalizeKey(pendingKey), pendingList != null ? pendingList : null);
+                raw.put(pendingKey, pendingList);
                 pendingKey = null;
                 pendingList = null;
             }
@@ -182,9 +188,11 @@ final class PageParser {
                 continue;
             }
             fields.put(Page.normalizeKey(key), coerceYamlValue(value));
+            raw.put(key, fields.get(Page.normalizeKey(key)));
         }
         if (pendingKey != null) {
             fields.put(Page.normalizeKey(pendingKey), pendingList != null ? pendingList : null);
+            raw.put(pendingKey, pendingList);
         }
         collectTagField(fields, tags);
     }
@@ -389,10 +397,7 @@ final class PageParser {
 
         Matcher link = WIKI_LINK.matcher(text);
         if (link.matches()) {
-            String inner = link.group(1);
-            String[] parts = inner.split("\\|", 2);
-            String target = parts[0].split("#", 2)[0].trim();
-            return new Link(target, parts.length > 1 ? parts[1].trim() : target);
+            return Link.parse(link.group(1), false);
         }
 
         // A comma-separated inline field is a list, matching how Dataview reads
@@ -432,10 +437,7 @@ final class PageParser {
         }
         Matcher link = WIKI_LINK.matcher(text);
         if (link.matches()) {
-            String inner = link.group(1);
-            String[] parts = inner.split("\\|", 2);
-            String target = parts[0].split("#", 2)[0].trim();
-            return new Link(target, parts.length > 1 ? parts[1].trim() : target);
+            return Link.parse(link.group(1), false);
         }
         return text;
     }

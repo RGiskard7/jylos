@@ -38,7 +38,7 @@ Los nombres de campo coinciden sin distinguir mayúsculas, y `-`, `_` y espacios
 
 ## Campos `file` implícitos
 
-`file.name` · `file.path` · `file.folder` · `file.link` · `file.size` · `file.ctime` · `file.cday` · `file.mtime` · `file.mday` · `file.tags` · `file.etags` · `file.outlinks` · `file.inlinks` · `file.tasks` · `file.starred` · `file.pinned`
+`file.name` · `file.path` · `file.folder` · `file.link` · `file.size` · `file.ctime` · `file.cday` · `file.mtime` · `file.mday` · `file.tags` · `file.etags` · `file.outlinks` · `file.inlinks` · `file.tasks` · `file.starred` · `file.pinned` · `file.ext` · `file.aliases` · `file.day` · `file.frontmatter`
 
 `this` se refiere a la nota que contiene la consulta, p. ej. `this.file.name`.
 
@@ -50,6 +50,7 @@ Los nombres de campo coinciden sin distinguir mayúsculas, y `-`, `_` y espacios
 | `"carpeta"` | Páginas de esa carpeta |
 | `[[Nota]]` | Páginas que enlazan **a** `Nota` |
 | `outgoing([[Nota]])` | Páginas a las que `Nota` enlaza |
+| `csv("datos/libros.csv")` | Las filas de un fichero CSV de la bóveda |
 
 Combina con `AND` / `OR` (o `&` / `|`), niega con `-` o `NOT`, agrupa con paréntesis. `AND` y `OR` pesan lo mismo y se leen de izquierda a derecha.
 

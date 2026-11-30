@@ -54,7 +54,12 @@ un ejemplo de código no se confunde con metadatos.
 
 `file.name` · `file.path` · `file.folder` · `file.link` · `file.size` · `file.ctime` ·
 `file.cday` · `file.mtime` · `file.mday` · `file.tags` · `file.etags` · `file.outlinks` ·
-`file.inlinks` · `file.tasks` · `file.starred` · `file.pinned`
+`file.inlinks` · `file.tasks` · `file.starred` · `file.pinned` · `file.ext` · `file.aliases` ·
+`file.day` · `file.frontmatter`
+
+`file.day` es la propiedad `date` de la nota o, si no la tiene, una fecha en su nombre
+(`2024-03-17 Domingo`, `20240317`). `file.frontmatter` tiene solo las propiedades, con su
+nombre tal como se escribió.
 
 `this` es la nota que contiene la consulta, por ejemplo `this.file.name`.
 
@@ -80,6 +85,7 @@ En una consulta `TASK` los campos de la propia tarea se resuelven primero: `text
 | `[[Nota]]` | Páginas que enlazan **a** `Nota` |
 | `outgoing([[Nota]])` | Páginas a las que `Nota` enlaza |
 | `incoming([[Nota]])` | Igual que `[[Nota]]` |
+| `csv("datos/libros.csv")` | Las filas de un fichero CSV de la carpeta de la bóveda: la primera línea nombra las columnas. Solo, sin combinarse, y no en una bóveda guardada en base de datos |
 
 Combina con `AND` / `OR` (también `&` / `|`), niega con `-`, `!` o `NOT`, agrupa con
 paréntesis. `AND` y `OR` pesan lo mismo y se leen de izquierda a derecha, así que
@@ -147,24 +153,42 @@ partes de una fecha son `.year`, `.month`, `.day`, `.hour`, `.minute`, `.second`
 
 Una duración también se puede escribir sin comillas: `dur(1 week)`, `dur(4h15m)`.
 
-Las duraciones son días: `date(today) - 7` y `date(today) - dur("1 week")` significan lo
-mismo, y restar dos fechas da los días entre ellas.
+Una duración conserva las unidades con las que se escribió, y se suma a una fecha por el
+calendario: `date(2026-01-31) + dur(1 month)` es el 28 de febrero. Restar dos fechas da la
+duración entre ellas, con sus partes: `(date(today) - file.cday).years`. Una duración se lee
+en palabras (`2 days, 6 minutes`); `durationformat(dur, "d 'días', h 'h'")` la escribe de otra
+forma.
+
+Un número suelto junto a una fecha, o comparado con una duración, cuenta días, con el mes de
+30 días y el año de 365: `date(today) - 7` es hace una semana, y las dos consultas funcionan:
 
 ```
 WHERE file.mtime >= date(today) - dur("30 days")
+WHERE date(today) - file.mday <= 7
 ```
 
 ### Funciones
 
-`length` `contains` `icontains` `econtains` `typeof`
-`lower` `upper` `replace` `split` `join` `truncate` `startswith` `endswith`
-`regexmatch` `regexreplace`
-`number` `string` `round` `floor` `ceil` `abs` `min` `max` `sum` `average`
-`date` `dateformat` `striptime` `dur`
-`default` `ifnull` `choice` `nonnull`
-`link` `elink`
-`sort` `reverse` `unique` `flat` `first` `last` `any` `all` `none`
-`list` `array` `object` `map` `filter` `reduce` `minby` `maxby` `embed`
+`length` `contains` `icontains` `econtains` `containsword` `typeof` `meta` `display` `hash`
+`lower` `upper` `replace` `split` `join` `truncate` `startswith` `endswith` `substring`
+`padleft` `padright` `regextest` `regexmatch` `regexreplace`
+`number` `string` `round` `floor` `ceil` `abs` `min` `max` `sum` `product` `average`
+`currencyformat` `date` `dateformat` `localtime` `striptime` `dur` `durationformat`
+`default` `ldefault` `ifnull` `choice` `nonnull` `firstvalue` `extract`
+`link` `elink` `embed`
+`sort` `reverse` `unique` `flat` `slice` `first` `last` `any` `all` `none`
+`list` `array` `object` `map` `filter` `reduce` `minby` `maxby`
+
+Funcionan como en Dataview. En particular: `contains` distingue mayúsculas en un texto
+(`icontains` no) y mira dentro de los elementos de una lista; `regextest(patrón, texto)` busca
+el patrón en cualquier sitio y `regexmatch(patrón, texto)` exige que cubra el texto entero;
+`split` recibe una expresión regular; `meta(enlace)` da del enlace `path`, `subpath`, `type`
+(`file`, `header` o `block`), `display` y `embed`; `date(texto, "MM/dd/yyyy")` lee una fecha
+en ese formato. Las funciones de texto aceptan también una lista y dan una lista de
+resultados.
+
+Una diferencia: `display(fecha)` escribe la fecha como `2024-11-18`, como Jylos muestra las
+fechas en todas partes.
 
 ## Consultas inline
 

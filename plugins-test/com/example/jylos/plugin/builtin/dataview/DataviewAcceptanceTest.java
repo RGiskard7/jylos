@@ -44,7 +44,7 @@ public final class DataviewAcceptanceTest {
     }
 
     /** A Dataview duration by its parts; weeks are kept apart, as Luxon keeps them. */
-    private record Dur(Map<String, Double> parts) {
+    private record ExpectedDur(Map<String, Double> parts) {
     }
 
     private static List<Object> L(Object... values) {
@@ -79,21 +79,29 @@ public final class DataviewAcceptanceTest {
         return new Lnk(path, display, null, false);
     }
 
-    private static Dur dur(Object... unitsAndAmounts) {
+    private static ExpectedDur dur(Object... unitsAndAmounts) {
         Map<String, Double> parts = new TreeMap<>();
         for (int i = 0; i + 1 < unitsAndAmounts.length; i += 2) {
             parts.put((String) unitsAndAmounts[i], ((Number) unitsAndAmounts[i + 1]).doubleValue());
         }
-        return new Dur(parts);
+        return new ExpectedDur(parts);
     }
 
-    /**
-     * The parts of a duration value, or {@code null} when the value is not one. The plugin has
-     * no duration type yet (a duration is a number of days), so every duration case fails
-     * until phase 3 gives it one and teaches this method to read it.
-     */
+    /** The parts of a duration value that are not zero, by Luxon's unit names, or {@code null}. */
     private static Map<String, Double> durationParts(Object value) {
-        return null;
+        if (!(value instanceof Dur dur)) {
+            return null;
+        }
+        Map<String, Double> parts = new TreeMap<>();
+        String[] names = {"years", "months", "weeks", "days", "hours", "minutes", "seconds", "milliseconds"};
+        double[] amounts = {dur.years(), dur.months(), dur.weeks(), dur.days(), dur.hours(), dur.minutes(),
+                dur.seconds(), dur.millis()};
+        for (int i = 0; i < names.length; i++) {
+            if (amounts[i] != 0) {
+                parts.put(names[i], amounts[i]);
+            }
+        }
+        return parts;
     }
 
     // ── The bench ────────────────────────────────────────────────────────────
@@ -230,7 +238,7 @@ public final class DataviewAcceptanceTest {
         if (expected == null) {
             return actual == null;
         }
-        if (expected instanceof Dur dur) {
+        if (expected instanceof ExpectedDur dur) {
             Map<String, Double> parts = durationParts(actual);
             return parts != null && parts.equals(dur.parts());
         }
@@ -904,119 +912,8 @@ public final class DataviewAcceptanceTest {
     }
 
     private static void knownFailures() {
-        known("phase 3: functions, durations and links",
-                "function/eval.test.ts :: (date(2021-05-04) - date(1997-05-17)).years",
-                "function/functions.test.ts :: lower(list(\"A\", \"B\"))",
-                "function/functions.test.ts :: contains(list(\"hello\"), \"he\")",
-                "function/functions.test.ts :: flat(list(1, list(2, list(3, list(4, list(5))))), 3) == list(1,2,3,4,list(5))",
-                "function/functions.test.ts :: flat(list(1, list(2, list(3, list(4, list(5))))), 10) == list(1,2,3,4,5)",
-                "function/functions.test.ts :: slice(list(1, 2, 3, 4, 5), 3) == list(4, 5)",
-                "function/functions.test.ts :: slice(list(1, 2, 3, 4, 5), 0, 2) == list(1, 2)",
-                "function/functions.test.ts :: slice(list(1, 2, 3, 4, 5), -2) == list(4, 5)",
-                "function/functions.test.ts :: slice(list(1, 2, 3, 4, 5), -1, 1) == list()",
-                "function/functions.test.ts :: slice(list(1, 2, 3, 4, 5)) == list(1, 2, 3, 4, 5)",
-                "function/functions.test.ts :: slice(list(date(\"2021-01-01\"), date(\"2022-02-02\"), date(\"2023-03-03\")), -2)",
-                "function/functions.test.ts :: slice([\"ant\", \"bison\", \"camel\", \"duck\", \"elephant\"], -3)",
-                "function/functions.test.ts :: display(\"test\")",
-                "function/functions.test.ts :: display(\"[displayname](http://example.com)\")",
-                "function/functions.test.ts :: display(\"[[test]]\")",
-                "function/functions.test.ts :: display(\"[[test|displayname]]\")",
-                "function/functions.test.ts :: display(\"long [[test]] **with** [[test2|multiple]] [links](http://example.com)\")",
-                "function/functions.test.ts :: display(1)",
-                "function/functions.test.ts :: display(true)",
-                "function/functions.test.ts :: display(null)",
-                "function/functions.test.ts :: display(date(\"2024-11-18\"))",
-                "function/functions.test.ts :: display(dur(\"7 hours\"))",
-                "function/functions.test.ts :: display(link(\"path/to/file.md\"))",
-                "function/functions.test.ts :: display(link(\"path/to/file.md\", \"displayname\"))",
-                "function/functions.test.ts :: display(list(\"test\", 2, link(\"file.md\")))",
-                "function/functions.test.ts :: default(list(1, null, null), 2)",
-                "function/functions.test.ts :: ldefault(null, 1)",
-                "function/functions.test.ts :: ldefault(2, 1)",
-                "function/functions.test.ts :: hash(\"2024-03-17\", \"\")",
-                "function/functions.test.ts :: hash(\"2024-03-17\", 2)",
-                "function/functions.test.ts :: hash(\"2024-03-17\", \"Home\")",
-                "function/functions.test.ts :: hash(\"2024-03-17\", \"note a1\", 21)",
-                "function/functions.test.ts :: extract(object(\"mtime\", 1), \"mtime\")",
-                "function/functions.test.ts :: extract(object(\"mtime\", 1, \"yes\", \"hello\"), \"yes\", \"mtime\")",
-                "function/functions.test.ts :: nonnull(null, null, 1)",
-                "function/functions.test.ts :: date(\"12/31/2022\", \"MM/dd/yyyy\")",
-                "function/functions.test.ts :: date(\"210313\", \"yyMMdd\")",
-                "function/functions.test.ts :: date(\"946778645012\",\"x\")",
-                "function/functions.test.ts :: date(\"946778645\",\"X\")",
-                "function/string.test.ts :: containsword(\"yes\", \"yes\")",
-                "function/string.test.ts :: containsword(\"yes no\", \"no\")",
-                "function/string.test.ts :: containsword(\"yes no\", \"maybe\")",
-                "function/string.test.ts :: containsword(\"Hello there, chap!\", \"the\")",
-                "function/string.test.ts :: containsword(\"Hello there, chap!\", \"there\")",
-                "function/string.test.ts :: containsword(\"Hello there, chap!\", \"hello\")",
-                "function/string.test.ts :: containsword(\"Hello there, chap!\", \"HELLO\")",
-                "function/string.test.ts :: split(\"hello world\", \"( )\") == list(\"hello\", \" \", \"world\")",
-                "function/string.test.ts :: split(\"hello  world\", \"\\s+\") == list(\"hello\", \"world\")",
-                "function/string.test.ts :: split(\"hello world\", \"( )(x)?\") == list(\"hello\", \" \", \"\", \"world\")",
-                "function/string.test.ts :: split(\"hello there world\", \"(t?here)\") == list(\"hello \", \"there\", \" world\")",
-                "function/string.test.ts :: split(\"hello there world\", \"( )(x)?\") == list(\"hello\", \" \", \"\", \"there\", \" \", \"\", \"world\")",
-                "function/string.test.ts :: split(\"hello world\", \" \", 0) == list()",
-                "function/string.test.ts :: split(\"hello world\", \" \", 1) == list(\"hello\")",
-                "function/string.test.ts :: split(\"hello world\", \"( )\", 2) == list(\"hello\", \" \")",
-                "function/string.test.ts :: padleft(\"hello\", 10)",
-                "function/string.test.ts :: padleft(\"hello\", 7)",
-                "function/string.test.ts :: padleft(\"hello\", 7, \"x\")",
-                "function/string.test.ts :: padright(\"hello\", 10)",
-                "function/string.test.ts :: padright(\"hello\", 7)",
-                "function/string.test.ts :: padright(\"hello\", 7, \"x\")",
-                "function/string.test.ts :: padright(\"\", 1)",
-                "function/string.test.ts :: substring(\"yes\", 1)",
-                "function/string.test.ts :: substring(\"hello\", 3)",
-                "function/string.test.ts :: substring(\"hello\", 3, 20)",
-                "function/string.test.ts :: substring(\"hello\", 2, 4)",
-                "function/string.test.ts :: substring(\"\", 0)",
-                "function/aggregation.test.ts :: firstvalue([])",
-                "function/aggregation.test.ts :: firstvalue(null)",
-                "function/aggregation.test.ts :: firstvalue([1, 2, 3])",
-                "function/aggregation.test.ts :: firstvalue([null, 1, 2])",
-                "function/vectorization.test.ts :: replace(list(\"yes\", \"re\"), \"e\", \"a\")",
-                "function/vectorization.test.ts :: lower([\"YES\", \"nO\"])",
-                "function/vectorization.test.ts :: upper([\"okay\", \"yep\", \"1\"])",
-                "function/vectorization.test.ts :: replace([\"a\", \"b\", \"c\"], [\"a\", \"b\", \"c\"], \"d\")",
-                "function/vectorization.test.ts :: replace([\"a\", \"b\", \"c\"], \"a\", [\"d\", \"e\", \"f\"])",
-                "function/vectorization.test.ts :: replace([\"a\", \"b\", \"c\"], [\"a\", \"b\", \"c\"], [\"x\", \"y\", \"z\"])",
-                "function/coerce.test.ts :: number(\"17 years\")",
-                "function/meta.test.ts :: dur(\"8 minutes\")",
-                "function/meta.test.ts :: dur(\"3 hrs\")",
-                "function/meta.test.ts :: dur(\"2 days, 6 minutes\")",
-                "function/meta.test.ts :: meta([[2021-11-01|Displayed link text]]).display",
-                "function/meta.test.ts :: meta([[2021-11-01]]).display",
-                "function/meta.test.ts :: meta([[My Project#Next Actions]]).path",
-                "function/meta.test.ts :: meta([[My Project#^9bcbe8]]).path",
-                "function/meta.test.ts :: meta([[My Project]]).path",
-                "function/meta.test.ts :: meta([[My Project#Next Actions]]).subpath",
-                "function/meta.test.ts :: meta([[My Project#^9bcbe8]]).subpath",
-                "function/meta.test.ts :: meta([[My Project]]).subpath",
-                "function/meta.test.ts :: meta([[My Project]]).type",
-                "function/meta.test.ts :: meta([[My Project#Next Actions]]).type",
-                "function/meta.test.ts :: meta([[My Project#^9bcbe8]]).type",
-                "parse/parse.expression.test.ts :: dur(6 days)",
-                "parse/parse.expression.test.ts :: dur(4min)",
-                "parse/parse.expression.test.ts :: dur(4min) == dur(4 minutes)",
-                "parse/parse.expression.test.ts :: dur(4min) == dur(4 minute)",
-                "parse/parse.expression.test.ts :: dur(4 hr 15 min)",
-                "parse/parse.expression.test.ts :: dur(4 hr 15 min) == dur(4h15m)",
-                "parse/parse.expression.test.ts :: dur(4 hr 15 min) == dur(4 hours, 15 minutes)",
-                "parse/parse.expression.test.ts :: dur(4 years 6 weeks 9 minutes 3 seconds)",
-                "parse/parse.expression.test.ts :: dur(4 years 6 weeks 9 minutes 3 seconds) == dur(4yr6w9m3s)",
-                "parse/parse.expression.test.ts :: dur(4 years 6 weeks 9 minutes 3 seconds) == dur(4 yrs, 6 wks, 9 mins, 3 s)",
-                "parse/parse.expression.test.ts :: [[Hello \\| There]]",
-                "parse/parse.expression.test.ts :: [[\\||Yes]]",
-                "parse/parse.expression.test.ts :: meta([[test/Main#Yes]]).subpath",
-                "parse/parse.expression.test.ts :: meta([[2020#^14df]]).type",
-                "parse/parse.expression.test.ts :: meta([[test/Main#what|Yes]]).display",
-                "parse/parse.expression.test.ts :: meta([[%Man + Machine%#^no|0h no]]).subpath",
-                "parse/parse.expression.test.ts :: meta(![[hello]]).embed",
-                "parse/parse.expression.test.ts :: query FROM csv(\"data/a.csv\")",
-                "data/values.test.ts :: [[test]] = [[test#Hello]]",
-                "data/values.test.ts :: [[test#abc]] = [[test#^abc]]",
-                "data/values.test.ts :: [[test]] < [[test#Hello]]");
+        known("difference: Jylos writes dates as YYYY-MM-DD, without Dataview's date setting",
+                "function/functions.test.ts :: display(date(\"2024-11-18\"))");
         known("phase 4: lists, tasks and inline fields",
                 "parse/parse.expression.test.ts :: note 😊:: 2 :: 😊",
                 "parse/parse.expression.test.ts :: note 📷:: 3 :: 📷",

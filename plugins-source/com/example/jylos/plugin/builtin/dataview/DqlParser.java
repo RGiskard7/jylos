@@ -267,6 +267,13 @@ final class DqlParser {
             advance();
             return new Ast.IncomingLinks(bareTarget(token.text()));
         }
+        if (token.isKeyword("csv") && tokens.get(Math.min(index + 1, tokens.size() - 1)).isOperator("(")) {
+            advance();
+            expectOperator("(");
+            Token path = expect(Type.STRING, "a \"file path\" inside csv()");
+            expectOperator(")");
+            return new Ast.CsvSource(path.text());
+        }
         if (token.isKeyword("outgoing") || token.isKeyword("incoming")) {
             boolean outgoing = token.isKeyword("outgoing");
             advance();
@@ -283,7 +290,7 @@ final class DqlParser {
             return inner;
         }
         throw new DqlException("Invalid FROM source near '" + token.text()
-                + "' — expected #tag, \"folder\", [[link]] or outgoing([[link]])");
+                + "' — expected #tag, \"folder\", [[link]], outgoing([[link]]) or csv(\"file.csv\")");
     }
 
     private static String bareTarget(String linkText) {
@@ -400,11 +407,7 @@ final class DqlParser {
             }
             case LINK, EMBED -> {
                 advance();
-                String inner = token.text();
-                String[] parts = inner.split("\\|", 2);
-                String target = parts[0].split("#", 2)[0].trim();
-                return new Ast.Literal(new Link(target, parts.length > 1 ? parts[1].trim() : target,
-                        token.type() == Type.EMBED));
+                return new Ast.Literal(Link.parse(token.text(), token.type() == Type.EMBED));
             }
             case TAG -> {
                 advance();

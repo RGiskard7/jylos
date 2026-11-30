@@ -52,7 +52,11 @@ code sample is not mistaken for metadata.
 
 `file.name` · `file.path` · `file.folder` · `file.link` · `file.size` · `file.ctime` ·
 `file.cday` · `file.mtime` · `file.mday` · `file.tags` · `file.etags` · `file.outlinks` ·
-`file.inlinks` · `file.tasks` · `file.starred` · `file.pinned`
+`file.inlinks` · `file.tasks` · `file.starred` · `file.pinned` · `file.ext` · `file.aliases` ·
+`file.day` · `file.frontmatter`
+
+`file.day` is the note's `date` property, or else a date in its name (`2024-03-17 Sunday`,
+`20240317`). `file.frontmatter` holds the properties alone, with their names as written.
 
 `this` refers to the note holding the query, e.g. `this.file.name`.
 
@@ -78,6 +82,7 @@ In a `TASK` query the task's own fields resolve first: `text`, `completed`, `sta
 | `[[Note]]` | Pages that link **to** `Note` |
 | `outgoing([[Note]])` | Pages `Note` links to |
 | `incoming([[Note]])` | Same as `[[Note]]` |
+| `csv("data/books.csv")` | The rows of a CSV file in the vault folder: the first line names the columns. Only on its own, and not in a vault kept in a database |
 
 Combine with `AND` / `OR` (also `&` / `|`), negate with `-`, `!` or `NOT`, group with
 parentheses. `AND` and `OR` bind equally and read left to right, so `#a OR #b AND #c` means
@@ -145,24 +150,40 @@ parts are `.year`, `.month`, `.day`, `.hour`, `.minute`, `.second`, `.millisecon
 
 A duration can be written without quotes too: `dur(1 week)`, `dur(4h15m)`.
 
-Durations are day counts: `date(today) - 7` and `date(today) - dur("1 week")` both mean
-seven days ago, and subtracting two dates gives the number of days between them.
+A duration keeps the units it was written in, and is added to a date by the calendar:
+`date(2026-01-31) + dur(1 month)` is February 28. Subtracting two dates gives the duration
+between them, with its parts: `(date(today) - file.cday).years`. A duration reads as words
+(`2 days, 6 minutes`); `durationformat(dur, "d 'days', h 'h'")` writes it another way.
+
+A plain number next to a date, or compared with a duration, counts days, with a month as 30
+days and a year as 365: `date(today) - 7` is a week ago, and both of these work:
 
 ```
 WHERE file.mtime >= date(today) - dur("30 days")
+WHERE date(today) - file.mday <= 7
 ```
 
 ### Functions
 
-`length` `contains` `icontains` `econtains` `typeof`
-`lower` `upper` `replace` `split` `join` `truncate` `startswith` `endswith`
-`regexmatch` `regexreplace`
-`number` `string` `round` `floor` `ceil` `abs` `min` `max` `sum` `average`
-`date` `dateformat` `striptime` `dur`
-`default` `ifnull` `choice` `nonnull`
-`link` `elink`
-`sort` `reverse` `unique` `flat` `first` `last` `any` `all` `none`
-`list` `array` `object` `map` `filter` `reduce` `minby` `maxby` `embed`
+`length` `contains` `icontains` `econtains` `containsword` `typeof` `meta` `display` `hash`
+`lower` `upper` `replace` `split` `join` `truncate` `startswith` `endswith` `substring`
+`padleft` `padright` `regextest` `regexmatch` `regexreplace`
+`number` `string` `round` `floor` `ceil` `abs` `min` `max` `sum` `product` `average`
+`currencyformat` `date` `dateformat` `localtime` `striptime` `dur` `durationformat`
+`default` `ldefault` `ifnull` `choice` `nonnull` `firstvalue` `extract`
+`link` `elink` `embed`
+`sort` `reverse` `unique` `flat` `slice` `first` `last` `any` `all` `none`
+`list` `array` `object` `map` `filter` `reduce` `minby` `maxby`
+
+They behave as in Dataview. In particular: `contains` minds case in text (`icontains` does
+not) and looks inside the elements of a list; `regextest(pattern, text)` finds the pattern
+anywhere and `regexmatch(pattern, text)` needs it to cover the whole text; `split` takes a
+regular expression; `meta(link)` gives a link's `path`, `subpath`, `type` (`file`, `header`
+or `block`), `display` and `embed`; `date(text, "MM/dd/yyyy")` reads a date in that format.
+Functions on text also take a list, and give a list of results.
+
+One difference: `display(date)` writes the date as `2024-11-18`, as Jylos shows dates
+everywhere.
 
 ## Inline queries
 

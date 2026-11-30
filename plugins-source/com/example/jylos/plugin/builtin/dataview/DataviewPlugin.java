@@ -191,6 +191,7 @@ public class DataviewPlugin implements Plugin {
               "folder"          pages in that folder
               [[Note]]          pages that link to Note
               outgoing([[Note]]) pages Note links to
+              csv("data/a.csv")  the rows of a CSV file in the vault
               Combine with AND / OR (& |), negate with - or NOT.
               AND and OR bind equally, left to right.
 
@@ -204,22 +205,28 @@ public class DataviewPlugin implements Plugin {
               file.name  file.path  file.folder  file.link  file.size
               file.ctime file.cday  file.mtime   file.mday
               file.tags  file.outlinks file.inlinks file.tasks
-              file.starred file.pinned
+              file.starred file.pinned file.ext file.aliases file.day
+              file.frontmatter
               Use "this" for the current note, e.g. this.file.name
 
             FUNCTIONS
-              length contains icontains econtains typeof
-              lower upper replace split join truncate startswith endswith
+              length contains icontains econtains containsword typeof
+              meta display hash lower upper replace split join truncate
+              startswith endswith substring padleft padright regextest
               regexmatch regexreplace number string round floor ceil abs
-              min max sum average date dateformat striptime dur
-              default choice nonnull link elink sort reverse unique flat
-              first last any all none list array object embed
+              min max sum product average currencyformat date dateformat
+              localtime striptime dur durationformat default ldefault
+              choice nonnull firstvalue extract link elink embed sort
+              reverse unique flat slice first last any all none list
+              array object
               map filter reduce minby maxby, which take a function:
                 map(file.tasks, (t) => t.text)
 
             DATES
               date(2021-01-14) date(today) date(som) date(eoy) dur(1 week)
               .year .month .day .hour .minute .weekday
+              date - date is a duration: (date(today) - file.cday).days
+              A number next to a date counts days: date(today) - 7
 
             INLINE
               Write `= expression` in text to show a computed value,
