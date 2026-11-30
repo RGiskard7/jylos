@@ -249,14 +249,26 @@ final class DqlEvaluator {
         };
     }
 
-    private static Object accessTaskField(Task task, String key) {
+    /** A list item's own attributes, then its inline fields. */
+    static Object accessTaskField(Task task, String key) {
         return switch (key) {
             case "text" -> task.text();
-            case "completed", "checked" -> task.completed();
+            case "completed" -> task.completed();
+            case "checked" -> task.checked();
+            case "fullycompleted" -> task.fullyCompleted();
             case "status" -> task.status();
+            case "task" -> task.isTask();
             case "line" -> (double) task.line();
+            case "linecount" -> 1.0;
             case "page", "path" -> task.pageTitle();
-            case "link" -> task.pageLink();
+            case "link" -> task.itemLink();
+            case "section" -> task.sectionLink();
+            case "tags" -> new ArrayList<Object>(task.tags());
+            case "outlinks" -> task.outlinks();
+            case "children" -> new ArrayList<Object>(task.children());
+            case "parent" -> task.parentLine() < 0 ? null : (double) task.parentLine();
+            case "blockid" -> task.blockId();
+            case "annotated" -> !task.fields().isEmpty();
             default -> task.fields().get(key);
         };
     }

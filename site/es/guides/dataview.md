@@ -20,7 +20,7 @@ Los resultados se renderizan tanto en la vista de lectura como en el Live Previe
 | --- | --- |
 | `TABLE expr, expr AS "Nombre"` | Una tabla, con una columna de enlace implícita al principio |
 | `LIST [expr]` | Una lista de enlaces, o de la expresión dada |
-| `TASK` | Elementos de checklist, agrupados por su nota |
+| `TASK` | Elementos de checklist, agrupados por su nota, con sus subtareas anidadas |
 
 `WITHOUT ID` elimina la columna de enlace implícita.
 

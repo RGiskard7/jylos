@@ -20,7 +20,7 @@ Results render in both the reading-mode preview and the editor's Live Preview. `
 | --- | --- |
 | `TABLE expr, expr AS "Name"` | A table, with an implicit link column first |
 | `LIST [expr]` | A bullet list of links, or of the given expression |
-| `TASK` | Checklist items, grouped by their note |
+| `TASK` | Checklist items, grouped by their note, with their subtasks nested |
 
 `WITHOUT ID` drops the implicit link column.
 

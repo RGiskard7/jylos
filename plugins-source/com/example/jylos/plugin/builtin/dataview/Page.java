@@ -90,7 +90,19 @@ final class Page {
         return outlinks;
     }
 
+    /** The note's tasks: its list items with a checkbox. */
     List<Task> tasks() {
+        List<Task> checkboxes = new ArrayList<>();
+        for (Task item : tasks) {
+            if (item.isTask()) {
+                checkboxes.add(item);
+            }
+        }
+        return checkboxes;
+    }
+
+    /** Every item of every list in the note, tasks included. */
+    List<Task> lists() {
         return tasks;
     }
 
@@ -110,7 +122,18 @@ final class Page {
         if (name == null) {
             return "";
         }
-        return name.trim().toLowerCase(Locale.ROOT).replace('-', ' ').replace('_', ' ');
+        // As Dataview canonicalises a field name: letters of any alphabet, digits and emoji
+        // are kept; '-', '_' and runs of spaces are one separator; other punctuation goes
+        // ("This is a Test." is this-is-a-test).
+        StringBuilder out = new StringBuilder();
+        name.trim().toLowerCase(Locale.ROOT).codePoints().forEach(c -> {
+            if (Character.isLetterOrDigit(c) || Character.isExtendedPictographic(c) || c == 0xFE0F || c == 0x200D) {
+                out.appendCodePoint(c);
+            } else if (c == '-' || c == '_' || Character.isWhitespace(c)) {
+                out.append(' ');
+            }
+        });
+        return out.toString().trim().replaceAll(" +", " ");
     }
 
     /**
@@ -177,7 +200,8 @@ final class Page {
             inlinkValues.add(Link.to(source));
         }
         file.put("inlinks", inlinkValues);
-        file.put("tasks", new ArrayList<Object>(tasks));
+        file.put("tasks", new ArrayList<Object>(tasks()));
+        file.put("lists", new ArrayList<Object>(lists()));
         file.put("starred", favorite);
         file.put("pinned", pinned);
         int dot = path == null ? -1 : path.lastIndexOf('.');

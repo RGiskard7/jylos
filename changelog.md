@@ -42,6 +42,15 @@
   - `FROM csv("datos/libros.csv")` consulta las filas de un CSV de la bóveda.
   - **Cambia:** `contains` distingue mayúsculas en un texto, como en Dataview (`icontains` no), y mira dentro de los elementos de una lista. `lower`, `upper`, `replace`, `default` y `number` aplicados a una lista dan una lista.
 
+- **Dataview: listas y tareas con su jerarquía.**
+  - `TASK` muestra las subtareas y notas anidadas bajo su tarea, y una subtarea que también cumple la consulta no se repite.
+  - Cada tarea tiene `children`, `parent`, `fullyCompleted` (ella y todas sus subtareas hechas), `checked`, `section` (el encabezado bajo el que está), `tags`, `outlinks`, `blockId` y `annotated`.
+  - Los emojis de fecha son campos: 📅 `due`, ✅ `completion`, ➕ `created`, 🛫 `start` y ⏳ `scheduled`.
+  - `file.lists` tiene todos los elementos de lista de una nota, tareas incluidas.
+  - Un campo entre corchetes puede llevar corchetes (`[clave:: [valor]]`). Los nombres de campo admiten cualquier alfabeto y emojis, y se les quita la puntuación (`Fecha límite.` es `fecha-límite`).
+  - En las propiedades, `tag: a b` son dos etiquetas.
+  - **Cambia:** un valor con comas solo es una lista si cada parte es un valor (número, texto entre comillas, fecha, enlace…), como en Dataview: `ciudad:: Madrid, España` es un texto y `números:: 1, 2, 3` una lista. Un campo vacío es nulo.
+
 ## [2.7.0] - 2026-11-25
 
 - **Panel derecho con pestañas:** arriba, una fila de pestañas con icono, una por vista, alineada con la cabecera del editor; al pulsar una, el panel muestra solo esa vista, con su propio scroll. Si las pestañas no caben, la fila se desplaza en horizontal con la rueda. Las vistas son *Enlaces entrantes* (menciones con enlace y sin enlace), *Enlaces salientes* y las de los plugins: cada panel de plugin, como *Esquema* o *Calendario*, es una pestaña más en lugar de una sección apilada. La vista elegida se recuerda para la próxima vez, también la de un plugin. Los enlaces solo se calculan mientras una de sus vistas está a la vista.

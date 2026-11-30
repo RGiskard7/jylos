@@ -42,8 +42,15 @@ content. Such a block renders an explanatory notice rather than failing silently
 | Tasks | `- [ ] text` / `- [x] text` |
 
 Field names match case-insensitively, and `-`, `_` and spaces are equivalent: `due-date`,
-`Due Date` and `due_date` are the same field. Values are typed automatically — numbers,
-booleans, `yyyy-MM-dd` dates, `[[links]]` and comma-separated lists.
+`Due Date` and `due_date` are the same field. Other punctuation is dropped and names may use
+any alphabet or emoji (`[This is a Test.:: 1]` is `this-is-a-test`). A bracketed field may
+hold brackets (`[key:: [value]]`), and `\]` escapes one.
+
+Values are typed automatically: numbers, `true`/`false`, `"quoted text"`, dates, durations
+(`2 hours`), `[[links]]` and `#tags`. Several of those separated by commas are a list
+(`1, 2, "three"`, or `[[a]],` with a trailing comma); anything else stays the text written,
+commas included (`city:: Madrid, Spain`). In frontmatter, `tag: a b` and `tag: a, b` are two
+tags each.
 
 Fenced code blocks are skipped when scanning a note, so a `#comment` or a `::` inside a
 code sample is not mistaken for metadata.
@@ -70,8 +77,15 @@ code sample is not mistaken for metadata.
 
 `WITHOUT ID` drops the implicit link column: `TABLE WITHOUT ID rating`.
 
-In a `TASK` query the task's own fields resolve first: `text`, `completed`, `status`,
-`line`, plus any inline field declared on the task line.
+In a `TASK` query the task's own fields resolve first: `text`, `completed`, `checked`,
+`fullyCompleted` (it and every subtask done), `status`, `line`, `section` (a link to the
+heading it is under), `tags`, `outlinks`, `children`, `parent` (the line of the item it is
+nested under), `blockId`, `annotated`, plus its inline fields and date emojis: 📅 `due`,
+✅ `completion`, ➕ `created`, 🛫 `start`, ⏳ `scheduled`.
+
+A matching task shows with its subtasks and notes nested under it, and a matching subtask
+of a matching task is not listed twice. `file.lists` has every list item of a note, tasks
+included, with the same fields.
 
 ## FROM
 

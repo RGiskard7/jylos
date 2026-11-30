@@ -2,6 +2,7 @@ package com.example.jylos.plugin.builtin.dataview;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -39,9 +40,6 @@ final class PageParser {
     static final Pattern FRONTMATTER = Pattern.compile("^---\\r?\\n(.*?)\\r?\\n---\\s*?(\\r?\\n|$)",
             Pattern.DOTALL);
     private static final Pattern TASK_LINE = Pattern.compile("^(\\s*)[-*+]\\s+\\[(.)\\]\\s*(.*)$");
-    private static final Pattern INLINE_FIELD_LINE = Pattern.compile("^([A-Za-z0-9_][\\w \\-/]*?)::\\s*(.*)$");
-    private static final Pattern INLINE_FIELD_BRACKET =
-            Pattern.compile("[\\[(]([A-Za-z0-9_][\\w \\-/]*?)::\\s*([^\\])]*)[\\])]");
     private static final Pattern WIKI_LINK = Pattern.compile("\\[\\[([^\\[\\]\\n]+?)\\]\\]");
 
     /**
@@ -49,7 +47,7 @@ final class PageParser {
      * bump it whenever the patterns above, {@link #mayMatter} or {@code parseBody} change, so
      * summaries made with the old rules are made again.
      */
-    static final String SUMMARY_KEY = "dataview@2";
+    static final String SUMMARY_KEY = "dataview@3";
 
     private PageParser() {
     }
@@ -62,6 +60,8 @@ final class PageParser {
         String trimmed = line.trim();
         return trimmed.startsWith("```") || trimmed.startsWith("~~~")
                 || TASK_LINE.matcher(line).matches()
+                || LIST_ITEM.matcher(line).matches() // file.lists and the nesting of tasks
+                || HEADING.matcher(line).matches() // the section of a task
                 || line.contains("::") // every inline field, own line or bracketed, has it
                 || !TagService.inlineTagsOf(line).isEmpty()
                 || WIKI_LINK.matcher(line).find();
@@ -99,6 +99,11 @@ final class PageParser {
 
         List<Task> tasks = new ArrayList<>();
         parseBody(body, note.getTitle(), fields, tags, tasks);
+        for (Task item : tasks) {
+            for (String tag : item.tags()) {
+                addTag(tags, tag);
+            }
+        }
 
         for (Tag tag : safeTags(note)) {
             if (tag != null && tag.getTitle() != null) {
@@ -204,8 +209,13 @@ final class PageParser {
             if (value == null) {
                 continue;
             }
+            // "tag: hello goodbye" and "tag: hello, goodbye" are two tags each.
             for (Object element : DqlValue.asList(value)) {
-                addTag(tags, DqlValue.toDisplayString(element));
+                for (String tag : DqlValue.toDisplayString(element).split("[,\\s]+")) {
+                    if (!tag.isBlank()) {
+                        addTag(tags, tag);
+                    }
+                }
             }
         }
     }
@@ -281,10 +291,23 @@ final class PageParser {
 
     // ── Body ─────────────────────────────────────────────────────────────────
 
+    private static final Pattern LIST_ITEM = Pattern.compile("^(\\s*)([-*+]|\\d+[.)])\\s+(?:\\[(.)\\]\\s*)?(.*)$");
+    private static final Pattern HEADING = Pattern.compile("^#{1,6}\\s+(.*?)\\s*#*\\s*$");
+    private static final Pattern BLOCK_ID = Pattern.compile("\\s\\^([A-Za-z0-9-]+)\\s*$");
+    /** A tag as Dataview finds one in a list item: {@code #} and what follows up to punctuation. */
+    private static final Pattern ITEM_TAG = Pattern.compile("#[^\\s,;.:!?'\"`()\\[\\]{}]+");
+
+    /**
+     * Reads the note's body: inline fields (bracketed anywhere, or a whole {@code Key:: value}
+     * line), tags, and every list item with its checkbox, fields, tags, heading and nesting.
+     */
     private static void parseBody(String body, String noteTitle, Map<String, Object> fields,
-            List<String> tags, List<Task> tasks) {
+            List<String> tags, List<Task> items) {
         String[] lines = body.split("\r?\n", -1);
         boolean inFence = false;
+        String section = null;
+        List<Task> open = new ArrayList<>();
+        String title = noteTitle == null ? "" : noteTitle;
 
         for (int lineNumber = 0; lineNumber < lines.length; lineNumber++) {
             String line = lines[lineNumber];
@@ -298,49 +321,118 @@ final class PageParser {
                 continue;
             }
 
-            Matcher task = TASK_LINE.matcher(line);
-            if (task.matches()) {
-                String status = task.group(2);
-                String text = task.group(3);
-                Map<String, Object> taskFields = new LinkedHashMap<>();
-                text = extractBracketFields(text, taskFields);
-                collectTags(text, tags);
-                tasks.add(new Task(text.trim(), "x".equalsIgnoreCase(status), status,
-                        lineNumber, task.group(1).length(), noteTitle == null ? "" : noteTitle,
-                        taskFields));
+            Matcher heading = HEADING.matcher(line);
+            if (heading.matches()) {
+                section = headingForLink(heading.group(1));
+                open.clear();
+                collectTags(line, tags);
                 continue;
             }
 
-            String remaining = extractBracketFields(line, fields);
-
-            Matcher fieldLine = INLINE_FIELD_LINE.matcher(remaining.trim());
-            if (fieldLine.matches()) {
-                fields.put(Page.normalizeKey(fieldLine.group(1)), coerce(fieldLine.group(2).trim()));
-                collectTags(fieldLine.group(2), tags);
+            Matcher item = LIST_ITEM.matcher(line);
+            if (item.matches()) {
+                items.add(listItem(item, lineNumber, title, section, open, fields));
+                collectTags(item.group(4), tags);
                 continue;
             }
 
-            collectTags(remaining, tags);
+            if (!trimmed.isEmpty() && !Character.isWhitespace(line.charAt(0))) {
+                open.clear();
+            }
+
+            List<InlineFields.Field> found = InlineFields.bracketed(line, false);
+            for (InlineFields.Field field : found) {
+                fields.put(Page.normalizeKey(field.key()), InlineFields.value(field.value()));
+            }
+            if (found.isEmpty()) {
+                InlineFields.Field whole = InlineFields.fullLine(trimmed);
+                if (whole != null) {
+                    fields.put(Page.normalizeKey(whole.key()), InlineFields.value(whole.value()));
+                    collectTags(whole.value(), tags);
+                    continue;
+                }
+            }
+            collectTags(InlineFields.without(line, found), tags);
         }
     }
 
-    /** Removes {@code [key:: value]} / {@code (key:: value)} spans, recording each field. */
-    private static String extractBracketFields(String line, Map<String, Object> into) {
-        Matcher matcher = INLINE_FIELD_BRACKET.matcher(line);
-        if (!matcher.find()) {
-            return line;
+    /** One list item: its checkbox, fields, tags, block id and place in the list. */
+    private static Task listItem(Matcher item, int lineNumber, String title, String section, List<Task> open,
+            Map<String, Object> pageFields) {
+        int indent = item.group(1).replace("\t", "    ").length();
+        String status = item.group(3);
+        String text = item.group(4);
+        List<InlineFields.Field> found = InlineFields.bracketed(text, status != null);
+        Map<String, Object> itemFields = new LinkedHashMap<>();
+        for (InlineFields.Field field : found) {
+            itemFields.put(Page.normalizeKey(field.key()), InlineFields.value(field.value()));
         }
-        matcher.reset();
-        StringBuilder cleaned = new StringBuilder();
+        if (status == null && found.isEmpty()) {
+            InlineFields.Field whole = InlineFields.fullLine(text);
+            if (whole != null) {
+                itemFields.put(Page.normalizeKey(whole.key()), InlineFields.value(whole.value()));
+            }
+        }
+        String visible = InlineFields.without(text, found).trim();
+        String blockId = null;
+        Matcher block = BLOCK_ID.matcher(" " + visible);
+        if (block.find()) {
+            blockId = block.group(1);
+            visible = (" " + visible).substring(0, block.start()).trim();
+        }
+        while (!open.isEmpty() && open.get(open.size() - 1).indent() >= indent) {
+            open.remove(open.size() - 1);
+        }
+        Task parent = open.isEmpty() ? null : open.get(open.size() - 1);
+        Task listed = new Task(visible, status != null && "x".equalsIgnoreCase(status), status, lineNumber,
+                indent, title, itemFields, itemTags(text), section, blockId,
+                parent == null ? -1 : parent.line(), new ArrayList<>());
+        if (parent != null) {
+            parent.children().add(listed);
+        }
+        open.add(listed);
+        if (status == null) {
+            // A plain item's fields belong to the note, as a line's do.
+            pageFields.putAll(itemFields);
+        }
+        return listed;
+    }
+
+    /** The tags in a list item's text, as Dataview finds them ({@code #one,#two} is two). */
+    private static List<String> itemTags(String text) {
+        LinkedHashSet<String> found = new LinkedHashSet<>();
+        Matcher matcher = ITEM_TAG.matcher(text);
         while (matcher.find()) {
-            into.put(Page.normalizeKey(matcher.group(1)), coerce(matcher.group(2).trim()));
-            matcher.appendReplacement(cleaned, "");
+            String tag = matcher.group();
+            if (tag.length() > 1 && !tag.substring(1).chars().allMatch(Character::isDigit)) {
+                found.add(tag);
+            }
         }
-        matcher.appendTail(cleaned);
-        return cleaned.toString();
+        return new ArrayList<>(found);
     }
 
-    /** The vault's own rule ({@link TagService#inlineTagsOf}), so a query finds the tags the app shows. */
+    /**
+     * A heading as a link names it: links and Markdown marks dropped, runs of anything that is
+     * not a letter, digit, {@code _} or {@code -} made one space ({@code **Header** *Value} is
+     * {@code Header Value}).
+     */
+    static String headingForLink(String heading) {
+        String text = Html.WIKI_LINK.matcher(heading).replaceAll(match -> {
+            Link link = Link.parse(match.group(1), false);
+            return Matcher.quoteReplacement(link.alias() != null ? link.target() + " " + link.alias() : link.target());
+        });
+        StringBuilder out = new StringBuilder();
+        text.codePoints().forEach(c -> {
+            if (Character.isLetterOrDigit(c) || c == '_' || c == '-' || Character.isExtendedPictographic(c)
+                    || c == 0xFE0F || c == 0x200D) {
+                out.appendCodePoint(c);
+            } else {
+                out.append(' ');
+            }
+        });
+        return out.toString().trim().replaceAll("\\s+", " ");
+    }
+
     private static void collectTags(String text, List<String> tags) {
         for (String tag : TagService.inlineTagsOf(text)) {
             addTag(tags, tag);

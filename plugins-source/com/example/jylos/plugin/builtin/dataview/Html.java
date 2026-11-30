@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
  */
 final class Html {
 
-    private static final Pattern WIKI_LINK = Pattern.compile("\\[\\[([^\\[\\]\\n]+?)\\]\\]");
+    static final Pattern WIKI_LINK = Pattern.compile("\\[\\[([^\\[\\]\\n]+?)\\]\\]");
     private static final Pattern BOLD = Pattern.compile("\\*\\*(.+?)\\*\\*");
     private static final Pattern ITALIC = Pattern.compile("(?<![*\\w])\\*([^*\\n]+?)\\*(?!\\*)");
     private static final Pattern CODE = Pattern.compile("`([^`\\n]+?)`");

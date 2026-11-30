@@ -171,11 +171,10 @@ final class QueryEngine {
             for (Task task : row.page().tasks()) {
                 Map<String, Object> bindings = new LinkedHashMap<>(row.bindings());
                 bindings.put("task", task);
-                bindings.put("text", task.text());
-                bindings.put("completed", task.completed());
-                bindings.put("checked", task.completed());
-                bindings.put("status", task.status());
-                bindings.put("line", (double) task.line());
+                for (String attribute : List.of("text", "completed", "checked", "fullycompleted", "status", "line",
+                        "section", "tags", "outlinks", "children", "parent", "blockid", "annotated")) {
+                    bindings.put(attribute, DqlEvaluator.accessTaskField(task, attribute));
+                }
                 bindings.putAll(task.fields());
                 expanded.add(new Row(row.page(), bindings));
             }

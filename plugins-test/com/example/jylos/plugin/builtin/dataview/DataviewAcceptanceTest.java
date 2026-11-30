@@ -803,7 +803,8 @@ public final class DataviewAcceptanceTest {
         inNote(f, "[key:: value] and so thus, [key2:: value2]", "key2", "value2");
         inNote(f, "[[[[hello:: 16]]", "hello", 16);
         inNote(f, "This is some text. [key:: [value]]", "key", "[value]");
-        inNote(f, "Hello? [key! :: \\[value]", "key!", "\\[value");
+        // Dataview checks this field with its line parser; a query reads a key with "!" by name.
+        inNote(f, "Hello? [key! :: \\[value]", "this[\"key!\"]", "\\[value");
         inNote(f, "      - [ ] Huh! [p:: 1]", "file.tasks[0].p", 1);
         inNote(f, "Text [link:: <a href=\"Page\">Value</a>]", "link", "<a href=\"Page\">Value</a>");
         inNote(f, "- [ ] testTask 🗓️2022-07-14", "file.tasks[0].due", D(2022, 7, 14));
@@ -833,7 +834,8 @@ public final class DataviewAcceptanceTest {
         inNote(f, "test thing:: 1", "test-thing", 1);
         inNote(f, "This     is test:: 1", "this-is-test", 1);
         inNote(f, "test thing 3:: 1", "test-thing-3", 1);
-        inNote(f, "This is a Test.:: 1", "this-is-a-test", 1);
+        // A key with punctuation is only possible in brackets; Dataview tests the canonical name alone.
+        inNote(f, "Text [This is a Test.:: 1]", "this-is-a-test", 1);
         inNote(f, "Yes-sir:: 1", "yes-sir", 1);
         inNote(f, "Статус:: 1", "статус", 1);
         inNote(f, "## Header  [[Outer Wilds]]  \n- [ ] t", "meta(file.tasks[0].section).subpath",
@@ -914,32 +916,6 @@ public final class DataviewAcceptanceTest {
     private static void knownFailures() {
         known("difference: Jylos writes dates as YYYY-MM-DD, without Dataview's date setting",
                 "function/functions.test.ts :: display(date(\"2024-11-18\"))");
-        known("phase 4: lists, tasks and inline fields",
-                "parse/parse.expression.test.ts :: note 😊:: 2 :: 😊",
-                "parse/parse.expression.test.ts :: note 📷:: 3 :: 📷",
-                "parse/parse.inline.test.ts :: note a:: \"yes,\" :: a",
-                "parse/parse.inline.test.ts :: note a:: [[test]], :: a",
-                "parse/parse.inline.test.ts :: note a:: 1, 2, 3, \"hello\" :: a",
-                "parse/parse.inline.test.ts :: note This is some text. [key:: [value]] :: key",
-                "parse/parse.inline.test.ts :: note Hello? [key! :: \\[value] :: key!",
-                "parse/parse.inline.test.ts :: note - [ ] testTask 🗓️2022-07-14 :: file.tasks[0].due",
-                "parse/parse.inline.test.ts :: note - [ ] testTask 🗓2022-07-14 :: file.tasks[0].due",
-                "parse/parse.inline.test.ts :: note  - [ ] testTask ➕2022-07-25 :: file.tasks[0].created",
-                "parse/parse.inline.test.ts :: note  - [ ] testTask 🛫2022-07-21 :: file.tasks[0].start",
-                "parse/parse.inline.test.ts :: note  - [ ] testTask ⏳2022-07-24 :: file.tasks[0].scheduled",
-                "parse/parse.inline.test.ts :: note - [x] a completed task ✅ 2022-07-26 :: file.tasks[0].completion",
-                "markdown/parse.file.test.ts :: note ---\\ntag: hello goodbye\\n---\\n :: file.tags",
-                "markdown/parse.file.test.ts :: note - [ ] hello :: file.tasks[0].tags",
-                "markdown/parse.file.test.ts :: note - [ ] and text #hello :: file.tasks[0].tags",
-                "markdown/parse.file.test.ts :: note - [ ] #and/thing text #hello :: file.tasks[0].tags",
-                "markdown/parse.file.test.ts :: note - [ ] #one,#two, #three :: file.tasks[0].tags",
-                "markdown/parse.file.test.ts :: note - [ ] #one;;;#two; #three :: file.tasks[0].tags",
-                "markdown/parse.file.test.ts :: note - [ ] [#one]]#two;;#four()() #three :: file.tasks[0].tags",
-                "util/normalize.test.ts :: note This     is test:: 1 :: this-is-test",
-                "util/normalize.test.ts :: note This is a Test.:: 1 :: this-is-a-test",
-                "util/normalize.test.ts :: note Статус:: 1 :: статус",
-                "util/normalize.test.ts :: note ## Header  [[Outer Wilds]]  \\n- [ ] t :: meta(file.tasks[0].section).subpath",
-                "util/normalize.test.ts :: note ## **Header** *Value\\n- [ ] t :: meta(file.tasks[0].section).subpath");
         known("phase 6: CALENDAR",
                 "parse/parse.query.test.ts :: query CALENDAR my-date FROM #games WHERE foo > 100");
     }

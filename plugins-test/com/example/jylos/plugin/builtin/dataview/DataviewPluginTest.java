@@ -260,6 +260,57 @@ public final class DataviewPluginTest {
                 String.valueOf(eval(vault, day, "contains(\"Hello\", \"hello\")")));
     }
 
+    private static void checkListsAndTasks() {
+        FakeSource vault = new FakeSource();
+        vault.add("Plan.md", "Plan", "", String.join("\n",
+                "# Trip",
+                "- [ ] Pack #travel",
+                "    - [x] Socks",
+                "    - [ ] Charger",
+                "        - note: the black one",
+                "- [x] Book train ✅ 2026-02-01",
+                "    - [x] Pay",
+                "- plain item",
+                "- [x] Done parent",
+                "    - [ ] Open child",
+                "",
+                "city:: Madrid, Spain",
+                "numbers:: 1, 2, 3"));
+        vault.linkUp();
+        Page plan = vault.pageByTitle("Plan");
+        check("file.lists has every item, file.tasks the checkboxes",
+                isNumber(eval(vault, plan, "length(file.lists)"), 9) && isNumber(eval(vault, plan, "length(file.tasks)"), 7),
+                eval(vault, plan, "length(file.lists)") + " / " + eval(vault, plan, "length(file.tasks)"));
+        check("children and parent", isNumber(eval(vault, plan, "length(file.tasks[0].children)"), 2)
+                        && isNumber(eval(vault, plan, "file.tasks[1].parent"), 1)
+                        && eval(vault, plan, "file.tasks[0].parent") == null,
+                eval(vault, plan, "length(file.tasks[0].children)") + " / " + eval(vault, plan, "file.tasks[1].parent"));
+        check("fullyCompleted needs every subtask done",
+                Boolean.FALSE.equals(eval(vault, plan, "file.tasks[0].fullyCompleted"))
+                        && Boolean.TRUE.equals(eval(vault, plan, "file.tasks[3].fullyCompleted"))
+                        && Boolean.TRUE.equals(eval(vault, plan, "file.tasks[5].completed"))
+                        && Boolean.FALSE.equals(eval(vault, plan, "file.tasks[5].fullyCompleted")),
+                eval(vault, plan, "file.tasks[0].fullyCompleted") + " / " + eval(vault, plan, "file.tasks[3].fullyCompleted"));
+        check("a task's section and tags", "Trip".equals(eval(vault, plan, "meta(file.tasks[0].section).subpath"))
+                        && "[#travel]".equals(String.valueOf(eval(vault, plan, "file.tasks[0].tags"))),
+                eval(vault, plan, "file.tasks[0].section") + " / " + eval(vault, plan, "file.tasks[0].tags"));
+        check("a completion emoji is a date", LocalDate.of(2026, 2, 1).equals(eval(vault, plan, "file.tasks[3].completion")),
+                String.valueOf(eval(vault, plan, "file.tasks[3].completion")));
+        check("a value with commas that are not all values stays text",
+                "Madrid, Spain".equals(eval(vault, plan, "city")), String.valueOf(eval(vault, plan, "city")));
+        check("values separated by commas are a list", "[1.0, 2.0, 3.0]".equals(String.valueOf(eval(vault, plan, "numbers"))),
+                String.valueOf(eval(vault, plan, "numbers")));
+
+        String tasks = stripStyles(run(vault, "TASK WHERE !completed", plan));
+        int pack = tasks.indexOf("Pack");
+        int charger = tasks.indexOf("Charger");
+        check("TASK nests a matching subtask under its matching parent, once",
+                pack >= 0 && charger > pack && tasks.indexOf("Charger", charger + 1) < 0
+                        && tasks.substring(pack, charger).contains("<ul"), tasks);
+        check("TASK shows a matching task's subtasks even when they do not match",
+                tasks.contains("Socks") && tasks.indexOf("Socks") > pack, tasks);
+    }
+
     private static void checkCsvSource() {
         String csv = "name,age,city\nAna,34,\"Madrid, Spain\"\nLuis,28,Lima\n\"Eva \"\"E\"\"\",41,Quito\n";
         List<Page> rows = CsvRows.parse(csv, "people.csv");
@@ -530,6 +581,9 @@ public final class DataviewPluginTest {
 
         System.out.println("\n-- file.* and more functions --");
         checkFileFieldsAndFunctions();
+
+        System.out.println("\n-- lists and tasks with their nesting --");
+        checkListsAndTasks();
 
         System.out.println("\n-- FROM csv(…) --");
         checkCsvSource();

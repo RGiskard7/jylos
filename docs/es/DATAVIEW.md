@@ -43,9 +43,16 @@ notas. Un bloque así muestra un aviso explicativo en vez de fallar en silencio.
 | Tareas | `- [ ] texto` / `- [x] texto` |
 
 Los nombres de campo se comparan sin distinguir mayúsculas, y `-`, `_` y espacios son
-equivalentes: `fecha-limite`, `Fecha Limite` y `fecha_limite` son el mismo campo. Los
-valores se tipan automáticamente: números, booleanos, fechas `yyyy-MM-dd`, `[[enlaces]]`
-y listas separadas por comas.
+equivalentes: `fecha-limite`, `Fecha Limite` y `fecha_limite` son el mismo campo. El resto
+de la puntuación se quita, y un nombre puede llevar cualquier alfabeto o emojis
+(`[This is a Test.:: 1]` es `this-is-a-test`). Un campo entre corchetes puede llevar
+corchetes (`[clave:: [valor]]`), y `\]` escapa uno.
+
+Los valores se tipan solos: números, `true`/`false`, `"texto entre comillas"`, fechas,
+duraciones (`2 hours`), `[[enlaces]]` y `#etiquetas`. Varios de ellos separados por comas son
+una lista (`1, 2, "tres"`, o `[[a]],` con coma al final); cualquier otra cosa se queda como el
+texto escrito, comas incluidas (`ciudad:: Madrid, España`). En las propiedades, `tag: a b` y
+`tag: a, b` son dos etiquetas cada una.
 
 Los bloques de código se omiten al escanear, así que un `#comentario` o un `::` dentro de
 un ejemplo de código no se confunde con metadatos.
@@ -74,7 +81,14 @@ nombre tal como se escribió.
 `WITHOUT ID` elimina la columna de enlace implícita: `TABLE WITHOUT ID rating`.
 
 En una consulta `TASK` los campos de la propia tarea se resuelven primero: `text`,
-`completed`, `status`, `line`, más cualquier campo inline declarado en su línea.
+`completed`, `checked`, `fullyCompleted` (ella y todas sus subtareas hechas), `status`,
+`line`, `section` (un enlace al encabezado bajo el que está), `tags`, `outlinks`, `children`,
+`parent` (la línea del elemento del que cuelga), `blockId`, `annotated`, más sus campos en
+línea y los emojis de fecha: 📅 `due`, ✅ `completion`, ➕ `created`, 🛫 `start`, ⏳ `scheduled`.
+
+Una tarea que cumple la consulta sale con sus subtareas y notas anidadas debajo, y una
+subtarea que también la cumple no se repite. `file.lists` tiene todos los elementos de
+lista de una nota, tareas incluidas, con los mismos campos.
 
 ## FROM
 

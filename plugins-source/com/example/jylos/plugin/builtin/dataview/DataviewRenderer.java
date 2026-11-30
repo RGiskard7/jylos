@@ -1,7 +1,12 @@
 package com.example.jylos.plugin.builtin.dataview;
 
 import com.example.jylos.data.models.Note;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import com.example.jylos.plugin.builtin.dataview.QueryEngine.QueryResult;
 import com.example.jylos.plugin.builtin.dataview.QueryEngine.ResultGroup;
@@ -114,35 +119,62 @@ final class DataviewRenderer {
         StringBuilder out = new StringBuilder();
         for (ResultGroup group : result.groups()) {
             out.append(groupHeading(group, cells, countLabel(group.rows().size())));
+            // A matching task nested under another matching task shows under it, not twice;
+            // a shown task brings its subtasks and notes along, matching or not.
+            Set<Task> matched = Collections.newSetFromMap(new IdentityHashMap<>());
+            Map<String, Map<Integer, Task>> itemsByPage = new HashMap<>();
+            for (ResultRow row : group.rows()) {
+                if (row.task() != null) {
+                    matched.add(row.task());
+                    Map<Integer, Task> byLine = itemsByPage.computeIfAbsent(row.page().id(), id -> new HashMap<>());
+                    for (Task item : row.page().lists()) {
+                        byLine.put(item.line(), item);
+                    }
+                }
+            }
             out.append("<ul class=\"dataview dataview-tasks\">");
             for (ResultRow row : group.rows()) {
                 Task task = row.task();
-                if (task == null) {
+                if (task == null || hasMatchedAncestor(task, matched, itemsByPage.get(row.page().id()))) {
                     continue;
                 }
-                // Indentation is inlined rather than nested in real <ul> levels: subtask
-                // depth in the source is a display detail here, and rebuilding the tree
-                // would reorder tasks that SORT deliberately placed.
-                String indent = task.indent() > 0
-                        ? " style=\"margin-left:" + Math.min(task.indent(), 24) + "ch\""
-                        : "";
-                out.append("<li class=\"dataview-task")
-                        .append(task.completed() ? " is-done" : "")
-                        .append("\"").append(indent).append(">")
-                        .append("<input type=\"checkbox\" disabled")
-                        .append(task.completed() ? " checked" : "").append(">")
-                        .append("<span class=\"dataview-task-text\">")
-                        .append(task.toHtmlText())
-                        .append("</span>");
-                if (task.hasCustomStatus()) {
-                    out.append("<span class=\"dataview-task-status\">")
-                            .append(Html.escape(task.status())).append("</span>");
-                }
-                out.append("</li>");
+                renderItem(out, task);
             }
             out.append("</ul>");
         }
         return out.toString();
+    }
+
+    private static boolean hasMatchedAncestor(Task task, Set<Task> matched, Map<Integer, Task> byLine) {
+        Task parent = byLine == null ? null : byLine.get(task.parentLine());
+        while (parent != null) {
+            if (matched.contains(parent)) {
+                return true;
+            }
+            parent = byLine.get(parent.parentLine());
+        }
+        return false;
+    }
+
+    /** One item and, nested in real lists, everything under it. */
+    private static void renderItem(StringBuilder out, Task item) {
+        out.append("<li class=\"").append(item.isTask() ? "dataview-task" : "dataview-list-item")
+                .append(item.completed() ? " is-done" : "").append("\">");
+        if (item.isTask()) {
+            out.append("<input type=\"checkbox\" disabled").append(item.completed() ? " checked" : "").append(">");
+        }
+        out.append("<span class=\"dataview-task-text\">").append(item.toHtmlText()).append("</span>");
+        if (item.hasCustomStatus()) {
+            out.append("<span class=\"dataview-task-status\">").append(Html.escape(item.status())).append("</span>");
+        }
+        if (!item.children().isEmpty()) {
+            out.append("<ul class=\"dataview-subtasks\">");
+            for (Task child : item.children()) {
+                renderItem(out, child);
+            }
+            out.append("</ul>");
+        }
+        out.append("</li>");
     }
 
     // ── Shared ───────────────────────────────────────────────────────────────
@@ -174,9 +206,11 @@ final class DataviewRenderer {
                 .dataview-group-header:first-child { margin-top: 0; }
                 .dataview-group-count { font-size: .8em; font-weight: 400; color: var(--jylos-muted); }
                 ul.dataview-tasks { list-style: none; padding-left: .2em; }
-                li.dataview-task { display: flex; align-items: flex-start; gap: .5em; margin: .25em 0; }
-                li.dataview-task input { margin-top: .28em; flex: none; }
-                li.dataview-task.is-done .dataview-task-text { text-decoration: line-through; opacity: .65; }
+                li.dataview-task { list-style: none; margin: .25em 0; }
+                li.dataview-task > input { margin: 0 .5em 0 0; vertical-align: -.1em; }
+                li.dataview-task.is-done > .dataview-task-text { text-decoration: line-through; opacity: .65; }
+                ul.dataview-subtasks { padding-left: 1.6em; margin: .15em 0; }
+                li.dataview-list-item { margin: .2em 0; }
                 .dataview-task-status {
                     font-size: .75em; border: 1px solid var(--jylos-border); border-radius: 4px;
                     padding: 0 5px; margin-left: .35em; color: var(--jylos-muted); }
@@ -210,9 +244,11 @@ final class DataviewRenderer {
                 table.dataview-table th { background: %s; font-weight: 600; }
                 ul.dataview-list, ul.dataview-tasks { margin: 0.6em 0; padding-left: 1.4em; }
                 ul.dataview-tasks { list-style: none; padding-left: 0.2em; }
-                li.dataview-task { display: flex; align-items: flex-start; gap: 0.5em; margin: 0.3em 0; }
-                li.dataview-task input { margin-top: 0.28em; flex: none; }
-                li.dataview-task.is-done .dataview-task-text { text-decoration: line-through; opacity: 0.65; }
+                li.dataview-task { list-style: none; margin: 0.3em 0; }
+                li.dataview-task > input { margin: 0 0.5em 0 0; vertical-align: -0.1em; }
+                li.dataview-task.is-done > .dataview-task-text { text-decoration: line-through; opacity: 0.65; }
+                ul.dataview-subtasks { padding-left: 1.6em; margin: 0.15em 0; }
+                li.dataview-list-item { margin: 0.2em 0; }
                 .dataview-task-status {
                     font-size: 0.75em; border: 1px solid %s; border-radius: 4px;
                     padding: 0 5px; margin-left: 0.35em; color: %s; }
