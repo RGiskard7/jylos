@@ -583,7 +583,7 @@ public class MarkdownPreview {
                 ::-webkit-scrollbar-thumb:hover { background: #52545e; }
                 body > :first-child { margin-top: 0; }
                 body > :last-child { margin-bottom: 0; }
-                h1, h2, h3, h4, h5, h6 { margin-top: 1.5em; margin-bottom: 0.5em; font-weight: 600; color: #e3e4e8; }
+                h1, h2, h3, h4, h5, h6 { margin-top: 1.5em; margin-bottom: 0.5em; font-weight: 700; color: #e3e4e8; }
                 h1 { font-size: 2em; border-bottom: 2px solid #33353d; padding-bottom: 0.3em; }
                 h2 { font-size: 1.5em; border-bottom: 1px solid #33353d; padding-bottom: 0.3em; }
                 h3 { font-size: 1.25em; }
@@ -596,7 +596,7 @@ public class MarkdownPreview {
                 li { margin: 0.5em 0; }
                 table { border-collapse: collapse; width: 100%; margin: 1em 0; }
                 table th, table td { border: 1px solid #33353d; padding: 10px; text-align: left; }
-                table th { background-color: #1d1e23; font-weight: 600; color: #e3e4e8; }
+                table th { background-color: #1d1e23; font-weight: 700; color: #e3e4e8; }
                 table td { background-color: #18191d; color: #e3e4e8; }
                 a { color: #8ea0ff; text-decoration: none; }
                 a:hover { color: #a3b3ff; text-decoration: underline; }
@@ -604,7 +604,7 @@ public class MarkdownPreview {
                 img.emoji { height: 1.05em; width: auto; max-width: none; vertical-align: -0.15em; margin: 0 0.04em; border: none; border-radius: 0; display: inline; }
                 .emoji-glyph { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
                 hr { border: none; border-top: 1px solid #33353d; margin: 2em 0; }
-                strong { color: #e3e4e8; font-weight: 600; }
+                strong { color: #e3e4e8; font-weight: 700; }
                 mark { background-color: #4a3f0a; color: #ffe08a; padding: 1px 3px; border-radius: 2px; }
                 a.wikilink { color: #8ea0ff; text-decoration: none; border-bottom: 1px dashed #8ea0ff; cursor: pointer; }
                 a.wikilink:hover { color: #a3b3ff; border-bottom-style: solid; }
@@ -615,11 +615,11 @@ public class MarkdownPreview {
                 a.rich-link-card:hover { border-color: #8ea0ff; background-color: #2c2e35; text-decoration: none; }
                 .rich-link-thumb { flex: 0 0 120px; background-size: cover; background-position: center; background-repeat: no-repeat; border: none; border-radius: 0; }
                 .rich-link-body { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; min-width: 0; }
-                .rich-link-title { color: #e3e4e8; font-weight: 600; font-size: 0.95em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+                .rich-link-title { color: #e3e4e8; font-weight: 700; font-size: 0.95em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
                 .rich-link-desc { color: #a4a7b0; font-size: 0.85em; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
                 .rich-link-site { color: #868a94; font-size: 0.78em; margin-top: 2px; }
                 .embed { border-left: 3px solid #33353d; background-color: #1d1e23; border-radius: 0 6px 6px 0; margin: 1em 0; padding: 4px 16px 8px 16px; }
-                .embed-title { display: block; font-size: 0.8em; font-weight: 600; color: #8ea0ff; text-decoration: none; margin: 6px 0; text-transform: uppercase; letter-spacing: 0.03em; }
+                .embed-title { display: block; font-size: 0.8em; font-weight: 700; color: #8ea0ff; text-decoration: none; margin: 6px 0; text-transform: uppercase; letter-spacing: 0.03em; }
                 .embed-title:hover { text-decoration: underline; }
                 .embed-body > :first-child { margin-top: 0; }
                 .embed-body > :last-child { margin-bottom: 0; }
@@ -642,7 +642,7 @@ public class MarkdownPreview {
                 ::-webkit-scrollbar-thumb:hover { background: #9a9da3; }
                 body > :first-child { margin-top: 0; }
                 body > :last-child { margin-bottom: 0; }
-                h1, h2, h3, h4, h5, h6 { margin-top: 1.5em; margin-bottom: 0.5em; font-weight: 600; color: #1f2024; }
+                h1, h2, h3, h4, h5, h6 { margin-top: 1.5em; margin-bottom: 0.5em; font-weight: 700; color: #1f2024; }
                 h1 { font-size: 2em; border-bottom: 2px solid #c6c9ce; padding-bottom: 0.3em; }
                 h2 { font-size: 1.5em; border-bottom: 1px solid #c6c9ce; padding-bottom: 0.3em; }
                 h3 { font-size: 1.25em; }
@@ -655,7 +655,7 @@ public class MarkdownPreview {
                 li { margin: 0.5em 0; }
                 table { border-collapse: collapse; width: 100%; margin: 1em 0; }
                 table th, table td { border: 1px solid #c6c9ce; padding: 10px; text-align: left; }
-                table th { background-color: #eef0f2; font-weight: 600; color: #1f2024; }
+                table th { background-color: #eef0f2; font-weight: 700; color: #1f2024; }
                 table td { background-color: #fafafa; color: #1f2024; }
                 a { color: #5563d6; text-decoration: none; }
                 a:hover { color: #4755c2; text-decoration: underline; }
@@ -663,7 +663,7 @@ public class MarkdownPreview {
                 img.emoji { height: 1.05em; width: auto; max-width: none; vertical-align: -0.15em; margin: 0 0.04em; border: none; border-radius: 0; display: inline; }
                 .emoji-glyph { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
                 hr { border: none; border-top: 1px solid #c6c9ce; margin: 2em 0; }
-                strong { color: #1f2024; font-weight: 600; }
+                strong { color: #1f2024; font-weight: 700; }
                 mark { background-color: #fff3b0; padding: 1px 3px; border-radius: 2px; }
                 a.wikilink { color: #5563d6; text-decoration: none; border-bottom: 1px dashed #5563d6; cursor: pointer; }
                 a.wikilink:hover { color: #4755c2; border-bottom-style: solid; }
@@ -674,11 +674,11 @@ public class MarkdownPreview {
                 a.rich-link-card:hover { border-color: #5563d6; background-color: #eceefb; text-decoration: none; }
                 .rich-link-thumb { flex: 0 0 120px; background-size: cover; background-position: center; background-repeat: no-repeat; border: none; border-radius: 0; }
                 .rich-link-body { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; min-width: 0; }
-                .rich-link-title { color: #1f2024; font-weight: 600; font-size: 0.95em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+                .rich-link-title { color: #1f2024; font-weight: 700; font-size: 0.95em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
                 .rich-link-desc { color: #4a4d52; font-size: 0.85em; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
                 .rich-link-site { color: #6b6e74; font-size: 0.78em; margin-top: 2px; }
                 .embed { border-left: 3px solid #c6c9ce; background-color: #eef0f2; border-radius: 0 6px 6px 0; margin: 1em 0; padding: 4px 16px 8px 16px; }
-                .embed-title { display: block; font-size: 0.8em; font-weight: 600; color: #5563d6; text-decoration: none; margin: 6px 0; text-transform: uppercase; letter-spacing: 0.03em; }
+                .embed-title { display: block; font-size: 0.8em; font-weight: 700; color: #5563d6; text-decoration: none; margin: 6px 0; text-transform: uppercase; letter-spacing: 0.03em; }
                 .embed-title:hover { text-decoration: underline; }
                 .embed-body > :first-child { margin-top: 0; }
                 .embed-body > :last-child { margin-bottom: 0; }
@@ -707,7 +707,7 @@ public class MarkdownPreview {
         for (String[] colour : colours) {
             css.append(".callout-").append(colour[0]).append(" { --callout-rgb: ").append(colour[1]).append("; }\n");
         }
-        css.append(".callout-title { display: flex; align-items: center; gap: 6px; font-weight: 600; ")
+        css.append(".callout-title { display: flex; align-items: center; gap: 6px; font-weight: 700; ")
                 .append("color: rgb(var(--callout-rgb)); }\n")
                 .append("summary.callout-title { cursor: pointer; list-style: none; }\n")
                 .append("summary.callout-title::-webkit-details-marker { display: none; }\n")

@@ -86,11 +86,11 @@ of their own.
 
 | Element | Rule |
 |---------|------|
-| Headings | `text-main`, weight 600. Reading view: H1 2em, H2 1.5em, H3 1.25em; H1 and H2 with a bottom border in `fn-border-color`. Editor (live preview): H1 1.35em, H2 1.22em |
+| Headings | `text-main`, weight 700. Reading view: H1 2em, H2 1.5em, H3 1.25em; H1 and H2 with a bottom border in `fn-border-color`. Editor (live preview): H1 1.35em, H2 1.22em |
 | Internal link (`[[note]]`) | `accent`, dashed underline; solid on hover |
 | External link | `accent`, underline on hover |
 | Link to a missing note | `danger` |
-| Bold | `text-main`, weight 600 |
+| Bold | `text-main`, weight 700. Not 600: the system font in the reading view and the editor has no 600 face and draws it as regular |
 | Inline code | JetBrains Mono at 0.9em, `text-main` on `header-bg`, radius 4 |
 | Code block | `header-bg` background, `fn-border-color` border, radius 6 |
 | Quote | 4 px left border in `accent`, `sidebar-bg` background, text in `text-muted` |

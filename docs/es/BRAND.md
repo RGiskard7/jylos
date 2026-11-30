@@ -90,11 +90,11 @@ propia.
 
 | Elemento | Regla |
 |----------|-------|
-| Encabezados | `text-main`, peso 600. Vista de lectura: H1 2em, H2 1.5em, H3 1.25em; H1 y H2 con borde inferior en `fn-border-color`. Editor (vista previa en vivo): H1 1.35em, H2 1.22em |
+| Encabezados | `text-main`, peso 700. Vista de lectura: H1 2em, H2 1.5em, H3 1.25em; H1 y H2 con borde inferior en `fn-border-color`. Editor (vista previa en vivo): H1 1.35em, H2 1.22em |
 | Enlace interno (`[[nota]]`) | `accent`, subrayado discontinuo; continuo al pasar el puntero |
 | Enlace externo | `accent`, subrayado al pasar el puntero |
 | Enlace a una nota que no existe | `danger` |
-| Negrita | `text-main`, peso 600 |
+| Negrita | `text-main`, peso 700. No 600: la fuente del sistema en la vista de lectura y en el editor no tiene ese grosor y lo dibuja normal |
 | Código en línea | JetBrains Mono a 0.9em, `text-main` sobre `header-bg`, radio 4 |
 | Bloque de código | Fondo `header-bg`, borde `fn-border-color`, radio 6 |
 | Cita | Borde izquierdo de 4 px en `accent`, fondo `sidebar-bg`, texto en `text-muted` |

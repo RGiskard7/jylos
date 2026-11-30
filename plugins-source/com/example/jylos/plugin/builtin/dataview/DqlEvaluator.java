@@ -443,12 +443,12 @@ final class DqlEvaluator {
             case "split" -> splitText(first, second);
             case "join" -> joinList(first, second);
             case "truncate" -> truncate(first, second, third);
-            case "startswith" -> DqlValue.toDisplayString(first)
-                    .regionMatches(true, 0, DqlValue.toDisplayString(second), 0,
-                            DqlValue.toDisplayString(second).length());
-            case "endswith" -> DqlValue.toDisplayString(first).toLowerCase(Locale.ROOT)
-                    .endsWith(DqlValue.toDisplayString(second).toLowerCase(Locale.ROOT));
-            case "regexmatch", "regextest" -> regexTest(first, second, "regexmatch".equals(name));
+            case "startswith" -> vectorize(first, second, (text, start) -> text == null || start == null ? null
+                    : DqlValue.toDisplayString(text).startsWith(DqlValue.toDisplayString(start)));
+            case "endswith" -> vectorize(first, second, (text, end) -> text == null || end == null ? null
+                    : DqlValue.toDisplayString(text).endsWith(DqlValue.toDisplayString(end)));
+            case "regextest" -> vectorize(first, second, (pattern, text) -> regexTest(pattern, text, false));
+            case "regexmatch" -> vectorize(first, second, (pattern, text) -> regexTest(pattern, text, true));
             case "regexreplace" -> regexReplace(first, second, third);
 
             case "number" -> DqlValue.asNumber(first);
@@ -459,7 +459,7 @@ final class DqlEvaluator {
             case "abs" -> applyMath(first, Math::abs);
             case "min" -> extremum(arguments, true);
             case "max" -> extremum(arguments, false);
-            case "sum" -> sum(arguments);
+            case "sum" -> first instanceof List<?> list ? reduceList(list, "+") : first;
             case "average" -> average(arguments);
 
             case "date" -> dateOf(first);
@@ -543,22 +543,60 @@ final class DqlEvaluator {
         return out.toString();
     }
 
+    /** Cuts a text longer than {@code length} so that, with {@code suffix} ({@code "..."}), it fits. */
     private static Object truncate(Object value, Object length, Object suffix) {
+        if (value == null || length == null) {
+            return null;
+        }
         String text = DqlValue.toDisplayString(value);
         Double limit = DqlValue.asNumber(length);
-        if (limit == null || text.length() <= limit) {
+        String ellipsis = suffix == null ? "..." : DqlValue.toDisplayString(suffix);
+        if (limit == null || text.length() <= limit - ellipsis.length()) {
             return text;
         }
-        String ellipsis = suffix == null ? "…" : DqlValue.toDisplayString(suffix);
-        int cut = Math.max(0, limit.intValue() - ellipsis.length());
+        int cut = (int) Math.max(0, limit - ellipsis.length());
         return text.substring(0, Math.min(cut, text.length())) + ellipsis;
     }
 
-    private static Object regexTest(Object value, Object pattern, boolean fullMatch) {
+    private interface Pairwise {
+        Object apply(Object first, Object second);
+    }
+
+    /**
+     * Applies a two-argument function to each element when either argument is a list (to
+     * pairs of elements when both are), as {@code regexmatch("a+", list("a", "b"))}.
+     */
+    private static Object vectorize(Object first, Object second, Pairwise function) {
+        if (!(first instanceof List<?>) && !(second instanceof List<?>)) {
+            return function.apply(first, second);
+        }
+        List<?> left = first instanceof List<?> l ? l : null;
+        List<?> right = second instanceof List<?> r ? r : null;
+        int size = Math.max(left != null ? left.size() : 0, right != null ? right.size() : 0);
+        List<Object> results = new ArrayList<>(size);
+        for (int i = 0; i < size; i++) {
+            Object a = left == null ? first : i < left.size() ? left.get(i) : null;
+            Object b = right == null ? second : i < right.size() ? right.get(i) : null;
+            results.add(function.apply(a, b));
+        }
+        return results;
+    }
+
+    /**
+     * {@code regextest(pattern, text)}: whether the pattern occurs in the text.
+     * {@code regexmatch(pattern, text)}: whether it matches the whole text, unless the
+     * pattern itself says where with {@code ^} or {@code $}. Null on either side is false.
+     */
+    private static Object regexTest(Object pattern, Object value, boolean fullMatch) {
+        if (pattern == null || value == null) {
+            return false;
+        }
         try {
-            Pattern compiled = Pattern.compile(DqlValue.toDisplayString(pattern));
+            String source = DqlValue.toDisplayString(pattern);
+            Pattern compiled = Pattern.compile(source);
             String text = DqlValue.toDisplayString(value);
-            return fullMatch ? compiled.matcher(text).matches() : compiled.matcher(text).find();
+            boolean anchored = source.startsWith("^") || source.endsWith("$");
+            return fullMatch && !anchored ? compiled.matcher(text).matches() : compiled.matcher(text).find();
         } catch (PatternSyntaxException e) {
             throw new DqlException("Invalid regular expression: " + e.getDescription());
         }
@@ -615,19 +653,6 @@ final class DqlEvaluator {
             }
         }
         return best;
-    }
-
-    private static Object sum(List<Object> arguments) {
-        double total = 0;
-        boolean any = false;
-        for (Object element : spread(arguments)) {
-            Double number = DqlValue.asNumber(element);
-            if (number != null) {
-                total += number;
-                any = true;
-            }
-        }
-        return any ? total : 0.0;
     }
 
     private static Object average(List<Object> arguments) {
