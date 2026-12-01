@@ -29,7 +29,6 @@ import com.example.jylos.event.AppEvent;
 import com.example.jylos.event.EventBus;
 import com.example.jylos.event.events.NoteEvents;
 import com.example.jylos.event.events.SystemActionEvent;
-import com.example.jylos.plugin.EditorBlockRenderer;
 import com.example.jylos.plugin.EditorBlockRendererRegistry;
 import com.example.jylos.plugin.EditorHooks;
 import com.example.jylos.plugin.PreviewEnhancer;
@@ -87,10 +86,15 @@ import javafx.scene.layout.VBox;
  * @author Edu Díaz (RGiskard7)
  * @since 1.3.0
  */
-public class EditorController implements PreviewEnhancerRegistry,
-        EditorBlockRendererRegistry {
+public class EditorController implements PreviewEnhancerRegistry {
 
     private static final Logger logger = LoggerConfig.getLogger(EditorController.class);
+
+    /**
+     * The title grows with the content's font up to this size, the largest that fits the header's
+     * 28px row: past it, the header would grow taller than the side panels' headers.
+     */
+    private static final double MAX_TITLE_FONT_SIZE = 20;
 
     // ── Service / state ──────────────────────────────────────────────────────
     private EventBus eventBus;
@@ -543,6 +547,9 @@ public class EditorController implements PreviewEnhancerRegistry,
         setViewMode(viewMode.get());
         // Live Preview shows a note embedded on its own line rendered, as the reading view does.
         blockRenderSupport.setEmbedRenderer(preview::renderEditorEmbed);
+        blockRenderSupport.onRenderersChanged(() -> Platform.runLater(() -> refreshEditorBlockRenders(true)));
+        noteContentArea.setActionHandler(blockRenderSupport::runAction);
+        preview.setActionRunner(blockRenderSupport::runAction);
         if (noteContentArea != null) {
             noteContentArea.setTagHandler(tag -> {
                 if (tagLinkHandler != null) {
@@ -1303,17 +1310,9 @@ public class EditorController implements PreviewEnhancerRegistry,
 
     // ── Preview, word count, editor chrome ───────────────────────────────────
 
-    @Override
-    public void registerEditorBlockRenderer(String pluginId, String language,
-            EditorBlockRenderer renderer) {
-        blockRenderSupport.registerRenderer(pluginId, language, renderer);
-        Platform.runLater(() -> refreshEditorBlockRenders(true));
-    }
-
-    @Override
-    public void unregisterEditorBlockRenderers(String pluginId) {
-        blockRenderSupport.unregisterRenderers(pluginId);
-        Platform.runLater(() -> refreshEditorBlockRenders(true));
+    /** Where plugins register what the editor's Live Preview draws in place of blocks and inline code. */
+    public EditorBlockRendererRegistry blockRenderers() {
+        return blockRenderSupport;
     }
 
     /**
@@ -1403,7 +1402,7 @@ public class EditorController implements PreviewEnhancerRegistry,
             noteContentArea.setEditorFontSize(editorFontSize);
         }
         if (noteTitleField != null) {
-            noteTitleField.setStyle("-fx-font-size: " + (editorFontSize + 2) + "px;");
+            noteTitleField.setStyle("-fx-font-size: " + Math.min(editorFontSize + 2, MAX_TITLE_FONT_SIZE) + "px;");
         }
         if (isPreviewVisible()) {
             refreshPreview(preview.lastDarkTheme());
@@ -1413,6 +1412,7 @@ public class EditorController implements PreviewEnhancerRegistry,
     /** Applies the active JavaFX theme values inside the embedded editor page. */
     public void applyEditorTheme(boolean darkTheme, String accentColor) {
         preview.setDarkTheme(darkTheme);
+        blockRenderSupport.setDarkTheme(darkTheme);
         kanban.applyTheme(darkTheme);
         if (noteContentArea != null) {
             noteContentArea.setEditorTheme(darkTheme, accentColor);

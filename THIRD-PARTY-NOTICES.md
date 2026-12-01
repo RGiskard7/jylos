@@ -84,5 +84,13 @@ one's own license and notice files, where it ships them, are kept in the plugin 
 | [ITU](https://github.com/ethlo/itu) 1.14.0 | Its authors | [Apache-2.0](licenses/Apache-2.0.txt) |
 | [SLF4J](https://www.slf4j.org) 2.0.16 (`slf4j-api`) | QOS.ch Sarl | [MIT](licenses/MIT.txt) |
 
+## Test cases
+
+These are not part of the application. Only the repository's tests use them.
+
+| Component | Copyright | License |
+|---|---|---|
+| Test cases of [Dataview](https://github.com/blacksmithgu/obsidian-dataview) (commit 5ad0994, `src/test/`). Their inputs and expected results, rewritten as data, are the Dataview plugin's acceptance bench (`plugins-test/com/example/jylos/plugin/builtin/dataview/DataviewAcceptanceTest.java`). No code was taken. | © 2021 Michael Brenan | [MIT](licenses/MIT.txt) |
+
 The installers built with `jpackage` also include a Java runtime from the JDK. Its own notices
 are in the runtime's `legal/` folder.

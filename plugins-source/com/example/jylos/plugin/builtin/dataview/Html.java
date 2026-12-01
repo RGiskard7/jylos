@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
  */
 final class Html {
 
-    private static final Pattern WIKI_LINK = Pattern.compile("\\[\\[([^\\[\\]\\n]+?)\\]\\]");
+    static final Pattern WIKI_LINK = Pattern.compile("\\[\\[([^\\[\\]\\n]+?)\\]\\]");
     private static final Pattern BOLD = Pattern.compile("\\*\\*(.+?)\\*\\*");
     private static final Pattern ITALIC = Pattern.compile("(?<![*\\w])\\*([^*\\n]+?)\\*(?!\\*)");
     private static final Pattern CODE = Pattern.compile("`([^`\\n]+?)`");
@@ -34,11 +34,7 @@ final class Html {
         }
         String out = escape(text);
         out = WIKI_LINK.matcher(out).replaceAll(match -> {
-            String inner = match.group(1);
-            String[] parts = inner.split("\\|", 2);
-            String target = parts[0].split("#", 2)[0].trim();
-            String display = parts.length > 1 ? parts[1].trim() : target;
-            return Matcher.quoteReplacement(new Link(target, display).toHtml());
+            return Matcher.quoteReplacement(Link.parse(match.group(1), false).toHtml());
         });
         out = CODE.matcher(out).replaceAll("<code>$1</code>");
         out = BOLD.matcher(out).replaceAll("<strong>$1</strong>");

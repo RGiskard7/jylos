@@ -203,6 +203,9 @@ fichero independiente, sin `isPluginRemovable`) a cambio de disponibilidad incon
 | `registerStatusBarItem(itemId, contenido)` | Nodo en la barra de estado: se guarda el nodo para actualizarlo (p. ej. un `Label` con `setText`); el mismo `itemId` lo sustituye; se quita solo al desactivar el plugin (`removeStatusBarItem(itemId)` / `removeStatusBarItems()` para quitarlo antes) |
 | `registerEditorHook(EditorHook)` | Hooks del editor |
 | `registerEditorBlockRenderer(language, renderer)` | Renderiza un bloque cercado dentro del Live Preview del editor |
+| `registerEditorInlineRenderer(prefix, renderer)` | Renderiza el código en línea que empieza por `prefix` (como `` `= expresión` ``) dentro del Live Preview del editor |
+| `renderMarkdown(markdown, source, darkTheme)` | El HTML que dibuja la vista de lectura para un trozo de Markdown escrito en `source` (más abajo) |
+| `registerActionHandler(action, handler)` / `actionLink(action, parameters)` | Hace que un elemento de lo que dibuja el plugin se pueda pulsar, como una casilla o un botón, en la vista de lectura y en el Live Preview (más abajo) |
 | `requestOpenNote(note)` | Pedir al shell abrir nota |
 | `requestRefreshNotes()` | Pedir refresh fan-out |
 | `publish(new NoteEvents.ExternalNoteChangesEvent(created, changed, deleted, foldersChanged, renamed))` | Decir a la app qué notas creó, cambió, movió (id antiguo a id nuevo) o borró tu plugin con los servicios. Esas escrituras pasan por el almacenamiento de la propia app, así que el vigilante de la carpeta las toma por suyas y nada en la ventana las sigue hasta refrescar: este evento hace que el explorador, las listas, las etiquetas, el grafo y la nota abierta en el editor las sigan, como un cambio hecho fuera de la app (se recarga, se sigue a su nuevo nombre o, con cambios sin guardar, se conserva con un aviso). Varios seguidos se muestran una vez, cuando paran. Publícalo cuando la escritura haya terminado, y solo si salió bien. El plugin servidor MCP lo hace en cada herramienta que escribe |
@@ -259,6 +262,76 @@ puede resumir toda la bóveda.
 El HTML devuelto se inserta tal cual, así que el renderizador debe escapar todo lo que venga
 del contenido de las notas. Devolver `null` deja el bloque mostrando su código fuente. Los
 renderizadores se eliminan automáticamente al deshabilitar el plugin.
+
+Un renderizador cuyo marcado dependa del tema sobrescribe `render(note, source, darkTheme)`;
+el `render` de dos argumentos es el que implementan los demás.
+
+`registerEditorInlineRenderer(String prefix, EditorInlineRenderer renderer)` hace lo mismo con
+el código en línea: `` `= this.file.name` `` (prefijo `=`) muestra el HTML devuelto mientras el
+cursor está en otro sitio de la línea, y su código mientras el cursor está dentro. El
+renderizador recibe el código entre las comillas invertidas, recortado y con su prefijo; se
+elimina junto con los renderizadores de bloques del plugin.
+
+### Acciones en lo que dibuja el plugin
+
+`registerActionHandler(String action, PluginActionHandler handler)` registra lo que se ejecuta
+cuando quien lee pulsa un elemento de lo que dibuja el plugin marcado con
+`data-jylos-action="<enlace>"`. El enlace lo da `actionLink(action, Map.of("clave", "valor"))`
+(`jylos://plugin/<id del plugin>/<acción>?…`, escapado como atributo HTML). Funciona en la
+vista de lectura y en el Live Preview del editor, donde ese clic no mete el cursor en el
+bloque.
+
+El manejador se ejecuta en el hilo de JavaFX con los parámetros del enlace, y se elimina
+junto con los renderizadores de bloques del plugin. El clic conserva su efecto propio, así
+que una casilla se sigue marcando. Así funcionan las casillas de las tareas de Dataview.
+
+Un bloque cuyos controles funcionan solos, sin manejador (botones de radio y etiquetas que
+cambian lo que se ve, como el calendario de Dataview, hecho solo con HTML y CSS), marca su
+elemento exterior con `data-jylos-interactive`. En el Live Preview, un clic en una etiqueta,
+un campo o un botón de dentro se le deja a él, y el cursor no entra en el bloque.
+
+Para cambiar una nota desde un manejador, guárdala con `getNoteService()` y publica después
+`NoteEvents.ExternalNoteChangesEvent`, como cualquier cambio hecho fuera del editor. Así, una
+nota abierta con cambios sin guardar se conserva con un aviso en vez de pisarse. Para saber
+qué notas cambió otro plugin o un cliente, lee del evento `getCreated()`, `getChanged()`,
+`getDeleted()` y `getRenamed()`.
+
+### Dibujar Markdown (`renderMarkdown`)
+
+`renderMarkdown(String markdown, Note source, boolean darkTheme)` devuelve el HTML del cuerpo
+que la vista de lectura dibuja para `markdown` escrito en la nota `source`:
+- el formato y las `#etiquetas`;
+- los enlaces a las notas de la bóveda, resueltos desde `source`;
+- las notas incrustadas y las imágenes encontradas desde ella, en línea, para que el HTML
+  funcione en cualquier sitio (la vista de lectura y el Live Preview del editor).
+
+Sirve para el Markdown que va dentro de lo que dibuja un plugin, como la celda de una tabla o
+una tarjeta, para que se vea como la página que lo rodea. Dataview lo usa para dibujar las
+incrustaciones y las imágenes de sus resultados.
+
+Lo que otros plugins añaden a la vista de lectura (bloques de consulta, diagramas) no se
+aplica al resultado, así que un resultado nunca puede contenerse a sí mismo. Las notas
+incrustadas llegan a unos pocos niveles, y una incrustación que vuelve a una nota ya mostrada
+se convierte en un aviso corto.
+
+El HTML que lleve el Markdown pasa tal cual, como en la vista de lectura, cuya
+Content-Security-Policy impide que se ejecuten scripts. Escapa `<` en el texto que deba
+seguir siendo texto antes de pasarlo. `darkTheme` decide el color de los emojis.
+
+### Colores del tema
+
+El editor y la vista de lectura dan los colores del tema como variables CSS, así que el HTML de
+un plugin puede seguir al tema claro, oscuro o externo con una sola hoja de estilos:
+
+| Variable | Color |
+|----------|-------|
+| `--jylos-accent` | Enlaces y lo que se puede pulsar |
+| `--jylos-muted` | Texto secundario |
+| `--jylos-border` | Bordes y separadores |
+| `--jylos-panel` | Cabeceras y superficies elevadas (cabeceras de tabla, tarjetas) |
+
+Pon un valor de reserva, como en `var(--jylos-border, #c6c9ce)`. Los colores de los temas
+incluidos están en [BRAND.md](BRAND.md). Ejemplo: `DataviewRenderer.styles`.
 
 ## Hooks de editor
 

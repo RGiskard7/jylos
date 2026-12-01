@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * A note as the query language sees it: implicit {@code file.*} attributes plus the
@@ -36,6 +38,7 @@ final class Page {
     private final List<Link> outlinks;
     private final List<Task> tasks;
     private final Map<String, Object> fields;
+    private final Map<String, Object> frontmatter;
 
     /** Filled in by {@link DataviewIndex} once every page is known. */
     private final Set<String> inlinks = new LinkedHashSet<>();
@@ -43,6 +46,15 @@ final class Page {
     Page(String id, String title, String path, String folder, Object created, Object modified,
             long size, boolean favorite, boolean pinned, List<String> tags, List<Link> outlinks,
             List<Task> tasks, Map<String, Object> fields) {
+        this(id, title, path, folder, created, modified, size, favorite, pinned, tags, outlinks, tasks, fields,
+                Map.of());
+    }
+
+    /** @param frontmatter the note's properties with their names as written, for {@code file.frontmatter} */
+    Page(String id, String title, String path, String folder, Object created, Object modified,
+            long size, boolean favorite, boolean pinned, List<String> tags, List<Link> outlinks,
+            List<Task> tasks, Map<String, Object> fields, Map<String, Object> frontmatter) {
+        this.frontmatter = frontmatter;
         this.id = id;
         this.title = title;
         this.path = path;
@@ -78,7 +90,19 @@ final class Page {
         return outlinks;
     }
 
+    /** The note's tasks: its list items with a checkbox. */
     List<Task> tasks() {
+        List<Task> checkboxes = new ArrayList<>();
+        for (Task item : tasks) {
+            if (item.isTask()) {
+                checkboxes.add(item);
+            }
+        }
+        return checkboxes;
+    }
+
+    /** Every item of every list in the note, tasks included. */
+    List<Task> lists() {
         return tasks;
     }
 
@@ -98,7 +122,18 @@ final class Page {
         if (name == null) {
             return "";
         }
-        return name.trim().toLowerCase(Locale.ROOT).replace('-', ' ').replace('_', ' ');
+        // As Dataview canonicalises a field name: letters of any alphabet, digits and emoji
+        // are kept; '-', '_' and runs of spaces are one separator; other punctuation goes
+        // ("This is a Test." is this-is-a-test).
+        StringBuilder out = new StringBuilder();
+        name.trim().toLowerCase(Locale.ROOT).codePoints().forEach(c -> {
+            if (Character.isLetterOrDigit(c) || Character.isExtendedPictographic(c) || c == 0xFE0F || c == 0x200D) {
+                out.appendCodePoint(c);
+            } else if (c == '-' || c == '_' || Character.isWhitespace(c)) {
+                out.append(' ');
+            }
+        });
+        return out.toString().trim().replaceAll(" +", " ");
     }
 
     /**
@@ -122,6 +157,27 @@ final class Page {
     }
 
     /** The implicit {@code file.*} namespace, matching Dataview's attribute names. */
+    private static final Pattern DAY_IN_NAME = Pattern.compile("(\\d{4})-?(\\d{2})-?(\\d{2})");
+
+    /**
+     * {@code file.day}: a {@code date} property if the note has one, else a date in its name
+     * ({@code 2024-03-17} or {@code 20240317}), else nothing.
+     */
+    private Object day() {
+        Object field = DqlValue.asDate(fields.get("date"));
+        if (field != null) {
+            return field instanceof LocalDateTime time ? time.toLocalDate() : field;
+        }
+        Matcher match = DAY_IN_NAME.matcher(title == null ? "" : title);
+        if (match.find()) {
+            Object parsed = DqlValue.parseDateLiteral(match.group(1) + "-" + match.group(2) + "-" + match.group(3));
+            if (parsed != null) {
+                return parsed;
+            }
+        }
+        return null;
+    }
+
     Map<String, Object> fileObject() {
         Map<String, Object> file = new LinkedHashMap<>();
         file.put("name", title);
@@ -144,9 +200,16 @@ final class Page {
             inlinkValues.add(Link.to(source));
         }
         file.put("inlinks", inlinkValues);
-        file.put("tasks", new ArrayList<Object>(tasks));
+        file.put("tasks", new ArrayList<Object>(tasks()));
+        file.put("lists", new ArrayList<Object>(lists()));
         file.put("starred", favorite);
         file.put("pinned", pinned);
+        int dot = path == null ? -1 : path.lastIndexOf('.');
+        file.put("ext", dot >= 0 && dot > path.lastIndexOf('/') ? path.substring(dot + 1) : "md");
+        Object aliases = fields.containsKey("aliases") ? fields.get("aliases") : fields.get("alias");
+        file.put("aliases", aliases == null ? new ArrayList<>() : new ArrayList<>(DqlValue.asList(aliases)));
+        file.put("day", day());
+        file.put("frontmatter", new LinkedHashMap<>(frontmatter));
         return file;
     }
 

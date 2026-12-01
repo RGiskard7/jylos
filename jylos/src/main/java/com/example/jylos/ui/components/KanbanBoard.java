@@ -452,7 +452,7 @@ public final class KanbanBoard extends VBox {
                 ButtonType.OK, clearType, ButtonType.CANCEL);
         ColorPicker picker = new ColorPicker();
         try {
-            picker.setValue(Color.web(col.getColor() != null ? col.getColor() : "#7c3aed"));
+            picker.setValue(Color.web(col.getColor() != null ? col.getColor() : "#5563d6"));
         } catch (IllegalArgumentException ignored) {
             // fall back to the picker default
         }

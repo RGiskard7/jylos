@@ -19,8 +19,8 @@
     -fx-base-bg: #ffffff;
     -fx-sidebar-bg: #f5f5f5;
     -fx-header-bg: #f0f0f0;
-    -fx-accent: #7c3aed;
-    -fx-accent-hover: #6d28d9;
+    -fx-accent: #5563d6;
+    -fx-accent-hover: #4755c2;
     -fx-accent-contrast: #ffffff;
     -fx-text-main: #222222;
     -fx-text-muted: #616161;
@@ -28,7 +28,7 @@
     -fx-fn-border-color: #d4d4d4;
     -fx-hover-bg: #ebebeb;
     -fx-hover-text: #111111;
-    -fx-selected-bg: #7c3aed;
+    -fx-selected-bg: #5563d6;
     -fx-selected-text: #ffffff;
     -fx-success: #10b981;
     -fx-warning: #f59e0b;

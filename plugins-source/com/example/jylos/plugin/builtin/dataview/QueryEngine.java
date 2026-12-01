@@ -171,11 +171,10 @@ final class QueryEngine {
             for (Task task : row.page().tasks()) {
                 Map<String, Object> bindings = new LinkedHashMap<>(row.bindings());
                 bindings.put("task", task);
-                bindings.put("text", task.text());
-                bindings.put("completed", task.completed());
-                bindings.put("checked", task.completed());
-                bindings.put("status", task.status());
-                bindings.put("line", (double) task.line());
+                for (String attribute : List.of("text", "completed", "checked", "fullycompleted", "status", "line",
+                        "section", "tags", "outlinks", "children", "parent", "blockid", "annotated")) {
+                    bindings.put(attribute, DqlEvaluator.accessTaskField(task, attribute));
+                }
                 bindings.putAll(task.fields());
                 expanded.add(new Row(row.page(), bindings));
             }
@@ -221,6 +220,9 @@ final class QueryEngine {
     // ── FROM ─────────────────────────────────────────────────────────────────
 
     private List<Page> selectPages(Ast.Source source, Page currentPage) {
+        if (source instanceof Ast.CsvSource csv) {
+            return new ArrayList<>(index.csvRows(csv.path()));
+        }
         List<Page> selected = new ArrayList<>();
         for (Page page : index.pages()) {
             if (matchesSource(source, page, currentPage)) {
@@ -260,6 +262,10 @@ final class QueryEngine {
                     return true;
                 }
             }
+            return false;
+        }
+        if (source instanceof Ast.CsvSource) {
+            // A CSV's rows are not notes: only a FROM that is the CSV alone selects them.
             return false;
         }
         if (source instanceof Ast.NotSource not) {

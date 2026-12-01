@@ -63,6 +63,20 @@ public final class PublishTemplatesTest {
         check("no leftover %% escape sequence in the emitted CSS", !css.contains("%%"), "found '%%' in css()");
         check("percentage widths are real single '%' values", css.contains("100%;"), css);
 
+        System.out.println("\n-- the published site takes Jylos' colours (docs/BRAND.md) --");
+        check("light theme: guide background, text and indigo accent",
+                css.contains("--bg: #fafafa;") && css.contains("--fg: #1f2024;") && css.contains("--accent: #5563d6;"), css);
+        check("dark theme: graphite background and the light indigo accent",
+                css.contains("--bg: #18191d;") && css.contains("--fg: #e3e4e8;") && css.contains("--accent: #8ea0ff;"), css);
+        String engine = PublishTemplates.graphEngineJs();
+        check("graph: tags in the brand's cyan, light and dark",
+                engine.contains("tag: '#0e7490'") && engine.contains("tag: '#27dffc'"), engine);
+        check("graph: hover in the indigo accent, light and dark",
+                engine.contains("accent: '#5563d6'") && engine.contains("accent: '#8ea0ff'"), engine);
+        check("graph: no orange accent and no violet tags left",
+                !engine.contains("#e0723a") && !engine.contains("#ffb066") && !engine.contains("#7c3aed")
+                        && !engine.contains("#c39bff"), engine);
+
         System.out.println("\n-- graphJs() is likewise raw, no stray %% --");
         String js = PublishTemplates.graphJs();
         check("no leftover %% escape sequence in the emitted JS", !js.contains("%%"), "found '%%' in graphJs()");

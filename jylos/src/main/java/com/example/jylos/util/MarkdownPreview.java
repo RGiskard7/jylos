@@ -340,6 +340,15 @@ public class MarkdownPreview {
                     });
 
                     document.addEventListener('click', function(e) {
+                        // An element a plugin marked with an action (a checkbox to tick): its
+                        // link goes to the plugin; the click keeps its own effect.
+                        let action = e.target.closest('[data-jylos-action]');
+                        if (action) {
+                            if (window.javaApp && window.javaApp.pluginAction) {
+                                window.javaApp.pluginAction(action.getAttribute('data-jylos-action'));
+                            }
+                            return;
+                        }
                         let target = e.target.closest('a');
                         if (!target) { return; }
                         let href = target.getAttribute('href');
@@ -427,11 +436,11 @@ public class MarkdownPreview {
         return buildEmptyHtml(isDarkTheme, null);
     }
 
-    /** The empty page, in an external theme's colours when {@code palette} is given. */
+    /** The empty page, in the theme's colours when {@code palette} is given. */
     public static String buildEmptyHtml(boolean isDarkTheme, ThemePalette palette) {
-        String fg = palette != null ? palette.muted() : isDarkTheme ? "#B3B3B3" : "#71717A";
-        String bg = palette != null ? palette.background() : isDarkTheme ? "#1E1E1E" : "#FFFFFF";
-        String thumb = palette != null ? palette.border() : isDarkTheme ? "#505050" : "#CBD5E0";
+        String fg = palette != null ? palette.muted() : isDarkTheme ? "#a4a7b0" : "#4a4d52";
+        String bg = palette != null ? palette.background() : isDarkTheme ? "#18191d" : "#fafafa";
+        String thumb = palette != null ? palette.border() : isDarkTheme ? "#42444d" : "#c6c9ce";
         return """
                 <!DOCTYPE html>
                 <html>
@@ -533,8 +542,11 @@ public class MarkdownPreview {
     }
 
     /**
-     * An external theme's colours over the page's own: background, text, headings, links,
-     * quotes, code, tables, cards and embeds. Empty without a palette.
+     * The theme's colours over the page's own: background, text, headings, links, quotes, code,
+     * tables, cards and embeds. Inline code is in the text colour: the accent is for links
+     * (docs/BRAND.md). A link to a missing note keeps its red. The colours are also CSS
+     * variables with the editor's names ({@code --jylos-accent}, {@code --jylos-muted},
+     * {@code --jylos-border}, {@code --jylos-panel}), for plugins. Empty without a palette.
      */
     static String paletteStyles(ThemePalette p) {
         if (p == null) {
@@ -543,6 +555,7 @@ public class MarkdownPreview {
         return """
 
                 /* theme palette */
+                :root { --jylos-accent: %6$s; --jylos-muted: %4$s; --jylos-border: %3$s; --jylos-panel: %5$s; }
                 html, body { background-color: %1$s; color: %2$s; }
                 ::-webkit-scrollbar-track { background: %1$s; }
                 ::-webkit-scrollbar-thumb { background: %3$s; }
@@ -552,14 +565,14 @@ public class MarkdownPreview {
                 h1, h2 { border-bottom-color: %3$s; }
                 hr { border-top-color: %3$s; }
                 img, pre, table th, table td, a.rich-link-card { border-color: %3$s; }
-                code:not(pre code) { background-color: %5$s; color: %6$s; }
+                code:not(pre code) { background-color: %5$s; color: %2$s; }
                 pre { background-color: %5$s; }
                 blockquote { border-left-color: %6$s; color: %4$s; background-color: %5$s; }
                 table th { background-color: %5$s; }
                 table td { background-color: %1$s; }
-                a, a.wikilink, .embed-title { color: %6$s; }
-                a.wikilink { border-bottom-color: %6$s; }
-                a:hover, a.wikilink:hover { color: %2$s; }
+                a:not(.wikilink-new), .embed-title { color: %6$s; }
+                a.wikilink:not(.wikilink-new) { border-bottom-color: %6$s; }
+                a:not(.wikilink-new):hover { color: %2$s; }
                 a.rich-link-card { background-color: %5$s; }
                 a.rich-link-card:hover { border-color: %6$s; background-color: %7$s; }
                 .rich-link-desc, .footnotes { color: %4$s; }
@@ -571,56 +584,56 @@ public class MarkdownPreview {
 
     private static String darkStyles(boolean readableLineLength, int contentFontSize) {
         String base = """
-                html { background-color: #1E1E1E; margin: 0; padding: 0; }
-                body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; padding: 20px; line-height: 1.6; color: #E0E0E0; background-color: #1E1E1E; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; overflow-x: hidden; }
+                html { background-color: #18191d; margin: 0; padding: 0; }
+                body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; padding: 20px; line-height: 1.6; color: #e3e4e8; background-color: #18191d; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; overflow-x: hidden; }
                 ::-webkit-scrollbar { width: 8px; height: 8px; }
-                ::-webkit-scrollbar-track { background: #1E1E1E; }
-                ::-webkit-scrollbar-thumb { background: #505050; border-radius: 10px; min-height: 32px; }
-                ::-webkit-scrollbar-thumb:hover { background: #606060; }
+                ::-webkit-scrollbar-track { background: #18191d; }
+                ::-webkit-scrollbar-thumb { background: #42444d; border-radius: 10px; min-height: 32px; }
+                ::-webkit-scrollbar-thumb:hover { background: #52545e; }
                 body > :first-child { margin-top: 0; }
                 body > :last-child { margin-bottom: 0; }
-                h1, h2, h3, h4, h5, h6 { margin-top: 1.5em; margin-bottom: 0.5em; font-weight: 600; color: #FFFFFF; }
-                h1 { font-size: 2em; border-bottom: 2px solid #3a3a3a; padding-bottom: 0.3em; }
-                h2 { font-size: 1.5em; border-bottom: 1px solid #3a3a3a; padding-bottom: 0.3em; }
+                h1, h2, h3, h4, h5, h6 { margin-top: 1.5em; margin-bottom: 0.5em; font-weight: 700; color: #e3e4e8; }
+                h1 { font-size: 2em; border-bottom: 2px solid #33353d; padding-bottom: 0.3em; }
+                h2 { font-size: 1.5em; border-bottom: 1px solid #33353d; padding-bottom: 0.3em; }
                 h3 { font-size: 1.25em; }
-                code:not(pre code) { background-color: #2d2d2d; color: #ce9178; padding: 2px 6px; border-radius: 4px; font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace; font-size: 0.9em; }
-                pre { background-color: #1e1e1e; border: 1px solid #3a3a3a; border-radius: 6px; margin: 1em 0; overflow-x: auto; position: relative; }
+                code:not(pre code) { background-color: #222329; color: #e3e4e8; padding: 2px 6px; border-radius: 4px; font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace; font-size: 0.9em; }
+                pre { background-color: #222329; border: 1px solid #33353d; border-radius: 6px; margin: 1em 0; overflow-x: auto; position: relative; }
                 pre code { font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace; font-size: 13px; line-height: 1.5; padding: 16px !important; display: block; background: transparent !important; color: inherit; }
                 .hljs { background: transparent !important; }
-                blockquote { border-left: 4px solid #818CF8; margin: 0; padding-left: 20px; color: #B3B3B3; background-color: #252525; padding: 10px 20px; border-radius: 4px; }
-                ul, ol { margin: 1em 0; padding-left: 2em; color: #E0E0E0; }
+                blockquote { border-left: 4px solid #8ea0ff; margin: 0; padding-left: 20px; color: #a4a7b0; background-color: #1d1e23; padding: 10px 20px; border-radius: 4px; }
+                ul, ol { margin: 1em 0; padding-left: 2em; color: #e3e4e8; }
                 li { margin: 0.5em 0; }
                 table { border-collapse: collapse; width: 100%; margin: 1em 0; }
-                table th, table td { border: 1px solid #3a3a3a; padding: 10px; text-align: left; }
-                table th { background-color: #252525; font-weight: 600; color: #FFFFFF; }
-                table td { background-color: #1E1E1E; color: #E0E0E0; }
-                a { color: #818CF8; text-decoration: none; }
-                a:hover { color: #A5B4FC; text-decoration: underline; }
-                img { max-width: 100%; height: auto; border-radius: 6px; border: 1px solid #3a3a3a; }
+                table th, table td { border: 1px solid #33353d; padding: 10px; text-align: left; }
+                table th { background-color: #1d1e23; font-weight: 700; color: #e3e4e8; }
+                table td { background-color: #18191d; color: #e3e4e8; }
+                a { color: #8ea0ff; text-decoration: none; }
+                a:hover { color: #a3b3ff; text-decoration: underline; }
+                img { max-width: 100%; height: auto; border-radius: 6px; border: 1px solid #33353d; }
                 img.emoji { height: 1.05em; width: auto; max-width: none; vertical-align: -0.15em; margin: 0 0.04em; border: none; border-radius: 0; display: inline; }
                 .emoji-glyph { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
-                hr { border: none; border-top: 1px solid #3a3a3a; margin: 2em 0; }
-                strong { color: #FFFFFF; font-weight: 600; }
-                mark { background-color: #564a00; color: #ffd700; padding: 1px 3px; border-radius: 2px; }
-                a.wikilink { color: #818CF8; text-decoration: none; border-bottom: 1px dashed #818CF8; cursor: pointer; }
-                a.wikilink:hover { color: #A5B4FC; border-bottom-style: solid; }
+                hr { border: none; border-top: 1px solid #33353d; margin: 2em 0; }
+                strong { color: #e3e4e8; font-weight: 700; }
+                mark { background-color: #4a3f0a; color: #ffe08a; padding: 1px 3px; border-radius: 2px; }
+                a.wikilink { color: #8ea0ff; text-decoration: none; border-bottom: 1px dashed #8ea0ff; cursor: pointer; }
+                a.wikilink:hover { color: #a3b3ff; border-bottom-style: solid; }
                 a.wikilink-new { color: #ef4444; border-bottom-color: #ef4444; }
                 a.wikilink-new:hover { color: #f87171; border-bottom-color: #f87171; }
                 .rich-link { margin: 1em 0; }
-                a.rich-link-card { display: flex; align-items: stretch; text-decoration: none; border: 1px solid #3a3a3a; border-radius: 8px; overflow: hidden; background-color: #252525; transition: border-color 0.15s, background-color 0.15s; }
-                a.rich-link-card:hover { border-color: #818CF8; background-color: #2a2a2a; text-decoration: none; }
+                a.rich-link-card { display: flex; align-items: stretch; text-decoration: none; border: 1px solid #33353d; border-radius: 8px; overflow: hidden; background-color: #1d1e23; transition: border-color 0.15s, background-color 0.15s; }
+                a.rich-link-card:hover { border-color: #8ea0ff; background-color: #2c2e35; text-decoration: none; }
                 .rich-link-thumb { flex: 0 0 120px; background-size: cover; background-position: center; background-repeat: no-repeat; border: none; border-radius: 0; }
                 .rich-link-body { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; min-width: 0; }
-                .rich-link-title { color: #E0E0E0; font-weight: 600; font-size: 0.95em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-                .rich-link-desc { color: #B3B3B3; font-size: 0.85em; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-                .rich-link-site { color: #777777; font-size: 0.78em; margin-top: 2px; }
-                .embed { border-left: 3px solid #3a3a3a; background-color: #232323; border-radius: 0 6px 6px 0; margin: 1em 0; padding: 4px 16px 8px 16px; }
-                .embed-title { display: block; font-size: 0.8em; font-weight: 600; color: #818CF8; text-decoration: none; margin: 6px 0; text-transform: uppercase; letter-spacing: 0.03em; }
+                .rich-link-title { color: #e3e4e8; font-weight: 700; font-size: 0.95em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+                .rich-link-desc { color: #a4a7b0; font-size: 0.85em; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+                .rich-link-site { color: #868a94; font-size: 0.78em; margin-top: 2px; }
+                .embed { border-left: 3px solid #33353d; background-color: #1d1e23; border-radius: 0 6px 6px 0; margin: 1em 0; padding: 4px 16px 8px 16px; }
+                .embed-title { display: block; font-size: 0.8em; font-weight: 700; color: #8ea0ff; text-decoration: none; margin: 6px 0; text-transform: uppercase; letter-spacing: 0.03em; }
                 .embed-title:hover { text-decoration: underline; }
                 .embed-body > :first-child { margin-top: 0; }
                 .embed-body > :last-child { margin-bottom: 0; }
                 .embed-note { color: #f87171; font-size: 0.8em; font-style: italic; }
-                .embed-missing, .embed-cycle, .embed-too-deep { border-left-color: #ef4444; background-color: #2a1f1f; }
+                .embed-missing, .embed-cycle, .embed-too-deep { border-left-color: #ef4444; background-color: #2a1c1f; }
                 """;
         return base
                 + readingSyntaxStyles(true)
@@ -630,51 +643,51 @@ public class MarkdownPreview {
 
     private static String lightStyles(boolean readableLineLength, int contentFontSize) {
         String base = """
-                html { background-color: #FFFFFF; margin: 0; padding: 0; }
-                body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; padding: 20px; line-height: 1.6; color: #24292e; background-color: #FFFFFF; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; overflow-x: hidden; }
+                html { background-color: #fafafa; margin: 0; padding: 0; }
+                body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; padding: 20px; line-height: 1.6; color: #1f2024; background-color: #fafafa; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; overflow-x: hidden; }
                 ::-webkit-scrollbar { width: 8px; height: 8px; }
-                ::-webkit-scrollbar-track { background: #FFFFFF; }
-                ::-webkit-scrollbar-thumb { background: #CBD5E0; border-radius: 10px; min-height: 32px; }
-                ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+                ::-webkit-scrollbar-track { background: #fafafa; }
+                ::-webkit-scrollbar-thumb { background: #c6c9ce; border-radius: 10px; min-height: 32px; }
+                ::-webkit-scrollbar-thumb:hover { background: #9a9da3; }
                 body > :first-child { margin-top: 0; }
                 body > :last-child { margin-bottom: 0; }
-                h1, h2, h3, h4, h5, h6 { margin-top: 1.5em; margin-bottom: 0.5em; font-weight: 600; color: #24292e; }
-                h1 { font-size: 2em; border-bottom: 2px solid #eaecef; padding-bottom: 0.3em; }
-                h2 { font-size: 1.5em; border-bottom: 1px solid #eaecef; padding-bottom: 0.3em; }
+                h1, h2, h3, h4, h5, h6 { margin-top: 1.5em; margin-bottom: 0.5em; font-weight: 700; color: #1f2024; }
+                h1 { font-size: 2em; border-bottom: 2px solid #c6c9ce; padding-bottom: 0.3em; }
+                h2 { font-size: 1.5em; border-bottom: 1px solid #c6c9ce; padding-bottom: 0.3em; }
                 h3 { font-size: 1.25em; }
-                code:not(pre code) { background-color: #f0f0f0; color: #d63384; padding: 2px 6px; border-radius: 4px; font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace; font-size: 0.9em; }
-                pre { background-color: #f8f8f8; border: 1px solid #e1e4e8; border-radius: 6px; margin: 1em 0; overflow-x: auto; position: relative; }
+                code:not(pre code) { background-color: #e8eaed; color: #1f2024; padding: 2px 6px; border-radius: 4px; font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace; font-size: 0.9em; }
+                pre { background-color: #e8eaed; border: 1px solid #c6c9ce; border-radius: 6px; margin: 1em 0; overflow-x: auto; position: relative; }
                 pre code { font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace; font-size: 13px; line-height: 1.5; padding: 16px !important; display: block; background: transparent !important; color: inherit; }
                 .hljs { background: transparent !important; }
-                blockquote { border-left: 4px solid #6366F1; margin: 0; padding-left: 20px; color: #57606a; background-color: #f6f8fa; padding: 10px 20px; border-radius: 4px; }
-                ul, ol { margin: 1em 0; padding-left: 2em; color: #24292e; }
+                blockquote { border-left: 4px solid #5563d6; margin: 0; padding-left: 20px; color: #4a4d52; background-color: #eef0f2; padding: 10px 20px; border-radius: 4px; }
+                ul, ol { margin: 1em 0; padding-left: 2em; color: #1f2024; }
                 li { margin: 0.5em 0; }
                 table { border-collapse: collapse; width: 100%; margin: 1em 0; }
-                table th, table td { border: 1px solid #e1e4e8; padding: 10px; text-align: left; }
-                table th { background-color: #f6f8fa; font-weight: 600; color: #24292e; }
-                table td { background-color: #FFFFFF; color: #24292e; }
-                a { color: #0969da; text-decoration: none; }
-                a:hover { color: #0550ae; text-decoration: underline; }
-                img { max-width: 100%; height: auto; border-radius: 6px; border: 1px solid #e1e4e8; }
+                table th, table td { border: 1px solid #c6c9ce; padding: 10px; text-align: left; }
+                table th { background-color: #eef0f2; font-weight: 700; color: #1f2024; }
+                table td { background-color: #fafafa; color: #1f2024; }
+                a { color: #5563d6; text-decoration: none; }
+                a:hover { color: #4755c2; text-decoration: underline; }
+                img { max-width: 100%; height: auto; border-radius: 6px; border: 1px solid #c6c9ce; }
                 img.emoji { height: 1.05em; width: auto; max-width: none; vertical-align: -0.15em; margin: 0 0.04em; border: none; border-radius: 0; display: inline; }
                 .emoji-glyph { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
-                hr { border: none; border-top: 1px solid #e1e4e8; margin: 2em 0; }
-                strong { color: #24292e; font-weight: 600; }
-                mark { background-color: #fff8c5; padding: 1px 3px; border-radius: 2px; }
-                a.wikilink { color: #6366F1; text-decoration: none; border-bottom: 1px dashed #6366F1; cursor: pointer; }
-                a.wikilink:hover { color: #4338CA; border-bottom-style: solid; }
+                hr { border: none; border-top: 1px solid #c6c9ce; margin: 2em 0; }
+                strong { color: #1f2024; font-weight: 700; }
+                mark { background-color: #fff3b0; padding: 1px 3px; border-radius: 2px; }
+                a.wikilink { color: #5563d6; text-decoration: none; border-bottom: 1px dashed #5563d6; cursor: pointer; }
+                a.wikilink:hover { color: #4755c2; border-bottom-style: solid; }
                 a.wikilink-new { color: #dc2626; border-bottom-color: #dc2626; }
                 a.wikilink-new:hover { color: #b91c1c; border-bottom-color: #b91c1c; }
                 .rich-link { margin: 1em 0; }
-                a.rich-link-card { display: flex; align-items: stretch; text-decoration: none; border: 1px solid #e1e4e8; border-radius: 8px; overflow: hidden; background-color: #f6f8fa; transition: border-color 0.15s, background-color 0.15s; }
-                a.rich-link-card:hover { border-color: #6366F1; background-color: #f0f1ff; text-decoration: none; }
+                a.rich-link-card { display: flex; align-items: stretch; text-decoration: none; border: 1px solid #c6c9ce; border-radius: 8px; overflow: hidden; background-color: #eef0f2; transition: border-color 0.15s, background-color 0.15s; }
+                a.rich-link-card:hover { border-color: #5563d6; background-color: #eceefb; text-decoration: none; }
                 .rich-link-thumb { flex: 0 0 120px; background-size: cover; background-position: center; background-repeat: no-repeat; border: none; border-radius: 0; }
                 .rich-link-body { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; min-width: 0; }
-                .rich-link-title { color: #24292e; font-weight: 600; font-size: 0.95em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-                .rich-link-desc { color: #57606a; font-size: 0.85em; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+                .rich-link-title { color: #1f2024; font-weight: 700; font-size: 0.95em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+                .rich-link-desc { color: #4a4d52; font-size: 0.85em; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
                 .rich-link-site { color: #6b6e74; font-size: 0.78em; margin-top: 2px; }
-                .embed { border-left: 3px solid #d0d7de; background-color: #f6f8fa; border-radius: 0 6px 6px 0; margin: 1em 0; padding: 4px 16px 8px 16px; }
-                .embed-title { display: block; font-size: 0.8em; font-weight: 600; color: #6366F1; text-decoration: none; margin: 6px 0; text-transform: uppercase; letter-spacing: 0.03em; }
+                .embed { border-left: 3px solid #c6c9ce; background-color: #eef0f2; border-radius: 0 6px 6px 0; margin: 1em 0; padding: 4px 16px 8px 16px; }
+                .embed-title { display: block; font-size: 0.8em; font-weight: 700; color: #5563d6; text-decoration: none; margin: 6px 0; text-transform: uppercase; letter-spacing: 0.03em; }
                 .embed-title:hover { text-decoration: underline; }
                 .embed-body > :first-child { margin-top: 0; }
                 .embed-body > :last-child { margin-bottom: 0; }
@@ -703,7 +716,7 @@ public class MarkdownPreview {
         for (String[] colour : colours) {
             css.append(".callout-").append(colour[0]).append(" { --callout-rgb: ").append(colour[1]).append("; }\n");
         }
-        css.append(".callout-title { display: flex; align-items: center; gap: 6px; font-weight: 600; ")
+        css.append(".callout-title { display: flex; align-items: center; gap: 6px; font-weight: 700; ")
                 .append("color: rgb(var(--callout-rgb)); }\n")
                 .append("summary.callout-title { cursor: pointer; list-style: none; }\n")
                 .append("summary.callout-title::-webkit-details-marker { display: none; }\n")
@@ -713,15 +726,15 @@ public class MarkdownPreview {
                 .append(".callout-content { margin-top: 6px; }\n")
                 .append(".callout-content > :first-child { margin-top: 0; }\n")
                 .append(".callout-content > :last-child { margin-bottom: 0; }\n")
-                .append(".footnotes { font-size: 0.9em; margin-top: 2em; color: ").append(dark ? "#B3B3B3" : "#57606a")
+                .append(".footnotes { font-size: 0.9em; margin-top: 2em; color: ").append(dark ? "#a4a7b0" : "#4a4d52")
                 .append("; }\n")
-                .append(".footnotes hr { border: none; border-top: 1px solid ").append(dark ? "#3a3a3a" : "#d0d7de")
+                .append(".footnotes hr { border: none; border-top: 1px solid ").append(dark ? "#33353d" : "#c6c9ce")
                 .append("; }\n")
                 .append("sup.footnote-ref a, a.footnote-backref { text-decoration: none; color: ")
-                .append(dark ? "#818CF8" : "#6366F1").append("; }\n")
+                .append(dark ? "#8ea0ff" : "#5563d6").append("; }\n")
                 .append("a.tag { text-decoration: none; padding: 1px 8px; border-radius: 10px; font-size: 0.9em; ")
-                .append(dark ? "color: #A5B4FC; background-color: rgba(129, 140, 248, 0.15);"
-                        : "color: #4F46E5; background-color: rgba(99, 102, 241, 0.1);")
+                .append(dark ? "color: #a3b3ff; background-color: rgba(142, 160, 255, 0.15);"
+                        : "color: #4755c2; background-color: rgba(85, 99, 214, 0.1);")
                 .append(" }\n")
                 .append("a.tag:hover { text-decoration: underline; }\n")
                 .append("a.wikilink-local { border-bottom-style: dotted; }\n")

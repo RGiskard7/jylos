@@ -14,8 +14,8 @@ import org.junit.jupiter.api.io.TempDir;
 import com.example.jylos.util.ThemePalette;
 
 /**
- * An external theme's colours reach the editor, the reading view and the graph; with the built-in
- * light and dark themes they keep their own.
+ * A theme's colours reach the editor, the reading view and the graph: an external theme's over its
+ * base, and the built-in light and dark themes' own variables.
  */
 class ActiveThemePaletteTest {
 
@@ -36,7 +36,24 @@ class ActiveThemePaletteTest {
 
         assertEquals("#282828", palette.background());
         assertEquals("#ebdbb2", palette.text());
-        assertEquals("#3a3a3a", palette.border(), "the dark base's, which the theme leaves");
+        assertEquals("#33353d", palette.border(), "the dark base's, which the theme leaves");
+    }
+
+    @Test
+    void theBuiltInThemesGiveTheirOwnVariables() {
+        ThemeCommand command = new ThemeCommand();
+
+        ThemePalette dark = command.builtinPalette(command.resolveBuiltinStylesheet("dark", ThemeCommand.class));
+        ThemePalette light = command.builtinPalette(command.resolveBuiltinStylesheet("light", ThemeCommand.class));
+
+        assertEquals("#18191d", dark.background(), "graphite with a cool tint, not the old grey");
+        assertEquals("#e3e4e8", dark.text());
+        assertEquals("#8ea0ff", dark.accent());
+        assertEquals("#5563d6", dark.selection());
+        assertEquals("#868a94", dark.faint(), "the later .root block's, which wins in the window too");
+        assertEquals("#fafafa", light.background());
+        assertEquals("#1f2024", light.text());
+        assertEquals("#5563d6", light.accent());
     }
 
     @Test

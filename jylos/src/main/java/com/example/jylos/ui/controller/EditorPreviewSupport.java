@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
@@ -23,6 +24,7 @@ import com.example.jylos.ui.theme.ActiveThemePalette;
 import com.example.jylos.ui.web.HtmlView;
 import com.example.jylos.util.MarkdownPreview;
 import com.example.jylos.util.MarkdownProcessor;
+import com.example.jylos.util.NoteMarkdown;
 import com.example.jylos.util.SystemBrowser;
 import com.example.jylos.util.ThemePalette;
 import com.example.jylos.util.Transclusion;
@@ -83,6 +85,9 @@ public final class EditorPreviewSupport {
     }
 
     private final Host host;
+    /** Runs a plugin action clicked in the page (see {@code EditorBlockRenderSupport.runAction}). */
+    private volatile Consumer<String> actionRunner = link -> {
+    };
     private final Map<String, PreviewEnhancer> enhancers = new HashMap<>();
     private final PreviewJavaBridge bridge = new PreviewJavaBridge();
 
@@ -280,14 +285,7 @@ public final class EditorPreviewSupport {
 
     /** The Markdown of an embedded note: its link as written, resolved by path from {@code source}. */
     private String embedContent(String link, Note source) {
-        NoteService notes = host.noteService();
-        if (notes == null || link == null || link.isBlank()) {
-            return null;
-        }
-        return notes.resolveLink(link, source != null ? source.getId() : null)
-                .flatMap(note -> notes.getNoteById(note.getId()))
-                .map(Note::getContent)
-                .orElse(null);
+        return NoteMarkdown.embedContent(host.noteService(), link, source);
     }
 
     /**
@@ -300,7 +298,7 @@ public final class EditorPreviewSupport {
     }
 
     private static Function<String, Optional<Path>> imageLocator(NoteService notes, String noteId) {
-        return name -> notes != null ? notes.resolveAttachmentPath(name, noteId) : Optional.empty();
+        return NoteMarkdown.imageLocator(notes, noteId);
     }
 
     /** Folder of the open note: where its relative image paths start (editor and reading view). */
@@ -313,17 +311,12 @@ public final class EditorPreviewSupport {
      * contains the lookup to the note's own folder.
      */
     Path imageContainmentRoot() {
-        NoteService notes = host.noteService();
-        return notes != null ? notes.getStorageRoot().orElse(null) : null;
+        return NoteMarkdown.containmentRoot(host.noteService());
     }
 
     /** Folder of the note, used to resolve relative image paths in the preview. */
     private Path baseDir(Note note) {
-        NoteService notes = host.noteService();
-        if (notes == null || note == null || note.getId() == null) {
-            return null;
-        }
-        return notes.getNoteFilePath(note.getId()).map(Path::getParent).orElse(null);
+        return NoteMarkdown.baseDir(host.noteService(), note);
     }
 
     void clear() {
@@ -415,6 +408,11 @@ public final class EditorPreviewSupport {
         executor.shutdownNow();
     }
 
+    void setActionRunner(Consumer<String> runner) {
+        this.actionRunner = runner != null ? runner : link -> {
+        };
+    }
+
     /** Bridge exposed to the preview page as {@code window.javaApp}; public, see the class note. */
     public final class PreviewJavaBridge {
         public void openNote(String title) {
@@ -438,6 +436,11 @@ public final class EditorPreviewSupport {
         /** Opens an external {@code http(s)} link (e.g. a rich-link card) in the system browser. */
         public void openExternal(String url) {
             Platform.runLater(() -> SystemBrowser.open(url));
+        }
+
+        /** A click on an element a plugin marked with {@code data-jylos-action}: its link. */
+        public void pluginAction(String link) {
+            Platform.runLater(() -> actionRunner.accept(link));
         }
 
         /** An image the reading view could not draw (WebP): answered later with a PNG copy, or "". */

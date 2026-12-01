@@ -15,15 +15,28 @@ import com.example.jylos.plugin.EditorBlockRenderer;
 final class DataviewBlockRenderer implements EditorBlockRenderer {
 
     private final DataviewRunner runner;
+    private final DataviewRenderer.CellsFor cellsFor;
 
     DataviewBlockRenderer(DataviewRunner runner) {
+        this(runner, null);
+    }
+
+    /** @param cellsFor draws Markdown in results as the page does; {@code null} keeps it as text */
+    DataviewBlockRenderer(DataviewRunner runner, DataviewRenderer.CellsFor cellsFor) {
         this.runner = runner;
+        this.cellsFor = cellsFor;
     }
 
     @Override
     public String render(Note note, String source) {
+        return render(note, source, false);
+    }
+
+    @Override
+    public String render(Note note, String source, boolean darkTheme) {
         // Styles travel with the markup: the editor styles the extension point generically
         // but knows nothing about Dataview's own classes, and must not be taught them.
-        return DataviewRenderer.editorStyles() + runner.render(source, runner.resolvePage(note));
+        DataviewRenderer.Cells cells = cellsFor == null ? null : cellsFor.of(note, darkTheme);
+        return DataviewRenderer.editorStyles() + runner.render(source, runner.resolvePage(note), cells);
     }
 }

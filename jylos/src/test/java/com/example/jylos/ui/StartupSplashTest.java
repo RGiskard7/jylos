@@ -17,9 +17,11 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 import com.example.jylos.tests.FxTestSupport;
+import com.example.jylos.util.ThemePalette;
 
 import javafx.application.Platform;
 import javafx.scene.Node;
+import javafx.scene.image.ImageView;
 import javafx.scene.control.Labeled;
 import javafx.scene.layout.Region;
 import javafx.scene.paint.Color;
@@ -54,6 +56,57 @@ class StartupSplashTest {
             });
             assertFalse(onFx(() -> splash.get().stage().isShowing()));
         }
+    }
+
+    /** Its icon is drawn sharp on a Retina screen: 72 points, with two or more pixels each. */
+    @Test
+    void showsItsIconWithMorePixelsThanPoints() throws Exception {
+        Assumptions.assumeTrue(FxTestSupport.isFxRuntimeAvailable());
+        AtomicReference<StartupSplash> splash = new AtomicReference<>();
+        String icon = onFx(() -> {
+            splash.set(StartupSplash.show(true, "Cargando…"));
+            Region root = (Region) splash.get().stage().getScene().getRoot();
+            for (Node node : root.getChildrenUnmodifiable()) {
+                if (node instanceof ImageView view) {
+                    return (int) view.getLayoutBounds().getWidth() + " points, "
+                            + (view.getImage().getWidth() >= 144 ? "sharp" : view.getImage().getWidth() + " pixels");
+                }
+            }
+            return "no icon";
+        });
+        onFx(() -> {
+            splash.get().close();
+            return null;
+        });
+        assertEquals("72 points, sharp", icon);
+    }
+
+    @Test
+    void takesItsColoursFromTheBuiltInThemesStylesheet() throws Exception {
+        Assumptions.assumeTrue(FxTestSupport.isFxRuntimeAvailable());
+        for (boolean dark : new boolean[] {true, false}) {
+            String sheet = StartupSplash.class.getResource(
+                    "/com/example/jylos/ui/css/" + (dark ? "dark-theme.css" : "modern-theme.css")).toExternalForm();
+            ThemePalette theme = ThemePalette.read(List.of(sheet));
+            AtomicReference<StartupSplash> splash = new AtomicReference<>();
+            String seen = onFx(() -> {
+                splash.set(StartupSplash.show(dark, "Cargando…"));
+                Region root = (Region) splash.get().stage().getScene().getRoot();
+                Color fill = (Color) root.getBackground().getFills().get(0).getFill();
+                Color name = (Color) ((Labeled) root.lookupAll(".label").iterator().next()).getTextFill();
+                return hex(fill) + " " + hex(name);
+            });
+            assertEquals(theme.background() + " " + theme.text(), seen, dark ? "dark" : "light");
+            onFx(() -> {
+                splash.get().close();
+                return null;
+            });
+        }
+    }
+
+    private static String hex(Color c) {
+        return String.format("#%02x%02x%02x", Math.round(c.getRed() * 255), Math.round(c.getGreen() * 255),
+                Math.round(c.getBlue() * 255));
     }
 
     /** The build blocks the UI thread: it must start only once the splash is on screen, run once, and be able to show a dialog. */

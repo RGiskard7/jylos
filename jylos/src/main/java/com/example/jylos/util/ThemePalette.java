@@ -78,6 +78,53 @@ public record ThemePalette(String background, String surface, String header, Str
                 colours.getOrDefault("-fx-selected-bg", accent));
     }
 
+    /** Text on a light fill: the dark theme's graphite background (docs/BRAND.md). */
+    private static final String DARK_TEXT = "#18191d";
+    private static final String LIGHT_TEXT = "#ffffff";
+
+    /**
+     * The text colour that reads best on a fill of {@code colour} (white or the dark graphite, whichever
+     * contrasts more by WCAG's formula), for an accent the user picks; white for anything that is
+     * not a colour.
+     */
+    public static String readableOn(String colour) {
+        Color fill;
+        try {
+            fill = Color.web(colour == null ? "" : colour.strip());
+        } catch (IllegalArgumentException e) {
+            return LIGHT_TEXT;
+        }
+        double onWhite = contrast(luminance(fill), luminance(Color.WHITE));
+        double onDark = contrast(luminance(fill), luminance(Color.web(DARK_TEXT)));
+        return onDark > onWhite ? DARK_TEXT : LIGHT_TEXT;
+    }
+
+    /**
+     * The inline style that puts an accent the person picks in Preferences over the theme's: the
+     * accent, its hover, the selection, and the text on them in the colour that reads best
+     * ({@link #readableOn}). Empty when none is picked.
+     */
+    public static String accentStyle(String accent) {
+        if (accent == null || accent.isBlank()) {
+            return "";
+        }
+        String text = readableOn(accent);
+        return " -fx-accent: " + accent + "; -fx-accent-hover: derive(" + accent + ", -12%); -fx-selected-bg: "
+                + accent + "; -fx-accent-contrast: " + text + "; -fx-selected-text: " + text + ";";
+    }
+
+    private static double luminance(Color c) {
+        return 0.2126 * linear(c.getRed()) + 0.7152 * linear(c.getGreen()) + 0.0722 * linear(c.getBlue());
+    }
+
+    private static double linear(double channel) {
+        return channel <= 0.03928 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4);
+    }
+
+    private static double contrast(double a, double b) {
+        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    }
+
     /** The palette of the stylesheets at these addresses; one that cannot be read is left out. */
     public static ThemePalette read(List<String> uris) {
         List<String> sheets = uris.stream().map(ThemePalette::readSheet).filter(s -> s != null).toList();

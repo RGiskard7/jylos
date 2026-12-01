@@ -178,6 +178,26 @@ public final class NoteEvents {
         public ExternalChanges getChanges() {
             return changes;
         }
+
+        /** Notes new to the vault. @since 2.8.0 */
+        public Set<String> getCreated() {
+            return changes.created();
+        }
+
+        /** Notes changed where they are. @since 2.8.0 */
+        public Set<String> getChanged() {
+            return changes.changed();
+        }
+
+        /** Notes gone, to the trash or from where a move took them. @since 2.8.0 */
+        public Set<String> getDeleted() {
+            return changes.deleted();
+        }
+
+        /** Notes renamed or moved, old id to new id. @since 2.8.0 */
+        public Map<String, String> getRenamed() {
+            return changes.renamed();
+        }
     }
 
     /**

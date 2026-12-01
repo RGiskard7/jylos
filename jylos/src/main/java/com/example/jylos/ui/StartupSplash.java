@@ -1,12 +1,14 @@
 package com.example.jylos.ui;
 
+import java.net.URL;
+import java.util.List;
+
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
-import javafx.scene.image.ImageView;
 import javafx.scene.layout.Background;
 import javafx.scene.layout.BackgroundFill;
 import javafx.scene.layout.Border;
@@ -22,10 +24,12 @@ import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 import javafx.util.Duration;
 
+import com.example.jylos.util.ThemePalette;
+
 /**
  * The small window shown while the main window is being built. Building it (the editor, the
  * vault, the first paint) takes a few seconds and blocks the UI thread, so without this the app
- * shows nothing at all meanwhile. It uses the colours of the theme the app opens in.
+ * shows nothing at all meanwhile. It uses the colours of the built-in theme the app opens in.
  *
  * @author Edu Díaz (RGiskard7)
  * @since 2.6.0
@@ -33,6 +37,8 @@ import javafx.util.Duration;
 public final class StartupSplash {
 
     private static final CornerRadii CORNERS = new CornerRadii(14);
+    private static final String DARK_SHEET = "/com/example/jylos/ui/css/dark-theme.css";
+    private static final String LIGHT_SHEET = "/com/example/jylos/ui/css/modern-theme.css";
     private static final Duration ON_SCREEN_DELAY = Duration.millis(300);
 
     private final Stage stage;
@@ -48,10 +54,11 @@ public final class StartupSplash {
      * @param loading the "loading" text, in the app's language
      */
     public static StartupSplash show(boolean dark, String loading) {
-        Color background = Color.web(dark ? "#1e1e1e" : "#fafafa");
-        Color border = Color.web(dark ? "#3a3a3a" : "#c6c9ce");
-        Color text = Color.web(dark ? "#e0e0e0" : "#1f2024");
-        Color muted = Color.web(dark ? "#a0a0a0" : "#4a4d52");
+        ThemePalette theme = builtinPalette(dark);
+        Color background = Color.web(theme.background());
+        Color border = Color.web(theme.border());
+        Color text = Color.web(theme.text());
+        Color muted = Color.web(theme.muted());
 
         Label name = new Label("Jylos");
         name.setFont(Font.font(null, FontWeight.BOLD, 22));
@@ -65,7 +72,7 @@ public final class StartupSplash {
         root.setPadding(new Insets(28, 48, 28, 48));
         root.setBackground(new Background(new BackgroundFill(background, CORNERS, Insets.EMPTY)));
         root.setBorder(new Border(new BorderStroke(border, BorderStrokeStyle.SOLID, CORNERS, BorderWidths.DEFAULT)));
-        AppIconLoader.load(72).ifPresent(icon -> root.getChildren().add(new ImageView(icon)));
+        AppIconLoader.view(72).ifPresent(icon -> root.getChildren().add(icon));
         root.getChildren().addAll(name, status);
 
         Scene scene = new Scene(root, 300, 220);
@@ -81,6 +88,23 @@ public final class StartupSplash {
         stage.show();
         stage.toFront();
         return new StartupSplash(stage);
+    }
+
+    /**
+     * The colours of the built-in theme the app opens in, read from its stylesheet like the rest
+     * of the window; the same values written here if it cannot be read.
+     */
+    private static ThemePalette builtinPalette(boolean dark) {
+        URL sheet = StartupSplash.class.getResource(dark ? DARK_SHEET : LIGHT_SHEET);
+        ThemePalette read = sheet != null ? ThemePalette.read(List.of(sheet.toExternalForm())) : null;
+        if (read != null) {
+            return read;
+        }
+        return dark
+                ? new ThemePalette("#18191d", "#1d1e23", "#222329", "#e3e4e8", "#a4a7b0", "#868a94", "#33353d",
+                        "#2c2e35", "#8ea0ff", "#5563d6")
+                : new ThemePalette("#fafafa", "#eef0f2", "#e8eaed", "#1f2024", "#4a4d52", "#6b6e74", "#c6c9ce",
+                        "#e2e5e9", "#5563d6", "#5563d6");
     }
 
     /**

@@ -26,4 +26,29 @@ public interface EditorBlockRendererRegistry {
      * @param pluginId the plugin whose renderers should be dropped
      */
     void unregisterEditorBlockRenderers(String pluginId);
+
+    /**
+     * Registers a renderer for inline code starting with {@code prefix}; removed with the
+     * plugin's block renderers. A shell without inline rendering ignores it.
+     *
+     * @param pluginId the registering plugin
+     * @param prefix   what the code must start with (e.g. {@code "="})
+     * @param renderer the renderer invoked for each matching span
+     * @since 2.8.0
+     */
+    default void registerEditorInlineRenderer(String pluginId, String prefix, EditorInlineRenderer renderer) {
+    }
+
+    /**
+     * Registers what runs when an element of the plugin's output marked
+     * {@code data-jylos-action="jylos://plugin/<pluginId>/<action>?…"} is clicked; removed with
+     * the plugin's renderers. A shell without actions ignores it.
+     *
+     * @param pluginId the registering plugin
+     * @param action   the action's name in the link
+     * @param handler  what runs, with the link's parameters
+     * @since 2.8.0
+     */
+    default void registerActionHandler(String pluginId, String action, PluginActionHandler handler) {
+    }
 }

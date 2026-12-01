@@ -7,9 +7,17 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
+
+import com.example.jylos.data.models.Note;
+import com.example.jylos.plugin.EditorBlockRenderer;
 
 /**
  * Guards the fenced-block contract the editor's Live Preview shares with the host: both
@@ -83,6 +91,93 @@ class EditorBlockRenderSupportTest {
                 "live-preview.js should build the block key as lowercased language + newline + trimmed body");
         assertTrue(livePreview.contains("close[1] === open.marker"),
                 "live-preview.js should pair fences exactly, matching the host's backreference");
+        assertTrue(livePreview.contains("`inline\\n${source.replace(/^`+/, \"\").replace(/`+$/, \"\").trim()}`"),
+                "live-preview.js should key inline code as \"inline\" + newline + the trimmed code, as inlineKey()");
+        assertEquals("inline\n= 1 + 1", EditorBlockRenderSupport.inlineKey("  = 1 + 1 "));
+    }
+
+    private static Map<String, String> renderNow(EditorBlockRenderSupport support, String markdown) throws Exception {
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<Map<String, String>> result = new AtomicReference<>();
+        support.requestRender(null, markdown, true, rendered -> {
+            result.set(rendered);
+            done.countDown();
+        });
+        assertTrue(done.await(5, TimeUnit.SECONDS), "rendered");
+        return result.get();
+    }
+
+    @Test
+    void inlineCodeWithARegisteredPrefixRendersUnderItsOwnKey() throws Exception {
+        EditorBlockRenderSupport support = new EditorBlockRenderSupport();
+        support.registerInlineRenderer("plug", "=", (note, code, dark) -> "<b>" + code + "|" + dark + "</b>");
+        support.setDarkTheme(true);
+
+        Map<String, String> rendered = renderNow(support,
+                "Value `= 1 + 1` here, `plain`, ``= two`` and `=` alone.\n```\n`= fenced`\n```\n");
+
+        assertEquals("<b>= 1 + 1|true</b>", rendered.get("inline\n= 1 + 1"), String.valueOf(rendered));
+        assertEquals("<b>= two|true</b>", rendered.get("inline\n= two"), "double backticks: " + rendered);
+        assertTrue(!rendered.containsKey("inline\nplain"), "code without the prefix stays: " + rendered);
+        assertTrue(!rendered.containsKey("inline\n= fenced"), "code inside a fenced block stays: " + rendered);
+        assertEquals(2, rendered.size(), "only the spans that start with the prefix, and not the prefix alone: " + rendered);
+
+        support.unregisterRenderers("plug");
+        assertTrue(renderNow(support, "Value `= 1 + 1`").isEmpty(), "gone with the plugin's renderers");
+        support.shutdown();
+    }
+
+    @Test
+    void addingOrRemovingARendererAsksForTheNoteToBeDrawnAgain() {
+        EditorBlockRenderSupport support = new EditorBlockRenderSupport();
+        List<String> changes = new ArrayList<>();
+        support.onRenderersChanged(() -> changes.add("changed"));
+
+        support.registerEditorBlockRenderer("plug", "probe", (note, source) -> "x");
+        support.registerEditorInlineRenderer("plug", "=", (note, code, dark) -> "y");
+        support.unregisterEditorBlockRenderers("plug");
+
+        assertEquals(3, changes.size(), "one redraw per change: " + changes);
+        assertTrue(support.isEmpty(), "both kinds removed with the plugin");
+        support.shutdown();
+    }
+
+    @Test
+    void anActionLinkReachesThePluginThatRegisteredIt() {
+        EditorBlockRenderSupport support = new EditorBlockRenderSupport();
+        List<Map<String, String>> received = new ArrayList<>();
+        support.registerActionHandler("dataview", "toggle", received::add);
+
+        assertTrue(support.runAction("jylos://plugin/dataview/toggle?note=Folder%2FTrip.md&line=3&text=Pack%20%23travel"));
+        assertEquals(List.of(Map.of("note", "Folder/Trip.md", "line", "3", "text", "Pack #travel")), received);
+
+        assertTrue(!support.runAction("jylos://plugin/dataview/other?x=1"), "an action nobody registered");
+        assertTrue(!support.runAction("jylos://plugin/publish/toggle?x=1"), "another plugin's action");
+        assertTrue(!support.runAction("https://example.com"), "not an action link");
+        support.unregisterEditorBlockRenderers("dataview");
+        assertTrue(!support.runAction("jylos://plugin/dataview/toggle?line=1"), "gone with the plugin");
+        assertEquals(1, received.size());
+        support.shutdown();
+    }
+
+    @Test
+    void blockRenderersAreToldWhetherTheEditorIsDark() throws Exception {
+        EditorBlockRenderSupport support = new EditorBlockRenderSupport();
+        support.registerRenderer("plug", "probe", new EditorBlockRenderer() {
+            @Override
+            public String render(Note note, String source) {
+                return "no theme";
+            }
+
+            @Override
+            public String render(Note note, String source, boolean darkTheme) {
+                return "dark=" + darkTheme;
+            }
+        });
+        assertEquals("dark=false", renderNow(support, "```probe\nx\n```").get("probe\nx"));
+        support.setDarkTheme(true);
+        assertEquals("dark=true", renderNow(support, "```probe\nx\n```").get("probe\nx"));
+        support.shutdown();
     }
 
     /**

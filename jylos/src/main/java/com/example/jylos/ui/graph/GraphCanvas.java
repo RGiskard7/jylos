@@ -255,12 +255,12 @@ public final class GraphCanvas extends Region {
         openScale = savedScale != null && savedScale > 0 ? savedScale : null;
     }
 
-    /** Applies the dark/light palette, or the external theme's colours if one is in use, and repaints. */
+    /** Applies the theme's colours over the dark/light palette (that palette alone if they could not be read), and repaints. */
     public void setDarkTheme(boolean dark) {
         setTheme(dark, ActiveThemePalette.get());
     }
 
-    /** Applies an external theme's colours over the dark/light palette ({@code null}: that palette alone). */
+    /** Applies a theme's colours over the dark/light palette ({@code null}: that palette alone). */
     public void setTheme(boolean dark, ThemePalette theme) {
         Palette own = dark ? Palette.dark() : Palette.light();
         this.palette = theme != null ? Palette.from(own, theme, dark) : own;
@@ -1437,16 +1437,16 @@ public final class GraphCanvas extends Region {
 
         static Palette light() {
             return new Palette(
-                    Color.web("#f4f4f6"),                 // bg
-                    Color.web("#5562c9"),                 // node (saturated indigo, clear on light bg)
-                    Color.web("#7c3aed"),                 // tag
-                    Color.web("#9aa0bf"),                 // ghost (hollow outline)
+                    Color.web("#fafafa"),                 // bg: base-bg
+                    Color.web("#4a4d52"),                 // node: text-muted (docs/BRAND.md, Graph)
+                    Color.web("#0e7490"),                 // tag: the brand's cyan
+                    Color.web("#6b6e74"),                 // ghost (hollow outline): text-faint
                     Color.web("#23263a", 0.55),           // node ring (dark, visible on light bg)
-                    restingLinkColor(Color.web("#f4f4f6"), Color.web("#2a2e44")), // link
-                    Color.web("#e0723a"),                 // link active: the accent
-                    dimmed(restingLinkColor(Color.web("#f4f4f6"), Color.web("#2a2e44"))), // link dim
-                    Color.web("#2a2e44"),                 // text
-                    Color.web("#e0723a"));                // accent / hover (warm, pops on light)
+                    restingLinkColor(Color.web("#fafafa"), Color.web("#1f2024")), // link
+                    Color.web("#5563d6"),                 // link active: the accent
+                    dimmed(restingLinkColor(Color.web("#fafafa"), Color.web("#1f2024"))), // link dim
+                    Color.web("#1f2024"),                 // text
+                    Color.web("#5563d6"));                // accent / hover
         }
 
         /**
@@ -1477,16 +1477,16 @@ public final class GraphCanvas extends Region {
 
         static Palette dark() {
             return new Palette(
-                    Color.web("#1a1a1a"),                 // bg
-                    Color.web("#aab6da"),                 // node
-                    Color.web("#c39bff"),                 // tag
-                    Color.web("#6b7390"),                 // ghost (hollow outline)
+                    Color.web("#18191d"),                 // bg: graphite base-bg
+                    Color.web("#a4a7b0"),                 // node: text-muted (docs/BRAND.md, Graph)
+                    Color.web("#27dffc"),                 // tag: the brand's cyan
+                    Color.web("#868a94"),                 // ghost (hollow outline): text-faint
                     Color.web("#0d0f16", 0.55),           // node ring (dark halo for separation)
-                    restingLinkColor(Color.web("#1a1a1a"), Color.web("#d4dcf0")), // link
-                    Color.web("#ffb066"),                 // link active: the accent
-                    dimmed(restingLinkColor(Color.web("#1a1a1a"), Color.web("#d4dcf0"))), // link dim
-                    Color.web("#d4dcf0"),                 // text
-                    Color.web("#ffb066"));                // accent / hover
+                    restingLinkColor(Color.web("#18191d"), Color.web("#e3e4e8")), // link
+                    Color.web("#8ea0ff"),                 // link active: the accent
+                    dimmed(restingLinkColor(Color.web("#18191d"), Color.web("#e3e4e8"))), // link dim
+                    Color.web("#e3e4e8"),                 // text
+                    Color.web("#8ea0ff"));                // accent / hover
         }
     }
 }

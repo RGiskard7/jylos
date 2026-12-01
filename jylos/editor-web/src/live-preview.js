@@ -799,6 +799,9 @@ class RenderedBlockWidget extends WidgetType {
     }
 
     wrapper.addEventListener("mousedown", event => {
+      // An element a plugin marked with an action (a task's checkbox) acts on click, and
+      // does not put the cursor into the block.
+      if (handlesOwnClick(event.target)) return;
       // Anchors keep their own behaviour (handled on click; the middle button, which
       // fires no click, here); anywhere else puts the cursor into the block so it reverts
       // to source and can be edited.
@@ -812,6 +815,7 @@ class RenderedBlockWidget extends WidgetType {
     });
 
     wrapper.addEventListener("click", event => {
+      if (runPluginAction(event)) return;
       const anchor = event.target.closest("a");
       if (!anchor || event.button !== 0) return;
       event.preventDefault();
@@ -826,8 +830,63 @@ class RenderedBlockWidget extends WidgetType {
     stopWatchingSize(dom);
   }
 
-  ignoreEvent() {
-    return false;
+  // A click on an element marked with an action is the widget's own (see runPluginAction):
+  // the editor must not also move the cursor there.
+  ignoreEvent(event) {
+    return !!event?.target && handlesOwnClick(event.target);
+  }
+}
+
+/**
+ * The key a plugin's HTML for inline code arrives under: "inline\n" + the code between its
+ * backticks, trimmed. Shared with EditorBlockRenderSupport.inlineKey() on the Java side.
+ */
+export function inlineRenderKey(source) {
+  return `inline\n${source.replace(/^`+/, "").replace(/`+$/, "").trim()}`;
+}
+
+/** Inline code drawn as a plugin rendered it (Dataview's `= expression`), in the line's flow. */
+class RenderedInlineWidget extends WidgetType {
+  constructor(html, from) {
+    super();
+    this.html = html;
+    this.from = from;
+  }
+
+  eq(other) {
+    return this.html === other.html && this.from === other.from;
+  }
+
+  toDOM(view) {
+    const span = document.createElement("span");
+    span.className = "cm-live-inline-render";
+    // Same trust boundary as RenderedBlockWidget: the renderer escapes note content.
+    span.innerHTML = this.html;
+    span.addEventListener("mousedown", event => {
+      if (handlesOwnClick(event.target)) return;
+      const anchor = event.target.closest("a");
+      if (anchor) {
+        if (event.button === 1 && followAnchor(anchor, true)) event.preventDefault();
+        return;
+      }
+      // Anywhere else shows the code, to edit it.
+      event.preventDefault();
+      placeCursorAt(view, span, this.from + 1);
+    });
+    span.addEventListener("click", event => {
+      if (runPluginAction(event)) return;
+      const anchor = event.target.closest("a");
+      if (!anchor || event.button !== 0) return;
+      event.preventDefault();
+      followAnchor(anchor, event.metaKey || event.ctrlKey);
+    });
+    return span;
+  }
+
+  // A click on an element marked with an action is the widget's own (see runPluginAction):
+  // the editor must not also move the cursor there.
+  ignoreEvent(event) {
+    return !!event?.target && handlesOwnClick(event.target);
   }
 }
 
@@ -945,6 +1004,25 @@ export function openMarkdownLink(target, newTab) {
 }
 
 /** Follows a link of a rendered block; false when it is not one the app follows. */
+/**
+ * Whether a click on `target` belongs to the plugin's own markup rather than to the editor: an
+ * element marked with an action, or a control (label, input, button) of a block marked
+ * data-jylos-interactive, such as Dataview's calendar arrows.
+ */
+function handlesOwnClick(target) {
+  if (!target?.closest) return false;
+  return !!target.closest("[data-jylos-action]")
+    || !!target.closest("[data-jylos-interactive] label, [data-jylos-interactive] input, [data-jylos-interactive] button");
+}
+
+/** Hands a click on an element marked with data-jylos-action to the app; whether it was one. */
+function runPluginAction(event) {
+  const marked = event.target.closest("[data-jylos-action]");
+  if (!marked || event.button !== 0) return false;
+  window.javaEditor?.pluginAction?.(marked.getAttribute("data-jylos-action"));
+  return true;
+}
+
 function followAnchor(anchor, newTab) {
   const href = anchor.getAttribute("href") || "";
   if (href.startsWith("jylos://open-note/")) {
@@ -1172,6 +1250,17 @@ function buildDecorations(view, layoutGeneration = 0) {
             htmlTags.push({ from: node.from, to: node.to, open: true });
           } else if (CLOSE_UNDERLINE_TAG.test(source)) {
             htmlTags.push({ from: node.from, to: node.to, open: false });
+          }
+        }
+
+        if (node.name === "InlineCode" && !revealed(state, node.from, node.to)) {
+          const html = (state.field(blockRenderField, false) || {})[inlineRenderKey(source)];
+          if (html) {
+            decorations.push(Decoration.replace({
+              widget: new RenderedInlineWidget(html, node.from)
+            }).range(node.from, node.to));
+            replacements.push({ from: node.from, to: node.to });
+            return false;
           }
         }
 
@@ -1416,7 +1505,8 @@ const livePreviewTheme = EditorView.baseTheme({
   ".cm-live-codeblock": { backgroundColor: "var(--jylos-code-bg)", fontFamily: MONOSPACE_FONT_FAMILY },
   ".cm-live-wikilink, .cm-live-link": { color: "var(--jylos-accent)", textDecoration: "underline", cursor: "pointer" },
   ".cm-live-embed": { display: "inline-block", color: "var(--jylos-accent)", background: "var(--jylos-panel)", border: "1px solid var(--jylos-border)", borderRadius: "6px", padding: "1px 6px", cursor: "pointer" },
-  ".cm-live-list-marker": { display: "inline-block", width: "1em", color: "var(--jylos-accent)", fontWeight: "700" },
+  // Muted, not the accent: the accent is for what can be clicked (docs/BRAND.md).
+  ".cm-live-list-marker": { display: "inline-block", width: "1em", color: "var(--jylos-muted)", fontWeight: "700" },
   ".cm-live-underline": { textDecoration: "underline" },
   ".cm-live-task": { margin: "0 .45em 0 0", accentColor: "var(--jylos-accent)", verticalAlign: "middle" },
   ".cm-live-horizontal-rule": { display: "block", width: "100%", height: "1px", margin: ".8em 0", background: "var(--jylos-border)" },

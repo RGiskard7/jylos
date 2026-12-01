@@ -20,7 +20,8 @@ Los resultados se renderizan tanto en la vista de lectura como en el Live Previe
 | --- | --- |
 | `TABLE expr, expr AS "Nombre"` | Una tabla, con una columna de enlace implícita al principio |
 | `LIST [expr]` | Una lista de enlaces, o de la expresión dada |
-| `TASK` | Elementos de checklist, agrupados por su nota |
+| `TASK` | Elementos de checklist, agrupados por su nota, con sus subtareas anidadas |
+| `CALENDAR fecha` | Un calendario mensual con un punto en la fecha de cada nota |
 
 `WITHOUT ID` elimina la columna de enlace implícita.
 
@@ -38,7 +39,7 @@ Los nombres de campo coinciden sin distinguir mayúsculas, y `-`, `_` y espacios
 
 ## Campos `file` implícitos
 
-`file.name` · `file.path` · `file.folder` · `file.link` · `file.size` · `file.ctime` · `file.cday` · `file.mtime` · `file.mday` · `file.tags` · `file.etags` · `file.outlinks` · `file.inlinks` · `file.tasks` · `file.starred` · `file.pinned`
+`file.name` · `file.path` · `file.folder` · `file.link` · `file.size` · `file.ctime` · `file.cday` · `file.mtime` · `file.mday` · `file.tags` · `file.etags` · `file.outlinks` · `file.inlinks` · `file.tasks` · `file.starred` · `file.pinned` · `file.ext` · `file.aliases` · `file.day` · `file.frontmatter`
 
 `this` se refiere a la nota que contiene la consulta, p. ej. `this.file.name`.
 
@@ -50,12 +51,32 @@ Los nombres de campo coinciden sin distinguir mayúsculas, y `-`, `_` y espacios
 | `"carpeta"` | Páginas de esa carpeta |
 | `[[Nota]]` | Páginas que enlazan **a** `Nota` |
 | `outgoing([[Nota]])` | Páginas a las que `Nota` enlaza |
+| `csv("datos/libros.csv")` | Las filas de un fichero CSV de la bóveda |
 
-Combina con `AND` / `OR`, niega con `-` o `NOT`, agrupa con paréntesis.
+Combina con `AND` / `OR` (o `&` / `|`), niega con `-` o `NOT`, agrupa con paréntesis. `AND` y `OR` pesan lo mismo y se leen de izquierda a derecha.
 
 ## Cláusulas
 
 `WHERE` (repetible), `SORT expr [ASC|DESC]`, `GROUP BY expr [AS nombre]`, `FLATTEN lista AS nombre`, `LIMIT n`.
+
+## Expresiones
+
+Funciones como `map`, `filter`, `reduce`, `sort`, `minby` y `maxby` reciben una función escrita `(x) => …`:
+
+````markdown
+```dataview
+TABLE map(file.tasks, (t) => t.text) AS "Tareas"
+WHERE any(file.tasks, (t) => !t.completed)
+```
+````
+
+Las fechas y las duraciones se pueden escribir sin comillas: `date(2021-01-14)`, `date(som)` (principio de este mes), `dur(1 week)`. Un nombre de campo puede llevar guion, como `time-played`.
+
+La [guía técnica](https://github.com/RGiskard7/jylos/blob/main/docs/es/DATAVIEW.md) recoge todas las funciones.
+
+## Markdown en los resultados
+
+Un valor con una imagen o una nota incrustada (`portada:: ![[portada.jpg]]`), formato o enlaces se dibuja como en la nota. `embed(file.link)` muestra una nota incrustada en el resultado.
 
 ## Consultas inline
 
@@ -64,6 +85,8 @@ Escribe `` `= expresión` `` en prosa para mostrar un valor calculado:
 ```markdown
 Esta nota se llama `= this.file.name` y enlaza a `= length(this.file.outlinks)` otras.
 ```
+
+Se ven en la vista de lectura y en la vista previa en vivo.
 
 ## Notas privadas
 

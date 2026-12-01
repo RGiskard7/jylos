@@ -309,7 +309,9 @@ public final class ThemeCommand {
         }
 
         scene.getStylesheets().add(themeResource.toExternalForm());
-        ActiveThemePalette.set(null);
+        // The built-in theme's own variables also colour the editor, the reading view and the
+        // graph, so the whole window comes from one palette (docs/BRAND.md).
+        ActiveThemePalette.set(builtinPalette(themeResource));
         applyRootThemeClass(scene, variant);
         appendSnippets(scene, snippetCssUris);
         ensurePreviewThemeClass(previewWebView);
@@ -318,6 +320,11 @@ public final class ThemeCommand {
         }
         logger.info("Theme applied: requested=" + currentTheme + ", variant=" + variant);
         return new ThemeApplicationResult(currentTheme, variant, false);
+    }
+
+    /** The colours of a built-in stylesheet ({@code null} if it cannot be read). */
+    ThemePalette builtinPalette(URL stylesheet) {
+        return ThemePalette.read(List.of(stylesheet.toExternalForm()));
     }
 
     /** The colours of an external theme over its base stylesheet ({@code null} for none). */

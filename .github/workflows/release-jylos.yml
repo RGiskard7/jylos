@@ -66,7 +66,18 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+
+      # Maven's downloads, kept between runs. The fallback key restores the last cache when
+      # pom.xml changes (a version bump changes it), so only what changed is downloaded:
+      # setup-java's own `cache: maven` starts over from scratch, and Maven Central then
+      # refuses parallel jobs downloading everything at once (403/429).
+      - name: Cache Maven downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-${{ runner.os }}-
 
       - name: Install Linux test display support
         if: runner.os == 'Linux'

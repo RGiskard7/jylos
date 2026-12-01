@@ -4,8 +4,11 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import com.example.jylos.data.dao.filesystem.FolderDAOFileSystem;
 import com.example.jylos.data.dao.filesystem.NoteDAOFileSystem;
@@ -26,7 +29,7 @@ public final class DataviewPluginTest {
     private static int passed;
     private static int failed;
 
-    static final class FakeSource implements PageSource {
+    static class FakeSource implements PageSource {
         private final List<Page> pages = new ArrayList<>();
 
         void add(String id, String title, String folder, String content) {
@@ -107,6 +110,303 @@ public final class DataviewPluginTest {
 
     private static String run(FakeSource source, String query, Page current) {
         return DataviewRenderer.render(new QueryEngine(source).run(DqlParser.parse(query), current));
+    }
+
+    private static Object eval(String expression, FakeSource source, Page page) {
+        return new DqlEvaluator(source, page).evaluate(DqlParser.parseExpression(expression), DqlEvaluator.Row.of(page));
+    }
+
+    /** Whether {@code value} is the number {@code expected}; false for null, so a failure reports instead of crashing. */
+    private static boolean isNumber(Object value, double expected) {
+        Double number = DqlValue.asNumber(value);
+        return number != null && number == expected;
+    }
+
+    private static void checkExpressionSyntax(FakeSource source, Page dune) {
+        // and / or bind equally, left to right: (true or false) and false.
+        check("and/or read left to right", Boolean.FALSE.equals(eval("true or false and false", source, dune)),
+                String.valueOf(eval("true or false and false", source, dune)));
+        check("and/or read left to right, the other way",
+                Boolean.TRUE.equals(eval("false and false or true", source, dune)),
+                String.valueOf(eval("false and false or true", source, dune)));
+
+        // A lambda sees the fields of the page it was written on.
+        Object scaled = eval("map([1, 2], (x) => x * rating)", source, dune);
+        check("a lambda reads the page's fields", DqlValue.asList(scaled).size() == 2
+                && isNumber(DqlValue.asList(scaled).get(1), 10.0), String.valueOf(scaled));
+        Object reduced = eval("reduce([1, 2, 3, 4], (a, b) => a + b)", source, dune);
+        check("reduce folds from the first element", isNumber(reduced, 10.0), String.valueOf(reduced));
+        Object byOperator = eval("reduce([\"a\", \"b\"], \"+\")", source, dune);
+        check("reduce with an operator", "ab".equals(byOperator), String.valueOf(byOperator));
+        check("typeof a lambda is function", "function".equals(eval("typeof((x) => x)", source, dune)),
+                String.valueOf(eval("typeof((x) => x)", source, dune)));
+        String error = null;
+        try {
+            eval("(1)(2)", source, dune);
+        } catch (DqlException e) {
+            error = e.getMessage();
+        }
+        check("calling a number says only a function can be called",
+                error != null && error.contains("only a function"), String.valueOf(error));
+
+        // A name may hold a dash; with spaces around it, '-' still subtracts.
+        Page withDash = PageParser.parse(new Note("Game.md", "Game", "time-played:: 12\ntime:: 5\nplayed:: 2"),
+                "", "Game.md");
+        check("a dash inside a name is part of it",
+                isNumber(eval("time-played", source, withDash), 12.0),
+                String.valueOf(eval("time-played", source, withDash)));
+        check("a dash between spaces subtracts", isNumber(eval("time - played", source, withDash), 3.0),
+                String.valueOf(eval("time - played", source, withDash)));
+
+        // Date shorthands inside date(…).
+        LocalDate today = LocalDate.now();
+        check("date(som) is the first of the month", today.withDayOfMonth(1).equals(eval("date(som)", source, dune)),
+                String.valueOf(eval("date(som)", source, dune)));
+        check("date(start-of-year) is the first of the year",
+                today.withDayOfYear(1).equals(eval("date(start-of-year)", source, dune)),
+                String.valueOf(eval("date(start-of-year)", source, dune)));
+        Object endOfMonth = eval("date(eom)", source, dune);
+        check("date(eom) is the last day of the month", endOfMonth instanceof LocalDateTime end
+                && end.toLocalDate().equals(today.withDayOfMonth(today.lengthOfMonth())), String.valueOf(endOfMonth));
+        Object weekday = eval("date(sow).weekday", source, dune);
+        check("date(sow) is a Monday", isNumber(weekday, 1.0), String.valueOf(weekday));
+        check("date(2021-01-14) without quotes is that date",
+                LocalDate.of(2021, 1, 14).equals(eval("date(2021-01-14)", source, dune)),
+                String.valueOf(eval("date(2021-01-14)", source, dune)));
+
+        // A column's header is what was written.
+        String table = stripStyles(run(source, "TABLE WITHOUT ID length(file.tasks) FROM \"books\"", dune));
+        check("a column header is the expression as written", table.contains(">length(file.tasks)<"), table);
+    }
+
+    /** Stands in for PluginContext.renderMarkdown: marks what it was handed. */
+    private static final DataviewRenderer.Cells MARKED = markdown -> "<md>" + markdown + "</md>";
+
+    private static void checkMarkdownCells() {
+        FakeSource vault = new FakeSource();
+        vault.add("Dune.md", "Dune", "", "---\ncover: \"![[dune.png]]\"\nplain: hello there\n"
+                + "styled: \"**bold** <img src=x onerror=alert(1)>\"\n---\n#book\n");
+        vault.add("Other.md", "Other", "", "#book\n");
+        vault.linkUp();
+        Page dune = vault.pageByTitle("Dune");
+        QueryEngine engine = new QueryEngine(vault);
+
+        String table = DataviewRenderer.render(engine.run(DqlParser.parse(
+                "TABLE WITHOUT ID cover, plain, styled FROM #book WHERE file.name = \"Dune\""), dune), MARKED);
+        check("a cell with an embed goes to the host's Markdown", table.contains("<md>![[dune.png]]</md>"), table);
+        check("a cell of plain text stays plain", table.contains(">hello there<") && !table.contains("<md>hello"),
+                table);
+        check("Markdown in a cell keeps its HTML as text", table.contains("<md>**bold** &lt;img src=x")
+                && !table.contains("<img src=x"), table);
+        String plainTable = DataviewRenderer.render(engine.run(DqlParser.parse(
+                "TABLE WITHOUT ID styled FROM #book WHERE file.name = \"Dune\""), dune));
+        check("without the host, a cell is escaped text", plainTable.contains("**bold** &lt;img")
+                && !plainTable.contains("<md>"), plainTable);
+
+        String embedded = DataviewRenderer.render(engine.run(DqlParser.parse(
+                "LIST WITHOUT ID embed(file.link) WHERE file.name = \"Other\""), dune), MARKED);
+        check("embed(link) draws the note embedded", embedded.contains("<md>![[Other]]</md>"), embedded);
+        String notEmbedded = DataviewRenderer.render(engine.run(DqlParser.parse(
+                "LIST WITHOUT ID embed(file.link, false) WHERE file.name = \"Other\""), dune), MARKED);
+        check("embed(link, false) is the plain link", !notEmbedded.contains("<md>")
+                && notEmbedded.contains("jylos://open-note/Other"), notEmbedded);
+        Object literal = new DqlEvaluator(vault, dune).evaluate(DqlParser.parseExpression("![[Other]]"),
+                DqlEvaluator.Row.of(dune));
+        check("![[link]] in an expression is an embedded link", literal instanceof Link link && link.embed()
+                && "Other".equals(link.target()), String.valueOf(literal));
+
+        DataviewRunner runner = new DataviewRunner(vault);
+        String inline = runner.renderInline("= this.file.name", dune, MARKED);
+        check("an inline query renders for Live Preview", inline != null && inline.contains("Dune")
+                && inline.contains("dataview-inline"), String.valueOf(inline));
+        check("a span that is not an expression is left as code", runner.renderInline("= 1 +", dune, MARKED) == null,
+                String.valueOf(runner.renderInline("= 1 +", dune, MARKED)));
+    }
+
+    private static void checkFileFieldsAndFunctions() {
+        FakeSource vault = new FakeSource();
+        vault.add("Journal/2024-03-17 Sunday.md", "2024-03-17 Sunday", "Journal",
+                "---\nRating: 5\naliases: [Sunday walk, Rest day]\n---\nWalk:: long\n");
+        vault.add("Plan.md", "Plan", "", "---\ndate: 2025-01-02\n---\nbody\n");
+        vault.linkUp();
+        Page day = vault.pageByTitle("2024-03-17 Sunday");
+        Page plan = vault.pageByTitle("Plan");
+        check("file.ext", "md".equals(eval(vault, day, "file.ext")), String.valueOf(eval(vault, day, "file.ext")));
+        check("file.aliases", String.valueOf(eval(vault, day, "file.aliases")).equals("[Sunday walk, Rest day]"),
+                String.valueOf(eval(vault, day, "file.aliases")));
+        check("file.day from the name", LocalDate.of(2024, 3, 17).equals(eval(vault, day, "file.day")),
+                String.valueOf(eval(vault, day, "file.day")));
+        check("file.day from a date field", LocalDate.of(2025, 1, 2).equals(eval(vault, plan, "file.day")),
+                String.valueOf(eval(vault, plan, "file.day")));
+        check("file.frontmatter has the properties only, as written",
+                isNumber(eval(vault, day, "file.frontmatter[\"Rating\"]"), 5)
+                        && eval(vault, day, "file.frontmatter.walk") == null,
+                String.valueOf(eval(vault, day, "file.frontmatter")));
+        check("product", isNumber(eval(vault, day, "product([2, 3, 4])"), 24),
+                String.valueOf(eval(vault, day, "product([2, 3, 4])")));
+        Object money = eval(vault, day, "currencyformat(1234.5, \"EUR\")");
+        check("currencyformat", String.valueOf(money).contains("€") && String.valueOf(money).replaceAll("\\D", "")
+                .startsWith("123450"), String.valueOf(money));
+        check("durationformat", "1 days, 3 h".equals(eval(vault, day, "durationformat(dur(\"1 day 3 hours\"), \"d 'days', h 'h'\")")),
+                String.valueOf(eval(vault, day, "durationformat(dur(\"1 day 3 hours\"), \"d 'days', h 'h'\")")));
+        check("localtime keeps the clock time", LocalDate.of(2024, 3, 17)
+                .equals(eval(vault, day, "localtime(date(2024-03-17))")), String.valueOf(eval(vault, day,
+                        "localtime(date(2024-03-17))")));
+        check("a large whole number reads without an exponent", "3041844187830523".equals(
+                        DqlValue.toDisplayString(eval(vault, day, "hash(\"2024-03-17\", \"Home\")"))),
+                DqlValue.toDisplayString(eval(vault, day, "hash(\"2024-03-17\", \"Home\")")));
+        check("contains in text minds case, icontains does not",
+                Boolean.FALSE.equals(eval(vault, day, "contains(\"Hello\", \"hello\")"))
+                        && Boolean.TRUE.equals(eval(vault, day, "icontains(\"Hello\", \"hello\")")),
+                String.valueOf(eval(vault, day, "contains(\"Hello\", \"hello\")")));
+    }
+
+    private static void checkListsAndTasks() {
+        FakeSource vault = new FakeSource();
+        vault.add("Plan.md", "Plan", "", String.join("\n",
+                "# Trip",
+                "- [ ] Pack #travel",
+                "    - [x] Socks",
+                "    - [ ] Charger",
+                "        - note: the black one",
+                "- [x] Book train ✅ 2026-02-01",
+                "    - [x] Pay",
+                "- plain item",
+                "- [x] Done parent",
+                "    - [ ] Open child",
+                "",
+                "city:: Madrid, Spain",
+                "numbers:: 1, 2, 3"));
+        vault.linkUp();
+        Page plan = vault.pageByTitle("Plan");
+        check("file.lists has every item, file.tasks the checkboxes",
+                isNumber(eval(vault, plan, "length(file.lists)"), 9) && isNumber(eval(vault, plan, "length(file.tasks)"), 7),
+                eval(vault, plan, "length(file.lists)") + " / " + eval(vault, plan, "length(file.tasks)"));
+        check("children and parent", isNumber(eval(vault, plan, "length(file.tasks[0].children)"), 2)
+                        && isNumber(eval(vault, plan, "file.tasks[1].parent"), 1)
+                        && eval(vault, plan, "file.tasks[0].parent") == null,
+                eval(vault, plan, "length(file.tasks[0].children)") + " / " + eval(vault, plan, "file.tasks[1].parent"));
+        check("fullyCompleted needs every subtask done",
+                Boolean.FALSE.equals(eval(vault, plan, "file.tasks[0].fullyCompleted"))
+                        && Boolean.TRUE.equals(eval(vault, plan, "file.tasks[3].fullyCompleted"))
+                        && Boolean.TRUE.equals(eval(vault, plan, "file.tasks[5].completed"))
+                        && Boolean.FALSE.equals(eval(vault, plan, "file.tasks[5].fullyCompleted")),
+                eval(vault, plan, "file.tasks[0].fullyCompleted") + " / " + eval(vault, plan, "file.tasks[3].fullyCompleted"));
+        check("a task's section and tags", "Trip".equals(eval(vault, plan, "meta(file.tasks[0].section).subpath"))
+                        && "[#travel]".equals(String.valueOf(eval(vault, plan, "file.tasks[0].tags"))),
+                eval(vault, plan, "file.tasks[0].section") + " / " + eval(vault, plan, "file.tasks[0].tags"));
+        check("a completion emoji is a date", LocalDate.of(2026, 2, 1).equals(eval(vault, plan, "file.tasks[3].completion")),
+                String.valueOf(eval(vault, plan, "file.tasks[3].completion")));
+        check("a value with commas that are not all values stays text",
+                "Madrid, Spain".equals(eval(vault, plan, "city")), String.valueOf(eval(vault, plan, "city")));
+        check("values separated by commas are a list", "[1.0, 2.0, 3.0]".equals(String.valueOf(eval(vault, plan, "numbers"))),
+                String.valueOf(eval(vault, plan, "numbers")));
+
+        String tasks = stripStyles(run(vault, "TASK WHERE !completed", plan));
+        int pack = tasks.indexOf("Pack");
+        int charger = tasks.indexOf("Charger");
+        check("TASK nests a matching subtask under its matching parent, once",
+                pack >= 0 && charger > pack && tasks.indexOf("Charger", charger + 1) < 0
+                        && tasks.substring(pack, charger).contains("<ul"), tasks);
+        check("TASK shows a matching task's subtasks even when they do not match",
+                tasks.contains("Socks") && tasks.indexOf("Socks") > pack, tasks);
+    }
+
+    private static void checkTaskToggle() {
+        String note = "---\nrating: 5\n---\n# Trip\n- [ ] Pack [due:: 2026-12-20]\n    - [x] Socks\n";
+        // Lines count from the body, after the properties, as PageParser numbers them.
+        String ticked = TaskToggle.toggle(note, 1, "Pack");
+        check("ticking writes only the checkbox",
+                ("---\nrating: 5\n---\n# Trip\n- [x] Pack [due:: 2026-12-20]\n    - [x] Socks\n").equals(ticked),
+                String.valueOf(ticked));
+        String unticked = TaskToggle.toggle(note, 2, "Socks");
+        check("unticking a done task", ("---\nrating: 5\n---\n# Trip\n- [ ] Pack [due:: 2026-12-20]\n    - [ ] Socks\n")
+                .equals(unticked), String.valueOf(unticked));
+        check("a line that is no longer that task is left alone",
+                TaskToggle.toggle(note, 1, "Unpack") == null && TaskToggle.toggle(note, 0, "Trip") == null
+                        && TaskToggle.toggle(note, 9, "Pack") == null,
+                TaskToggle.toggle(note, 1, "Unpack") + " / " + TaskToggle.toggle(note, 0, "Trip"));
+        check("CRLF line ends are kept", "- [x] A\r\n- [ ] B\r\n".equals(TaskToggle.toggle("- [ ] A\r\n- [ ] B\r\n", 0, "A")),
+                String.valueOf(TaskToggle.toggle("- [ ] A\r\n- [ ] B\r\n", 0, "A")));
+
+        FakeSource vault = new FakeSource();
+        vault.add("Trip.md", "Trip", "", note);
+        vault.linkUp();
+        String html = DataviewRenderer.render(new QueryEngine(vault).run(DqlParser.parse("TASK"), null), null,
+                (page, task) -> "act:" + page.id() + ":" + task.line());
+        check("a task's checkbox carries its action and is not disabled",
+                html.contains("data-jylos-action=\"act:Trip.md:1\"") && !html.contains("disabled"), html);
+    }
+
+    private static void checkCalendar() {
+        FakeSource vault = new FakeSource();
+        vault.add("Launch.md", "Launch", "", "---\ndue: 2026-01-05\n---\nbody");
+        vault.add("Review.md", "Review", "", "---\ndue: 2026-01-05\n---\nbody");
+        vault.add("Trip.md", "Trip", "", "---\ndue: 2026-03-20\n---\nbody");
+        vault.add("Undated.md", "Undated", "", "no date");
+        vault.add("Odd.md", "Odd", "", "---\ndue: soon\n---\nbody");
+        vault.linkUp();
+        Ast.Query query = DqlParser.parse("CALENDAR due WHERE due");
+        check("CALENDAR parses with its date field", query.kind() == Ast.Kind.CALENDAR && query.columns().size() == 1,
+                String.valueOf(query));
+        // A language whose weeks start on Sunday, so the Monday start is the calendar's own.
+        Locale before = Locale.getDefault();
+        Locale.setDefault(Locale.US);
+        String html;
+        try {
+            html = DataviewRenderer.renderCalendar(new QueryEngine(vault).run(query, null), LocalDate.of(2026, 2, 15));
+        } finally {
+            Locale.setDefault(before);
+        }
+        int january = html.indexOf("data-month=\"2026-01\"");
+        int february = html.indexOf("data-month=\"2026-02\"");
+        int march = html.indexOf("data-month=\"2026-03\"");
+        check("a month for each month with notes, and today's", january > 0 && february > january && march > february,
+                january + " / " + february + " / " + march);
+        check("no months without notes beyond today's", !html.contains("data-month=\"2026-04\"")
+                && !html.contains("data-month=\"2025-12\""), html);
+        check("today's month is the one shown first",
+                html.matches("(?s).*<input[^>]* checked data-pick=\"2026-02\".*")
+                        && html.split("<input[^>]* checked ", -1).length == 2, html);
+        String day5 = html.substring(html.indexOf("data-day=\"2026-01-05\""));
+        day5 = day5.substring(0, day5.indexOf("</td>"));
+        check("each note is a link on its day", day5.contains("data-target=\"Launch\"")
+                && day5.contains("data-target=\"Review\"") && day5.contains("title=\"Review\""), day5);
+        String jan = html.substring(january, html.indexOf("data-day=\"2026-01-01\""));
+        check("weeks start on Monday, as in the Calendar plugin (January 2026 starts on a Thursday)",
+                jan.split("<td></td>", -1).length - 1 == 3, jan);
+        check("notes without a date are left out", !html.contains("Undated") && !html.contains("data-target=\"Odd\""),
+                html);
+        check("the calendar handles its own clicks in the editor", html.contains("data-jylos-interactive"), "");
+        String empty = DataviewRenderer.renderCalendar(new QueryEngine(vault).run(
+                DqlParser.parse("CALENDAR due WHERE file.name = \"Nope\""), null), LocalDate.of(2026, 2, 15));
+        check("with no notes, today's month alone", empty.contains("data-month=\"2026-02\"")
+                && empty.split("data-month=", -1).length == 2, empty);
+    }
+
+    private static void checkCsvSource() {
+        String csv = "name,age,city\nAna,34,\"Madrid, Spain\"\nLuis,28,Lima\n\"Eva \"\"E\"\"\",41,Quito\n";
+        List<Page> rows = CsvRows.parse(csv, "people.csv");
+        check("a CSV gives one row per line", rows.size() == 3, String.valueOf(rows.size()));
+        check("quoted cells keep their commas and quotes", rows.size() == 3
+                && "Madrid, Spain".equals(rows.get(0).resolve("city")) && "Eva \"E\"".equals(rows.get(2).resolve("name")),
+                rows.isEmpty() ? "" : rows.get(0).resolve("city") + " / " + rows.get(rows.size() - 1).resolve("name"));
+        check("numbers in a CSV are numbers", rows.size() == 3 && isNumber(rows.get(1).resolve("age"), 28),
+                rows.isEmpty() ? "" : String.valueOf(rows.get(1).resolve("age")));
+
+        FakeSource vault = new FakeSource() {
+            @Override
+            public List<Page> csvRows(String path) {
+                return "people.csv".equals(path) ? CsvRows.parse(csv, path) : List.of();
+            }
+        };
+        vault.add("Note.md", "Note", "", "body");
+        String table = stripStyles(run(vault, "TABLE WITHOUT ID name, city FROM csv(\"people.csv\") WHERE age > 30 SORT age",
+                null));
+        check("FROM csv() queries the rows", table.contains(">Ana<") && table.contains(">Eva &quot;E&quot;<")
+                && !table.contains(">Luis<") && table.indexOf(">Ana<") < table.indexOf(">Eva"), table);
+        check("a missing CSV has no rows", stripStyles(run(vault, "LIST FROM csv(\"nope.csv\")", null))
+                .contains("No results"), "");
     }
 
     private static void check(String name, boolean condition, String detail) {
@@ -214,13 +514,35 @@ public final class DataviewPluginTest {
                 String.valueOf(eval(source, dune, "round(7/3, 2)")));
         check("join()", "scifi|classic".equals(eval(source, dune, "join(genres, \"|\")")), "");
         check("dateformat()", "1965".equals(eval(source, dune, "dateformat(published, \"yyyy\")")), "");
-        check("date arithmetic (days between)",
-                eval(source, dune, "date(\"2026-01-10\") - date(\"2026-01-01\")").equals(9.0),
+        check("a gap between dates is a duration in days",
+                "duration".equals(eval(source, dune, "typeof(date(\"2026-01-10\") - date(\"2026-01-01\"))"))
+                        && isNumber(eval(source, dune, "(date(\"2026-01-10\") - date(\"2026-01-01\")).days"), 9),
                 String.valueOf(eval(source, dune, "date(\"2026-01-10\") - date(\"2026-01-01\")")));
+        check("a month is a calendar month", "2026-02-28".equals(DqlValue.toDisplayString(
+                        eval(source, dune, "date(\"2026-01-31\") + dur(1 month)"))),
+                String.valueOf(eval(source, dune, "date(\"2026-01-31\") + dur(1 month)")));
+        check("a duration reads as words", "2 days, 6 minutes".equals(
+                        DqlValue.toDisplayString(eval(source, dune, "dur(\"2 days, 6 minutes\")"))),
+                String.valueOf(eval(source, dune, "dur(\"2 days, 6 minutes\")")));
         check("dur() shifts a date",
                 "2026-01-01".equals(DqlValue.toDisplayString(
                         eval(source, dune, "date(\"2026-01-08\") - dur(\"1 week\")"))),
                 String.valueOf(eval(source, dune, "date(\"2026-01-08\") - dur(\"1 week\")")));
+        // Kept from day-count durations: a number next to a date counts days, and a gap
+        // between dates compares with a number of days.
+        check("a date minus a number of days",
+                "2026-01-01".equals(DqlValue.toDisplayString(eval(source, dune, "date(\"2026-01-08\") - 7"))),
+                String.valueOf(eval(source, dune, "date(\"2026-01-08\") - 7")));
+        check("dur() adds to a date", "2026-01-15".equals(DqlValue.toDisplayString(
+                        eval(source, dune, "date(\"2026-01-08\") + dur(\"1 week\")"))),
+                String.valueOf(eval(source, dune, "date(\"2026-01-08\") + dur(\"1 week\")")));
+        check("a gap between dates equals its days", Boolean.TRUE.equals(
+                        eval(source, dune, "date(\"2026-01-10\") - date(\"2026-01-01\") = 9")),
+                String.valueOf(eval(source, dune, "date(\"2026-01-10\") - date(\"2026-01-01\") = 9")));
+        check("a gap between dates compares with days", Boolean.TRUE.equals(
+                        eval(source, dune, "date(\"2026-01-10\") - date(\"2026-01-01\") > 5")
+                ) && Boolean.FALSE.equals(eval(source, dune, "date(\"2026-01-10\") - date(\"2026-01-01\") > 10")),
+                String.valueOf(eval(source, dune, "date(\"2026-01-10\") - date(\"2026-01-01\") > 5")));
         check("this.file.name", "Dune".equals(eval(source, dune, "this.file.name")), "");
         check("sum over list", eval(source, dune, "sum([1,2,3])").equals(6.0), "");
         check("nested field access", "Isaac Asimov".equals(
@@ -262,6 +584,12 @@ public final class DataviewPluginTest {
         String js = enhancer.transformHtml(context,
                 "<pre><code class=\"language-dataviewjs\">dv.pages()</code></pre>");
         check("dataviewjs reports unsupported", js.contains("not supported"), js);
+
+        String themed = enhancer.transformHtml(context,
+                "<pre><code class=\"language-dataview\">TABLE rating\nFROM #book</code></pre>");
+        check("reading view styles take the theme's colours (CSS vars, guide values as fallback)",
+                themed.contains("var(--jylos-border") && themed.contains("var(--jylos-panel")
+                        && !themed.contains("#3a3a3a") && !themed.contains("#252525"), themed);
 
         String noQuery = "<p>plain</p>";
         check("note without queries unchanged",
@@ -320,6 +648,27 @@ public final class DataviewPluginTest {
         checkASummaryParsesLikeTheText();
         checkTheIndexOfAnUnchangedVaultReadsNoNote();
         checkAPageFromTheCacheIsThePageOfTheWholeNote();
+
+        System.out.println("\n-- expression syntax (lambdas, operators, dates) --");
+        checkExpressionSyntax(source, dune);
+
+        System.out.println("\n-- file.* and more functions --");
+        checkFileFieldsAndFunctions();
+
+        System.out.println("\n-- lists and tasks with their nesting --");
+        checkListsAndTasks();
+
+        System.out.println("\n-- ticking a task from a query --");
+        checkTaskToggle();
+
+        System.out.println("\n-- CALENDAR --");
+        checkCalendar();
+
+        System.out.println("\n-- FROM csv(…) --");
+        checkCsvSource();
+
+        System.out.println("\n-- Markdown in results, through the host --");
+        checkMarkdownCells();
 
         System.out.println("\n========================================");
         System.out.println("passed: " + passed + "   failed: " + failed);

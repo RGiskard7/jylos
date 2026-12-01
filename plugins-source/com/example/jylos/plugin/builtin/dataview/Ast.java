@@ -18,7 +18,8 @@ final class Ast {
 
     /** Selects which pages a query starts from, before {@code WHERE} narrows them. */
     sealed interface Source
-            permits AllPages, TagSource, FolderSource, IncomingLinks, OutgoingLinks, BinarySource, NotSource {
+            permits AllPages, TagSource, FolderSource, IncomingLinks, OutgoingLinks, BinarySource, NotSource,
+            CsvSource {
     }
 
     /** No {@code FROM} clause: every indexed page. */
@@ -46,10 +47,15 @@ final class Ast {
     record NotSource(Source inner) implements Source {
     }
 
+    /** {@code FROM csv("data/books.csv")}: the rows of a CSV file in the vault. */
+    record CsvSource(String path) implements Source {
+    }
+
     // ── Expressions ──────────────────────────────────────────────────────────
 
     sealed interface Expr
-            permits Literal, Variable, FieldAccess, IndexAccess, Call, Binary, Unary, ListLiteral, ObjectLiteral {
+            permits Literal, Variable, FieldAccess, IndexAccess, Call, Invoke, Lambda, Binary, Unary, ListLiteral,
+            ObjectLiteral {
     }
 
     record Literal(Object value) implements Expr {
@@ -68,6 +74,14 @@ final class Ast {
     record Call(String name, List<Expr> arguments) implements Expr {
     }
 
+    /** A call of whatever {@code target} evaluates to, as in {@code ((a, b) => a + b)(1, 2)}. */
+    record Invoke(Expr target, List<Expr> arguments) implements Expr {
+    }
+
+    /** {@code (a, b) => body}: a function value, for {@code map}, {@code filter} and the like. */
+    record Lambda(List<String> parameters, Expr body) implements Expr {
+    }
+
     record Binary(String operator, Expr left, Expr right) implements Expr {
     }
 
@@ -83,7 +97,9 @@ final class Ast {
     // ── Query ────────────────────────────────────────────────────────────────
 
     enum Kind {
-        TABLE, LIST, TASK
+        TABLE, LIST, TASK,
+        /** A month calendar with a dot per note on the date its one column gives. */
+        CALENDAR
     }
 
     /** One projected column; {@code header} is the {@code AS} alias or the source text. */

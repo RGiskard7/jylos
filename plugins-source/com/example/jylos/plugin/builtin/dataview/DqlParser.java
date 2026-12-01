@@ -31,15 +31,17 @@ final class DqlParser {
     private static final Set<String> CLAUSE_KEYWORDS = Set.of(
             "from", "where", "sort", "group", "flatten", "limit");
 
+    private final String source;
     private final List<Token> tokens;
     private int index;
 
-    private DqlParser(List<Token> tokens) {
-        this.tokens = tokens;
+    private DqlParser(String source) {
+        this.source = source == null ? "" : source;
+        this.tokens = DqlLexer.tokenize(this.source);
     }
 
     static Ast.Query parse(String source) {
-        DqlParser parser = new DqlParser(DqlLexer.tokenize(source));
+        DqlParser parser = new DqlParser(source);
         Ast.Query query = parser.parseQuery();
         parser.expectEnd();
         return query;
@@ -47,7 +49,7 @@ final class DqlParser {
 
     /** Parses a standalone expression, used by inline {@code `= expr`} queries. */
     static Ast.Expr parseExpression(String source) {
-        DqlParser parser = new DqlParser(DqlLexer.tokenize(source));
+        DqlParser parser = new DqlParser(source);
         Ast.Expr expression = parser.expression();
         parser.expectEnd();
         return expression;
@@ -67,9 +69,17 @@ final class DqlParser {
         List<Ast.Column> columns = new ArrayList<>();
         if (kind == Ast.Kind.TABLE) {
             columns.addAll(parseColumns());
-        } else if (kind == Ast.Kind.LIST && !atClauseBoundary()) {
+        } else if (kind == Ast.Kind.CALENDAR) {
+            if (atClauseBoundary()) {
+                throw new DqlException("CALENDAR needs the date to place each note on, as in CALENDAR file.cday");
+            }
+            int start = peek().position();
             Ast.Expr expression = expression();
-            columns.add(new Ast.Column(expression, aliasOr(expression)));
+            columns.add(new Ast.Column(expression, sourceSince(start)));
+        } else if (kind == Ast.Kind.LIST && !atClauseBoundary()) {
+            int start = peek().position();
+            Ast.Expr expression = expression();
+            columns.add(new Ast.Column(expression, sourceSince(start)));
         }
 
         Ast.Source source = new Ast.AllPages();
@@ -101,8 +111,9 @@ final class DqlParser {
                 }
             } else if (token.isKeyword("flatten")) {
                 advance();
+                int start = peek().position();
                 Ast.Expr expression = expression();
-                String name = aliasOr(expression);
+                String name = sourceSince(start);
                 if (peek().isKeyword("as")) {
                     advance();
                     name = parseAliasName();
@@ -125,7 +136,7 @@ final class DqlParser {
     private Ast.Kind parseKind() {
         Token token = peek();
         if (token.type() != Type.IDENT) {
-            throw new DqlException("A query must start with TABLE, LIST or TASK");
+            throw new DqlException("A query must start with TABLE, LIST, TASK or CALENDAR");
         }
         return switch (token.text().toLowerCase(Locale.ROOT)) {
             case "table" -> {
@@ -140,8 +151,12 @@ final class DqlParser {
                 advance();
                 yield Ast.Kind.TASK;
             }
+            case "calendar" -> {
+                advance();
+                yield Ast.Kind.CALENDAR;
+            }
             default -> throw new DqlException(
-                    "Unknown query type '" + token.text() + "' — expected TABLE, LIST or TASK");
+                    "Unknown query type '" + token.text() + "' — expected TABLE, LIST, TASK or CALENDAR");
         };
     }
 
@@ -151,8 +166,9 @@ final class DqlParser {
             return columns;
         }
         while (true) {
+            int start = peek().position();
             Ast.Expr expression = expression();
-            String header = aliasOr(expression);
+            String header = sourceSince(start);
             if (peek().isKeyword("as")) {
                 advance();
                 header = parseAliasName();
@@ -195,25 +211,13 @@ final class DqlParser {
         throw new DqlException("Expected a name after AS");
     }
 
-    /** Default column header: the field path, so {@code file.name} reads as "file.name". */
-    private static String aliasOr(Ast.Expr expression) {
-        return describe(expression);
-    }
-
-    private static String describe(Ast.Expr expression) {
-        if (expression instanceof Ast.Variable variable) {
-            return variable.name();
-        }
-        if (expression instanceof Ast.FieldAccess field) {
-            return describe(field.target()) + "." + field.name();
-        }
-        if (expression instanceof Ast.Call call) {
-            return call.name() + "(…)";
-        }
-        if (expression instanceof Ast.Literal literal) {
-            return DqlValue.toDisplayString(literal.value());
-        }
-        return "value";
+    /**
+     * Default column header: the expression as written, from {@code start} to the last token
+     * read, so {@code file.name} reads as "file.name" and {@code (a + 4)} as "(a + 4)".
+     */
+    private String sourceSince(int start) {
+        int end = index > 0 ? tokens.get(index - 1).end() : start;
+        return source.substring(start, Math.max(start, end)).trim();
     }
 
     private boolean atClauseBoundary() {
@@ -224,22 +228,32 @@ final class DqlParser {
 
     // ── FROM sources ─────────────────────────────────────────────────────────
 
+    /**
+     * {@code and} and {@code or} (also {@code &}, {@code |}, {@code &&}, {@code ||}) bind
+     * equally and read left to right, as in Dataview: {@code #a or #b and #c} is
+     * {@code (#a or #b) and #c}.
+     */
     private Ast.Source parseSource() {
-        Ast.Source left = parseSourceAnd();
-        while (peek().isKeyword("or") || peek().isOperator("||")) {
+        Ast.Source left = parseSourceUnary();
+        while (true) {
+            String operator = booleanOperator(peek());
+            if (operator == null) {
+                return left;
+            }
             advance();
-            left = new Ast.BinarySource("or", left, parseSourceAnd());
+            left = new Ast.BinarySource(operator, left, parseSourceUnary());
         }
-        return left;
     }
 
-    private Ast.Source parseSourceAnd() {
-        Ast.Source left = parseSourceUnary();
-        while (peek().isKeyword("and") || peek().isOperator("&&")) {
-            advance();
-            left = new Ast.BinarySource("and", left, parseSourceUnary());
+    /** {@code "and"} or {@code "or"} when the token joins two conditions, else {@code null}. */
+    private static String booleanOperator(Token token) {
+        if (token.isKeyword("and") || token.isOperator("&&") || token.isOperator("&")) {
+            return "and";
         }
-        return left;
+        if (token.isKeyword("or") || token.isOperator("||") || token.isOperator("|")) {
+            return "or";
+        }
+        return null;
     }
 
     private Ast.Source parseSourceUnary() {
@@ -264,6 +278,13 @@ final class DqlParser {
             advance();
             return new Ast.IncomingLinks(bareTarget(token.text()));
         }
+        if (token.isKeyword("csv") && tokens.get(Math.min(index + 1, tokens.size() - 1)).isOperator("(")) {
+            advance();
+            expectOperator("(");
+            Token path = expect(Type.STRING, "a \"file path\" inside csv()");
+            expectOperator(")");
+            return new Ast.CsvSource(path.text());
+        }
         if (token.isKeyword("outgoing") || token.isKeyword("incoming")) {
             boolean outgoing = token.isKeyword("outgoing");
             advance();
@@ -280,7 +301,7 @@ final class DqlParser {
             return inner;
         }
         throw new DqlException("Invalid FROM source near '" + token.text()
-                + "' — expected #tag, \"folder\", [[link]] or outgoing([[link]])");
+                + "' — expected #tag, \"folder\", [[link]], outgoing([[link]]) or csv(\"file.csv\")");
     }
 
     private static String bareTarget(String linkText) {
@@ -290,25 +311,20 @@ final class DqlParser {
     // ── Expressions ──────────────────────────────────────────────────────────
 
     private Ast.Expr expression() {
-        return or();
+        return booleans();
     }
 
-    private Ast.Expr or() {
-        Ast.Expr left = and();
-        while (peek().isKeyword("or") || peek().isOperator("||")) {
-            advance();
-            left = new Ast.Binary("or", left, and());
-        }
-        return left;
-    }
-
-    private Ast.Expr and() {
+    /** As in FROM: {@code and} and {@code or} bind equally, left to right. */
+    private Ast.Expr booleans() {
         Ast.Expr left = comparison();
-        while (peek().isKeyword("and") || peek().isOperator("&&")) {
+        while (true) {
+            String operator = booleanOperator(peek());
+            if (operator == null) {
+                return left;
+            }
             advance();
-            left = new Ast.Binary("and", left, comparison());
+            left = new Ast.Binary(operator, left, comparison());
         }
-        return left;
     }
 
     private Ast.Expr comparison() {
@@ -380,6 +396,9 @@ final class DqlParser {
                 Ast.Expr index = expression();
                 expectOperator("]");
                 target = new Ast.IndexAccess(target, index);
+            } else if (token.isOperator("(")) {
+                advance();
+                target = new Ast.Invoke(target, arguments());
             } else {
                 return target;
             }
@@ -397,22 +416,31 @@ final class DqlParser {
                 advance();
                 return new Ast.Literal(token.text());
             }
-            case LINK -> {
+            case LINK, EMBED -> {
                 advance();
-                String inner = token.text();
-                String[] parts = inner.split("\\|", 2);
-                String target = parts[0].split("#", 2)[0].trim();
-                return new Ast.Literal(new Link(target, parts.length > 1 ? parts[1].trim() : target));
+                return new Ast.Literal(Link.parse(token.text(), token.type() == Type.EMBED));
             }
             case TAG -> {
                 advance();
                 return new Ast.Literal(token.text());
+            }
+            case DATE -> {
+                advance();
+                return new Ast.Call("date", List.of(new Ast.Literal(token.text())));
+            }
+            case DURATION -> {
+                advance();
+                return new Ast.Call("dur", List.of(new Ast.Literal(token.text())));
             }
             case IDENT -> {
                 return identifierExpression();
             }
             case OPERATOR -> {
                 if (token.isOperator("(")) {
+                    Ast.Expr lambda = lambdaOrNull();
+                    if (lambda != null) {
+                        return lambda;
+                    }
                     advance();
                     Ast.Expr inner = expression();
                     expectOperator(")");
@@ -443,21 +471,52 @@ final class DqlParser {
         }
         if (peek().isOperator("(")) {
             advance();
-            List<Ast.Expr> arguments = new ArrayList<>();
-            if (!peek().isOperator(")")) {
-                while (true) {
-                    arguments.add(expression());
-                    if (peek().isOperator(",")) {
-                        advance();
-                        continue;
-                    }
-                    break;
-                }
-            }
-            expectOperator(")");
-            return new Ast.Call(lower, arguments);
+            return new Ast.Call(lower, arguments());
         }
         return new Ast.Variable(name);
+    }
+
+    /** The arguments of a call, after its {@code (}, through the closing {@code )}. */
+    private List<Ast.Expr> arguments() {
+        List<Ast.Expr> arguments = new ArrayList<>();
+        if (!peek().isOperator(")")) {
+            while (true) {
+                arguments.add(expression());
+                if (peek().isOperator(",")) {
+                    advance();
+                    continue;
+                }
+                break;
+            }
+        }
+        expectOperator(")");
+        return arguments;
+    }
+
+    /**
+     * {@code (a, b) => body} at a {@code (}, or {@code null} with nothing consumed when the
+     * parenthesis opens an ordinary expression instead.
+     */
+    private Ast.Expr lambdaOrNull() {
+        int start = index;
+        advance();
+        List<String> parameters = new ArrayList<>();
+        if (!peek().isOperator(")")) {
+            while (peek().type() == Type.IDENT) {
+                parameters.add(advance().text());
+                if (!peek().isOperator(",")) {
+                    break;
+                }
+                advance();
+            }
+        }
+        if (peek().isOperator(")") && tokens.get(Math.min(index + 1, tokens.size() - 1)).isOperator("=>")) {
+            advance();
+            advance();
+            return new Ast.Lambda(parameters, expression());
+        }
+        index = start;
+        return null;
     }
 
     private Ast.Expr listLiteral() {

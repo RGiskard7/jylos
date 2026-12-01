@@ -1,5 +1,6 @@
 package com.example.jylos.plugin.builtin.dataview;
 
+import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -7,6 +8,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Value semantics for the query language: coercion, truthiness, ordering and display.
@@ -60,6 +63,12 @@ final class DqlValue {
         if (value instanceof Map) {
             return "object";
         }
+        if (value instanceof DqlEvaluator.Closure) {
+            return "function";
+        }
+        if (value instanceof Dur) {
+            return "duration";
+        }
         return "string";
     }
 
@@ -102,6 +111,9 @@ final class DqlValue {
         if (value instanceof Number number) {
             return number.doubleValue() != 0;
         }
+        if (value instanceof Dur dur) {
+            return dur.inDays() != 0;
+        }
         if (value instanceof CharSequence text) {
             return !text.isEmpty();
         }
@@ -121,6 +133,9 @@ final class DqlValue {
         }
         if (value instanceof Boolean bool) {
             return bool ? 1.0 : 0.0;
+        }
+        if (value instanceof Dur dur) {
+            return dur.inDays();
         }
         if (value instanceof CharSequence text) {
             try {
@@ -161,16 +176,45 @@ final class DqlValue {
         if (text.isEmpty()) {
             return null;
         }
-        // ISO instants (the format Jylos stores note timestamps in) carry a zone that
-        // LocalDateTime cannot parse directly; the local part is what queries compare.
-        try {
-            return LocalDateTime.parse(text.replace("Z", "").replace(" ", "T"));
-        } catch (RuntimeException ignored) {
-            // fall through to date-only parsing
+        Object literal = parseDateLiteral(text.replace(' ', 'T'));
+        if (literal != null) {
+            return literal;
         }
         try {
             return LocalDate.parse(text.length() > 10 ? text.substring(0, 10) : text);
         } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private static final Pattern DATE_LITERAL = Pattern.compile(
+            "(\\d{4})-(\\d{2})(?:-(\\d{2})(?:T(\\d{2})(?::(\\d{2})(?::(\\d{2})(?:\\.(\\d{1,9}))?"
+                    + "(?:Z|[+-]\\d{1,2}(?::\\d{2})?|\\[[0-9A-Za-z+\\-/_]+\\])?)?)?)?)?");
+
+    /**
+     * {@code YYYY-MM[-DD[THH[:mm[:ss[.SSS][zone]]]]]}. A month alone is its first day. A
+     * time zone keeps the clock time written ({@code 12:40-07:00} reads as 12:40), which is
+     * what a query compares; an invalid date ({@code 2021-14-73}) is {@code null}.
+     */
+    static Object parseDateLiteral(String text) {
+        Matcher m = DATE_LITERAL.matcher(text);
+        if (!m.matches()) {
+            return null;
+        }
+        try {
+            int year = Integer.parseInt(m.group(1));
+            int month = Integer.parseInt(m.group(2));
+            int day = m.group(3) == null ? 1 : Integer.parseInt(m.group(3));
+            LocalDate date = LocalDate.of(year, month, day);
+            if (m.group(4) == null) {
+                return date;
+            }
+            int hour = Integer.parseInt(m.group(4));
+            int minute = m.group(5) == null ? 0 : Integer.parseInt(m.group(5));
+            int second = m.group(6) == null ? 0 : Integer.parseInt(m.group(6));
+            int nanos = m.group(7) == null ? 0 : Integer.parseInt((m.group(7) + "000000000").substring(0, 9));
+            return date.atTime(hour, minute, second, nanos);
+        } catch (DateTimeException e) {
             return null;
         }
     }
@@ -205,7 +249,7 @@ final class DqlValue {
             return leftDate.compareTo(rightDate);
         }
 
-        if (left instanceof Number || right instanceof Number) {
+        if (left instanceof Number || right instanceof Number || left instanceof Dur || right instanceof Dur) {
             Double leftNumber = asNumber(left);
             Double rightNumber = asNumber(right);
             if (leftNumber != null && rightNumber != null) {
@@ -219,6 +263,10 @@ final class DqlValue {
 
         if (left instanceof Boolean leftBool && right instanceof Boolean rightBool) {
             return Boolean.compare(leftBool, rightBool);
+        }
+
+        if (left instanceof Link leftLink && right instanceof Link rightLink) {
+            return leftLink.compareTo(rightLink);
         }
 
         if (left instanceof List<?> leftList && right instanceof List<?> rightList) {
@@ -252,8 +300,9 @@ final class DqlValue {
             return false;
         }
         if (haystack instanceof List<?> list) {
+            // Looks inside each element too: contains(list("hello"), "he") is true.
             for (Object element : list) {
-                if (equal(element, needle)) {
+                if (contains(element, needle)) {
                     return true;
                 }
             }
@@ -267,8 +316,11 @@ final class DqlValue {
             }
             return false;
         }
-        return toDisplayString(haystack).toLowerCase()
-                .contains(toDisplayString(needle).toLowerCase());
+        if (haystack instanceof CharSequence text && needle instanceof CharSequence part) {
+            // Case matters, as in Dataview; icontains ignores it.
+            return text.toString().contains(part);
+        }
+        return equal(haystack, needle);
     }
 
     // ── Display ──────────────────────────────────────────────────────────────
@@ -319,7 +371,7 @@ final class DqlValue {
         if (Double.isNaN(number) || Double.isInfinite(number)) {
             return String.valueOf(number);
         }
-        if (number == Math.rint(number) && Math.abs(number) < 1e15) {
+        if (number == Math.rint(number) && Math.abs(number) <= 9007199254740992d) {
             return String.valueOf((long) number);
         }
         return String.valueOf(number);
@@ -327,6 +379,18 @@ final class DqlValue {
 
     /** HTML rendering: links become anchors, lists become comma-separated anchors. */
     static String toHtml(Object value) {
+        return toHtml(value, null);
+    }
+
+    /** Characters that make a text worth drawing as Markdown rather than as plain text. */
+    private static final Pattern MARKDOWN_SIGNS = Pattern.compile("[*_`~=$!\\[\\]#<>\\n]");
+
+    /**
+     * The HTML of a value in a result. With {@code cells}, a text that holds Markdown (an
+     * embed, an image, formatting) and an embedded link are drawn by the host as the reading
+     * view draws them; HTML written in the text stays text either way.
+     */
+    static String toHtml(Object value, DataviewRenderer.Cells cells) {
         if (value == null) {
             return "";
         }
@@ -334,7 +398,14 @@ final class DqlValue {
             return raw.html();
         }
         if (value instanceof Link link) {
+            if (link.embed() && cells != null) {
+                return unwrapParagraph(cells.markdown("![[" + link.target() + "]]"));
+            }
             return link.toHtml();
+        }
+        if (value instanceof CharSequence text && cells != null && MARKDOWN_SIGNS.matcher(text).find()) {
+            String markdown = text.toString().replace("<", "&lt;").replace(">", "&gt;");
+            return unwrapParagraph(cells.markdown(markdown));
         }
         if (value instanceof Task task) {
             return task.toHtmlText();
@@ -348,7 +419,7 @@ final class DqlValue {
                 if (out.length() > 0) {
                     out.append(", ");
                 }
-                out.append(toHtml(element));
+                out.append(toHtml(element, cells));
             }
             return out.toString();
         }
@@ -360,10 +431,22 @@ final class DqlValue {
                     out.append(", ");
                 }
                 out.append(Html.escape(String.valueOf(entry.getKey())))
-                        .append(": ").append(toHtml(entry.getValue()));
+                        .append(": ").append(toHtml(entry.getValue(), cells));
             }
             return out.toString();
         }
         return Html.escape(toDisplayString(value));
+    }
+
+    /** A single paragraph loses its {@code <p>}, so a short value sits in its cell like text. */
+    private static String unwrapParagraph(String html) {
+        if (html == null) {
+            return "";
+        }
+        String trimmed = html.strip();
+        if (trimmed.startsWith("<p>") && trimmed.endsWith("</p>") && trimmed.indexOf("<p>", 3) < 0) {
+            return trimmed.substring(3, trimmed.length() - 4);
+        }
+        return trimmed;
     }
 }

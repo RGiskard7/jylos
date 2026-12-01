@@ -24,6 +24,7 @@ Documentación técnica de Jylos. Vista general de usuario: [README.es.md](../..
 | [SEARCH.md](SEARCH.md) | Sintaxis y arquitectura de búsqueda avanzada |
 | [WORKSPACES.md](WORKSPACES.md) | Workspaces guardados y persistencia |
 | [VAULT_FORMAT.md](VAULT_FORMAT.md) | Qué contiene una nota de la bóveda, `.jylos/`, compatibilidad con Obsidian y limpieza |
+| [BRAND.md](BRAND.md) | Identidad visual: colores de marca y de producto, tipografía, iconos, forma, logo, móvil |
 
 Otros documentos:
 

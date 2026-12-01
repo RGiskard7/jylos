@@ -199,6 +199,9 @@ plugin out of the JAR mechanism (no independent enable/disable-by-file, no
 | `registerStatusBarItem(itemId, content)` | A node in the status bar: keep the node to update it (e.g. a `Label` you `setText` on); the same `itemId` again replaces it; removed automatically on disable (`removeStatusBarItem(itemId)` / `removeStatusBarItems()` to take it out earlier) |
 | `registerEditorHook(EditorHook)` | Editor lifecycle hooks (below) |
 | `registerEditorBlockRenderer(language, renderer)` | Renders a fenced block inline in the editor's Live Preview |
+| `registerEditorInlineRenderer(prefix, renderer)` | Renders inline code that starts with `prefix` (such as `` `= expression` ``) in the editor's Live Preview |
+| `renderMarkdown(markdown, source, darkTheme)` | The HTML the reading view draws for a piece of Markdown written in `source` (below) |
+| `registerActionHandler(action, handler)` / `actionLink(action, parameters)` | Makes an element of your output clickable, such as a checkbox or a button, in the reading view and in Live Preview (below) |
 | `requestOpenNote(note)` | Ask the shell owner to open a note directly in the editor UI |
 | `requestRefreshNotes()` | Ask the shell to fan out a notes refresh event |
 | `publish(new NoteEvents.ExternalNoteChangesEvent(created, changed, deleted, foldersChanged, renamed))` | Tell the app which notes your plugin created, changed, moved (old id to new id) or deleted through the services. Writes made that way go through the app's own storage, so the folder watcher takes them for the app's own and nothing in the window follows them until a refresh: this event makes the explorer, lists, tags, graph and the note open in the editor follow them, as with a change made outside the app (reloaded, followed to its new name, or kept with a warning if it has unsaved edits). A run of them is shown once, when it pauses. Publish it once the write is done, and only if it succeeded. The MCP server plugin does it for every tool that writes |
@@ -254,6 +257,74 @@ any other note changes, since a block may summarise the whole vault.
 The returned HTML is inserted as-is, so a renderer must escape anything derived from note
 content. Returning `null` leaves the block showing its source. Renderers are removed
 automatically when the plugin is disabled.
+
+A renderer whose markup depends on the theme overrides
+`render(note, source, darkTheme)`; the two-argument `render` is what the others implement.
+
+`registerEditorInlineRenderer(String prefix, EditorInlineRenderer renderer)` does the same
+for inline code: `` `= this.file.name` `` (prefix `=`) shows the returned HTML while the
+cursor is elsewhere on the line, and its code while the cursor is in it. The renderer gets
+the code between the backticks, trimmed and with its prefix; it is removed with the plugin's
+block renderers.
+
+### Actions in your output
+
+`registerActionHandler(String action, PluginActionHandler handler)` registers what runs when
+the reader clicks an element of your output marked with
+`data-jylos-action="<link>"`, where the link comes from
+`actionLink(action, Map.of("key", "value"))` (`jylos://plugin/<your id>/<action>?…`, escaped as
+an HTML attribute). It works in the reading view and in the editor's Live Preview, where such
+a click does not put the cursor into the block.
+
+The handler runs on the JavaFX thread with the link's parameters, and is removed with your
+block renderers. The click keeps its own effect, so a checkbox still ticks. Dataview's task
+checkboxes work this way.
+
+A block whose controls work on their own, with no handler (radio buttons and labels that
+switch what shows, as Dataview's calendar does in plain HTML and CSS), marks its outer
+element `data-jylos-interactive`. In Live Preview, a click on a label, input or button inside
+it is then left to it, and the cursor does not go into the block.
+
+To change a note from a handler, save it through `getNoteService()` and then publish
+`NoteEvents.ExternalNoteChangesEvent`, as for any change made outside the editor. A note open
+with unsaved edits is then kept with a warning, not overwritten. To know which notes another
+plugin or a client changed, read the event's `getCreated()`, `getChanged()`, `getDeleted()`
+and `getRenamed()`.
+
+### Drawing Markdown (`renderMarkdown`)
+
+`renderMarkdown(String markdown, Note source, boolean darkTheme)` returns the body HTML the
+reading view draws for `markdown` written in the note `source`:
+- formatting and `#tags`;
+- links to the vault's notes, resolved from `source`;
+- embedded notes and images found from it, inlined so the HTML works anywhere (the reading
+  view, the editor's Live Preview).
+
+Use it for Markdown inside your own output, such as a table cell or a card, so it looks like
+the page around it. Dataview draws embeds and images in its results with it.
+
+What other plugins add to the reading view (query blocks, diagrams) is not run on the result,
+so a result can never contain itself. Embedded notes go a few levels deep, and an embed that
+leads back to a note already shown becomes a short notice.
+
+Raw HTML in the Markdown passes through, as in the reading view, whose
+Content-Security-Policy keeps script from running. Escape `<` in text that must stay text
+before handing it over. `darkTheme` sets the colour of emoji.
+
+### Theme colours
+
+The editor and the reading view both give the theme's colours as CSS variables, so a plugin's
+HTML can follow the light, dark or external theme with one stylesheet:
+
+| Variable | Colour |
+|----------|--------|
+| `--jylos-accent` | Links and what can be clicked |
+| `--jylos-muted` | Secondary text |
+| `--jylos-border` | Borders and dividers |
+| `--jylos-panel` | Headers and raised surfaces (table headers, cards) |
+
+Give a fallback, as in `var(--jylos-border, #c6c9ce)`. The colours of the built-in themes are in
+[BRAND.md](BRAND.md). Example: `DataviewRenderer.styles`.
 
 ### Editor hooks
 

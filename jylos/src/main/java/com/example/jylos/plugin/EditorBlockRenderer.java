@@ -37,4 +37,18 @@ public interface EditorBlockRenderer {
      * @return HTML to display in place of the block, or {@code null} to leave the source
      */
     String render(Note note, String source);
+
+    /**
+     * Renders one block's body for an editor in a light or dark theme; by default the same
+     * as {@link #render(Note, String)}. Override it when the markup depends on the theme.
+     *
+     * @param note      the note the block belongs to (may be {@code null} when unknown)
+     * @param source    the block's body, without the fence lines and trimmed
+     * @param darkTheme whether the editor is dark
+     * @return HTML to display in place of the block, or {@code null} to leave the source
+     * @since 2.8.0
+     */
+    default String render(Note note, String source, boolean darkTheme) {
+        return render(note, source);
+    }
 }

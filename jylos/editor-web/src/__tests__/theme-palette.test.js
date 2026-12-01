@@ -47,7 +47,7 @@ describe("editor colours", () => {
     window.JylosEditor.setTheme({ dark: true, accent: "", palette: null });
 
     const css = editorRules();
-    expect(css).toContain("#1e1e1e");
+    expect(css).toContain("#18191d");
     expect(css).not.toContain("#282828");
     expect(css).not.toContain("#ebdbb2");
   });
@@ -61,12 +61,13 @@ describe("editor colours", () => {
     expect(css).not.toContain("#fabd2f");
   });
 
-  it("headings and bold text take the theme's accent and text colours", async () => {
+  it("headings and bold text take the theme's text colour, not the accent", async () => {
     await mountEditor();
     window.JylosEditor.setDocument("# Título\n\nTexto **fuerte**");
     window.JylosEditor.setTheme({ dark: true, accent: "", palette: GRUVBOX });
 
-    expect(rulesOf(textNode("Título"))).toContain("#fabd2f");
+    expect(rulesOf(textNode("Título"))).toContain("#ebdbb2");
+    expect(rulesOf(textNode("Título"))).not.toContain("#fabd2f");
     expect(rulesOf(textNode("fuerte"))).toContain("#ebdbb2");
   });
 });
