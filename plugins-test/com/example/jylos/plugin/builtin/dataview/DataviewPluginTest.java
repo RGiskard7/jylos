@@ -311,6 +311,32 @@ public final class DataviewPluginTest {
                 tasks.contains("Socks") && tasks.indexOf("Socks") > pack, tasks);
     }
 
+    private static void checkTaskToggle() {
+        String note = "---\nrating: 5\n---\n# Trip\n- [ ] Pack [due:: 2026-12-20]\n    - [x] Socks\n";
+        // Lines count from the body, after the properties, as PageParser numbers them.
+        String ticked = TaskToggle.toggle(note, 1, "Pack");
+        check("ticking writes only the checkbox",
+                ("---\nrating: 5\n---\n# Trip\n- [x] Pack [due:: 2026-12-20]\n    - [x] Socks\n").equals(ticked),
+                String.valueOf(ticked));
+        String unticked = TaskToggle.toggle(note, 2, "Socks");
+        check("unticking a done task", ("---\nrating: 5\n---\n# Trip\n- [ ] Pack [due:: 2026-12-20]\n    - [ ] Socks\n")
+                .equals(unticked), String.valueOf(unticked));
+        check("a line that is no longer that task is left alone",
+                TaskToggle.toggle(note, 1, "Unpack") == null && TaskToggle.toggle(note, 0, "Trip") == null
+                        && TaskToggle.toggle(note, 9, "Pack") == null,
+                TaskToggle.toggle(note, 1, "Unpack") + " / " + TaskToggle.toggle(note, 0, "Trip"));
+        check("CRLF line ends are kept", "- [x] A\r\n- [ ] B\r\n".equals(TaskToggle.toggle("- [ ] A\r\n- [ ] B\r\n", 0, "A")),
+                String.valueOf(TaskToggle.toggle("- [ ] A\r\n- [ ] B\r\n", 0, "A")));
+
+        FakeSource vault = new FakeSource();
+        vault.add("Trip.md", "Trip", "", note);
+        vault.linkUp();
+        String html = DataviewRenderer.render(new QueryEngine(vault).run(DqlParser.parse("TASK"), null), null,
+                (page, task) -> "act:" + page.id() + ":" + task.line());
+        check("a task's checkbox carries its action and is not disabled",
+                html.contains("data-jylos-action=\"act:Trip.md:1\"") && !html.contains("disabled"), html);
+    }
+
     private static void checkCsvSource() {
         String csv = "name,age,city\nAna,34,\"Madrid, Spain\"\nLuis,28,Lima\n\"Eva \"\"E\"\"\",41,Quito\n";
         List<Page> rows = CsvRows.parse(csv, "people.csv");
@@ -584,6 +610,9 @@ public final class DataviewPluginTest {
 
         System.out.println("\n-- lists and tasks with their nesting --");
         checkListsAndTasks();
+
+        System.out.println("\n-- ticking a task from a query --");
+        checkTaskToggle();
 
         System.out.println("\n-- FROM csv(…) --");
         checkCsvSource();

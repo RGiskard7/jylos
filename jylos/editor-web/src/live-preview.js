@@ -799,6 +799,9 @@ class RenderedBlockWidget extends WidgetType {
     }
 
     wrapper.addEventListener("mousedown", event => {
+      // An element a plugin marked with an action (a task's checkbox) acts on click, and
+      // does not put the cursor into the block.
+      if (event.target.closest("[data-jylos-action]")) return;
       // Anchors keep their own behaviour (handled on click; the middle button, which
       // fires no click, here); anywhere else puts the cursor into the block so it reverts
       // to source and can be edited.
@@ -812,6 +815,7 @@ class RenderedBlockWidget extends WidgetType {
     });
 
     wrapper.addEventListener("click", event => {
+      if (runPluginAction(event)) return;
       const anchor = event.target.closest("a");
       if (!anchor || event.button !== 0) return;
       event.preventDefault();
@@ -826,8 +830,10 @@ class RenderedBlockWidget extends WidgetType {
     stopWatchingSize(dom);
   }
 
-  ignoreEvent() {
-    return false;
+  // A click on an element marked with an action is the widget's own (see runPluginAction):
+  // the editor must not also move the cursor there.
+  ignoreEvent(event) {
+    return !!event?.target?.closest?.("[data-jylos-action]");
   }
 }
 
@@ -857,6 +863,7 @@ class RenderedInlineWidget extends WidgetType {
     // Same trust boundary as RenderedBlockWidget: the renderer escapes note content.
     span.innerHTML = this.html;
     span.addEventListener("mousedown", event => {
+      if (event.target.closest("[data-jylos-action]")) return;
       const anchor = event.target.closest("a");
       if (anchor) {
         if (event.button === 1 && followAnchor(anchor, true)) event.preventDefault();
@@ -867,6 +874,7 @@ class RenderedInlineWidget extends WidgetType {
       placeCursorAt(view, span, this.from + 1);
     });
     span.addEventListener("click", event => {
+      if (runPluginAction(event)) return;
       const anchor = event.target.closest("a");
       if (!anchor || event.button !== 0) return;
       event.preventDefault();
@@ -875,8 +883,10 @@ class RenderedInlineWidget extends WidgetType {
     return span;
   }
 
-  ignoreEvent() {
-    return false;
+  // A click on an element marked with an action is the widget's own (see runPluginAction):
+  // the editor must not also move the cursor there.
+  ignoreEvent(event) {
+    return !!event?.target?.closest?.("[data-jylos-action]");
   }
 }
 
@@ -994,6 +1004,14 @@ export function openMarkdownLink(target, newTab) {
 }
 
 /** Follows a link of a rendered block; false when it is not one the app follows. */
+/** Hands a click on an element marked with data-jylos-action to the app; whether it was one. */
+function runPluginAction(event) {
+  const marked = event.target.closest("[data-jylos-action]");
+  if (!marked || event.button !== 0) return false;
+  window.javaEditor?.pluginAction?.(marked.getAttribute("data-jylos-action"));
+  return true;
+}
+
 function followAnchor(anchor, newTab) {
   const href = anchor.getAttribute("href") || "";
   if (href.startsWith("jylos://open-note/")) {

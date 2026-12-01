@@ -38,4 +38,17 @@ public interface EditorBlockRendererRegistry {
      */
     default void registerEditorInlineRenderer(String pluginId, String prefix, EditorInlineRenderer renderer) {
     }
+
+    /**
+     * Registers what runs when an element of the plugin's output marked
+     * {@code data-jylos-action="jylos://plugin/<pluginId>/<action>?…"} is clicked; removed with
+     * the plugin's renderers. A shell without actions ignores it.
+     *
+     * @param pluginId the registering plugin
+     * @param action   the action's name in the link
+     * @param handler  what runs, with the link's parameters
+     * @since 2.8.0
+     */
+    default void registerActionHandler(String pluginId, String action, PluginActionHandler handler) {
+    }
 }

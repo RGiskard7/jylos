@@ -2,7 +2,10 @@ package com.example.jylos.plugin.builtin.dataview;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.ResourceBundle;
+import java.util.Set;
 
 import com.example.jylos.data.models.Note;
 import com.example.jylos.event.EventBus;
@@ -101,6 +104,10 @@ public class DataviewPlugin implements Plugin {
         context.registerEditorBlockRenderer("dataview", new DataviewBlockRenderer(runner, cellsFor));
         context.registerEditorInlineRenderer("=", (note, code, dark) ->
                 runner.renderInline(code, runner.resolvePage(note), cellsFor.of(note, dark)));
+        // A task's checkbox in a TASK result ticks the task in its note.
+        runner.setToggles((page, task) -> context.actionLink("toggle",
+                Map.of("note", page.id(), "line", Integer.toString(task.line()), "text", task.text())));
+        context.registerActionHandler("toggle", this::toggleTask);
         subscribeToInvalidationEvents(context);
 
         context.registerCommand("Dataview: Rebuild index",
@@ -161,6 +168,48 @@ public class DataviewPlugin implements Plugin {
                 event -> index.invalidate(event.getNoteId())));
         subscriptions.add(context.subscribe(NoteEvents.NotesRefreshRequestedEvent.class,
                 event -> index.clear()));
+        subscriptions.add(context.subscribe(NoteEvents.ExternalNoteChangesEvent.class, event -> {
+            event.getCreated().forEach(index::invalidate);
+            event.getChanged().forEach(index::invalidate);
+            event.getDeleted().forEach(index::invalidate);
+            event.getRenamed().forEach((from, to) -> {
+                index.invalidate(from);
+                index.invalidate(to);
+            });
+        }));
+    }
+
+    /**
+     * Ticks or unticks the task a checkbox stands for, in its note: only if the line is still
+     * that task, and then as a change made outside the editor, so a note open with unsaved
+     * edits is kept and warned about rather than overwritten.
+     */
+    private void toggleTask(Map<String, String> parameters) {
+        String id = parameters.get("note");
+        int line;
+        try {
+            line = Integer.parseInt(parameters.getOrDefault("line", "-1"));
+        } catch (NumberFormatException e) {
+            return;
+        }
+        Optional<Note> found = id == null ? Optional.empty() : context.getNoteService().getNoteById(id);
+        if (found.isEmpty() || found.get().isPrivate()) {
+            return;
+        }
+        Note note = found.get();
+        String updated = TaskToggle.toggle(note.getContent(), line, parameters.get("text"));
+        if (updated == null) {
+            index.invalidate(id);
+            context.showInfo(tr("title", "Dataview"), tr("toggle.stale.header", "The task has changed"),
+                    tr("toggle.stale.body", "The note changed since this result was drawn, so the task was not "
+                            + "ticked. The result is drawn again with the note as it is now."));
+            context.requestRefreshNotes();
+            return;
+        }
+        note.setContent(updated);
+        context.getNoteService().updateNote(note);
+        index.invalidate(id);
+        context.publish(new NoteEvents.ExternalNoteChangesEvent(Set.of(), Set.of(id), Set.of(), false, Map.of()));
     }
 
     private void invalidateNote(Note note) {

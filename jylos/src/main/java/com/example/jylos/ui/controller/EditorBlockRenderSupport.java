@@ -23,6 +23,8 @@ import com.example.jylos.data.models.Note;
 import com.example.jylos.plugin.EditorBlockRenderer;
 import com.example.jylos.plugin.EditorBlockRendererRegistry;
 import com.example.jylos.plugin.EditorInlineRenderer;
+import com.example.jylos.plugin.PluginActionHandler;
+import com.example.jylos.plugin.PluginActions;
 import com.example.jylos.util.MarkdownProcessor;
 
 /**
@@ -65,6 +67,8 @@ final class EditorBlockRenderSupport implements EditorBlockRendererRegistry {
     /** Inline renderers by the prefix their code starts with ({@code "="}). */
     private final Map<String, InlineRegistration> inlineRenderers = new ConcurrentHashMap<>();
     private volatile boolean darkTheme;
+    /** Plugin actions by {@code pluginId + "/" + action}. */
+    private final Map<String, InlineAction> actions = new ConcurrentHashMap<>();
     /** Told when a plugin adds or removes a renderer, so the open note is drawn again. */
     private volatile Runnable renderersChanged = () -> {
     };
@@ -93,6 +97,9 @@ final class EditorBlockRenderSupport implements EditorBlockRendererRegistry {
     }
 
     private record InlineRegistration(String pluginId, EditorInlineRenderer renderer) {
+    }
+
+    private record InlineAction(String pluginId, PluginActionHandler handler) {
     }
 
     /**
@@ -131,8 +138,35 @@ final class EditorBlockRenderSupport implements EditorBlockRendererRegistry {
         renderersChanged.run();
     }
 
+    @Override
+    public void registerActionHandler(String pluginId, String action, PluginActionHandler handler) {
+        if (pluginId != null && action != null && handler != null) {
+            actions.put(pluginId + "/" + action, new InlineAction(pluginId, handler));
+        }
+    }
+
+    /**
+     * Runs the plugin action a clicked link names ({@code jylos://plugin/<id>/<action>?…}).
+     *
+     * @return whether a registered action ran
+     */
+    boolean runAction(String link) {
+        PluginActions.Action action = PluginActions.parse(link);
+        InlineAction registered = action == null ? null : actions.get(action.pluginId() + "/" + action.action());
+        if (registered == null) {
+            return false;
+        }
+        try {
+            registered.handler().run(action.parameters());
+        } catch (RuntimeException e) {
+            logger.log(Level.WARNING, "Plugin action '" + link + "' failed", e);
+        }
+        return true;
+    }
+
     void unregisterRenderers(String pluginId) {
         if (pluginId != null) {
+            actions.values().removeIf(registration -> pluginId.equals(registration.pluginId()));
             renderersByLanguage.values().removeIf(registration -> pluginId.equals(registration.pluginId()));
             inlineRenderers.values().removeIf(registration -> pluginId.equals(registration.pluginId()));
         }

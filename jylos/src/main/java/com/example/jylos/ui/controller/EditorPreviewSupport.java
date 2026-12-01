@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
@@ -84,6 +85,9 @@ public final class EditorPreviewSupport {
     }
 
     private final Host host;
+    /** Runs a plugin action clicked in the page (see {@code EditorBlockRenderSupport.runAction}). */
+    private volatile Consumer<String> actionRunner = link -> {
+    };
     private final Map<String, PreviewEnhancer> enhancers = new HashMap<>();
     private final PreviewJavaBridge bridge = new PreviewJavaBridge();
 
@@ -404,6 +408,11 @@ public final class EditorPreviewSupport {
         executor.shutdownNow();
     }
 
+    void setActionRunner(Consumer<String> runner) {
+        this.actionRunner = runner != null ? runner : link -> {
+        };
+    }
+
     /** Bridge exposed to the preview page as {@code window.javaApp}; public, see the class note. */
     public final class PreviewJavaBridge {
         public void openNote(String title) {
@@ -427,6 +436,11 @@ public final class EditorPreviewSupport {
         /** Opens an external {@code http(s)} link (e.g. a rich-link card) in the system browser. */
         public void openExternal(String url) {
             Platform.runLater(() -> SystemBrowser.open(url));
+        }
+
+        /** A click on an element a plugin marked with {@code data-jylos-action}: its link. */
+        public void pluginAction(String link) {
+            Platform.runLater(() -> actionRunner.accept(link));
         }
 
         /** An image the reading view could not draw (WebP): answered later with a PNG copy, or "". */

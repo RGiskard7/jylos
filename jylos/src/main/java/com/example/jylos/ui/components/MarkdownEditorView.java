@@ -80,6 +80,8 @@ public final class MarkdownEditorView extends StackPane implements TextEditing {
     private Function<String, List<String>> linkHeadings = link -> List.of();
     private Consumer<String> tagHandler = tag -> {
     };
+    private Consumer<String> actionHandler = link -> {
+    };
     /** KaTeX is loaded into the editor page the first time a note has math. */
     private boolean mathLoaded;
     private UnaryOperator<String> insertionTransformer = UnaryOperator.identity();
@@ -138,6 +140,12 @@ public final class MarkdownEditorView extends StackPane implements TextEditing {
     }
 
     /** What a Cmd/Ctrl+click on a {@code #tag} in Live Preview does (given the tag without {@code #}). */
+    /** Runs a plugin action clicked in a rendered block (an element marked {@code data-jylos-action}). */
+    public void setActionHandler(Consumer<String> handler) {
+        this.actionHandler = handler != null ? handler : link -> {
+        };
+    }
+
     public void setTagHandler(Consumer<String> handler) {
         tagHandler = handler != null ? handler : tag -> {
         };
@@ -650,6 +658,11 @@ public final class MarkdownEditorView extends StackPane implements TextEditing {
 
         public void openExternal(String url) {
             Platform.runLater(() -> externalLinkHandler.accept(url != null ? url : ""));
+        }
+
+        /** A click on an element a plugin marked with {@code data-jylos-action}: its link. */
+        public void pluginAction(String link) {
+            Platform.runLater(() -> actionHandler.accept(link));
         }
 
         public void openMarkdownLink(String target) {

@@ -143,6 +143,24 @@ class EditorBlockRenderSupportTest {
     }
 
     @Test
+    void anActionLinkReachesThePluginThatRegisteredIt() {
+        EditorBlockRenderSupport support = new EditorBlockRenderSupport();
+        List<Map<String, String>> received = new ArrayList<>();
+        support.registerActionHandler("dataview", "toggle", received::add);
+
+        assertTrue(support.runAction("jylos://plugin/dataview/toggle?note=Folder%2FTrip.md&line=3&text=Pack%20%23travel"));
+        assertEquals(List.of(Map.of("note", "Folder/Trip.md", "line", "3", "text", "Pack #travel")), received);
+
+        assertTrue(!support.runAction("jylos://plugin/dataview/other?x=1"), "an action nobody registered");
+        assertTrue(!support.runAction("jylos://plugin/publish/toggle?x=1"), "another plugin's action");
+        assertTrue(!support.runAction("https://example.com"), "not an action link");
+        support.unregisterEditorBlockRenderers("dataview");
+        assertTrue(!support.runAction("jylos://plugin/dataview/toggle?line=1"), "gone with the plugin");
+        assertEquals(1, received.size());
+        support.shutdown();
+    }
+
+    @Test
     void blockRenderersAreToldWhetherTheEditorIsDark() throws Exception {
         EditorBlockRenderSupport support = new EditorBlockRenderSupport();
         support.registerRenderer("plug", "probe", new EditorBlockRenderer() {

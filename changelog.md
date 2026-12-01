@@ -51,6 +51,9 @@
   - En las propiedades, `tag: a b` son dos etiquetas.
   - **Cambia:** un valor con comas solo es una lista si cada parte es un valor (número, texto entre comillas, fecha, enlace…), como en Dataview: `ciudad:: Madrid, España` es un texto y `números:: 1, 2, 3` una lista. Un campo vacío es nulo.
 
+- **Dataview: las tareas de una consulta `TASK` se pueden marcar.** Su casilla marca o desmarca la tarea en su nota, en la vista de lectura y en la vista previa en vivo. Solo cambia el carácter entre los corchetes, y solo si esa línea sigue siendo la tarea; si la nota ha cambiado, no se toca y se avisa. Una nota abierta con cambios sin guardar se conserva con un aviso.
+- Para plugins: `registerActionHandler(acción, manejador)` y `actionLink(acción, parámetros)` hacen que un elemento de lo que dibuja un plugin (una casilla, un botón) se pueda pulsar en la vista de lectura y en la vista previa en vivo. `NoteEvents.ExternalNoteChangesEvent` dice qué notas cambiaron con `getCreated()`, `getChanged()`, `getDeleted()` y `getRenamed()`. Ver `docs/PLUGINS.md`.
+
 ## [2.7.0] - 2026-11-25
 
 - **Panel derecho con pestañas:** arriba, una fila de pestañas con icono, una por vista, alineada con la cabecera del editor; al pulsar una, el panel muestra solo esa vista, con su propio scroll. Si las pestañas no caben, la fila se desplaza en horizontal con la rueda. Las vistas son *Enlaces entrantes* (menciones con enlace y sin enlace), *Enlaces salientes* y las de los plugins: cada panel de plugin, como *Esquema* o *Calendario*, es una pestaña más en lugar de una sección apilada. La vista elegida se recuerda para la próxima vez, también la de un plugin. Los enlaces solo se calculan mientras una de sus vistas está a la vista.

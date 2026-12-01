@@ -340,6 +340,15 @@ public class MarkdownPreview {
                     });
 
                     document.addEventListener('click', function(e) {
+                        // An element a plugin marked with an action (a checkbox to tick): its
+                        // link goes to the plugin; the click keeps its own effect.
+                        let action = e.target.closest('[data-jylos-action]');
+                        if (action) {
+                            if (window.javaApp && window.javaApp.pluginAction) {
+                                window.javaApp.pluginAction(action.getAttribute('data-jylos-action'));
+                            }
+                            return;
+                        }
                         let target = e.target.closest('a');
                         if (!target) { return; }
                         let href = target.getAttribute('href');

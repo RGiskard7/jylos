@@ -205,6 +205,7 @@ fichero independiente, sin `isPluginRemovable`) a cambio de disponibilidad incon
 | `registerEditorBlockRenderer(language, renderer)` | Renderiza un bloque cercado dentro del Live Preview del editor |
 | `registerEditorInlineRenderer(prefix, renderer)` | Renderiza el código en línea que empieza por `prefix` (como `` `= expresión` ``) dentro del Live Preview del editor |
 | `renderMarkdown(markdown, source, darkTheme)` | El HTML que dibuja la vista de lectura para un trozo de Markdown escrito en `source` (más abajo) |
+| `registerActionHandler(action, handler)` / `actionLink(action, parameters)` | Hace que un elemento de lo que dibuja el plugin se pueda pulsar, como una casilla o un botón, en la vista de lectura y en el Live Preview (más abajo) |
 | `requestOpenNote(note)` | Pedir al shell abrir nota |
 | `requestRefreshNotes()` | Pedir refresh fan-out |
 | `publish(new NoteEvents.ExternalNoteChangesEvent(created, changed, deleted, foldersChanged, renamed))` | Decir a la app qué notas creó, cambió, movió (id antiguo a id nuevo) o borró tu plugin con los servicios. Esas escrituras pasan por el almacenamiento de la propia app, así que el vigilante de la carpeta las toma por suyas y nada en la ventana las sigue hasta refrescar: este evento hace que el explorador, las listas, las etiquetas, el grafo y la nota abierta en el editor las sigan, como un cambio hecho fuera de la app (se recarga, se sigue a su nuevo nombre o, con cambios sin guardar, se conserva con un aviso). Varios seguidos se muestran una vez, cuando paran. Publícalo cuando la escritura haya terminado, y solo si salió bien. El plugin servidor MCP lo hace en cada herramienta que escribe |
@@ -270,6 +271,25 @@ el código en línea: `` `= this.file.name` `` (prefijo `=`) muestra el HTML dev
 cursor está en otro sitio de la línea, y su código mientras el cursor está dentro. El
 renderizador recibe el código entre las comillas invertidas, recortado y con su prefijo; se
 elimina junto con los renderizadores de bloques del plugin.
+
+### Acciones en lo que dibuja el plugin
+
+`registerActionHandler(String action, PluginActionHandler handler)` registra lo que se ejecuta
+cuando quien lee pulsa un elemento de lo que dibuja el plugin marcado con
+`data-jylos-action="<enlace>"`. El enlace lo da `actionLink(action, Map.of("clave", "valor"))`
+(`jylos://plugin/<id del plugin>/<acción>?…`, escapado como atributo HTML). Funciona en la
+vista de lectura y en el Live Preview del editor, donde ese clic no mete el cursor en el
+bloque.
+
+El manejador se ejecuta en el hilo de JavaFX con los parámetros del enlace, y se elimina
+junto con los renderizadores de bloques del plugin. El clic conserva su efecto propio, así
+que una casilla se sigue marcando. Así funcionan las casillas de las tareas de Dataview.
+
+Para cambiar una nota desde un manejador, guárdala con `getNoteService()` y publica después
+`NoteEvents.ExternalNoteChangesEvent`, como cualquier cambio hecho fuera del editor. Así, una
+nota abierta con cambios sin guardar se conserva con un aviso en vez de pisarse. Para saber
+qué notas cambió otro plugin o un cliente, lee del evento `getCreated()`, `getChanged()`,
+`getDeleted()` y `getRenamed()`.
 
 ### Dibujar Markdown (`renderMarkdown`)
 

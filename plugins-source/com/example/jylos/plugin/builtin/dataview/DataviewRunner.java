@@ -17,6 +17,8 @@ final class DataviewRunner {
 
     private final PageSource index;
     private final QueryEngine engine;
+    /** Where a task's checkbox sends its click; {@code null} draws checkboxes that cannot be ticked. */
+    private volatile DataviewRenderer.Toggles toggles;
 
     DataviewRunner(PageSource index) {
         this.index = index;
@@ -40,7 +42,7 @@ final class DataviewRunner {
         }
         try {
             Ast.Query parsed = DqlParser.parse(query);
-            return DataviewRenderer.render(engine.run(parsed, currentPage), cells);
+            return DataviewRenderer.render(engine.run(parsed, currentPage), cells, toggles);
         } catch (DqlException e) {
             return DataviewRenderer.renderError(e.getMessage(), query);
         } catch (RuntimeException e) {
@@ -49,6 +51,10 @@ final class DataviewRunner {
             return DataviewRenderer.renderError(
                     "Query failed: " + (e.getMessage() == null ? e.toString() : e.getMessage()), query);
         }
+    }
+
+    void setToggles(DataviewRenderer.Toggles toggles) {
+        this.toggles = toggles;
     }
 
     /**

@@ -548,6 +548,8 @@ public class EditorController implements PreviewEnhancerRegistry {
         // Live Preview shows a note embedded on its own line rendered, as the reading view does.
         blockRenderSupport.setEmbedRenderer(preview::renderEditorEmbed);
         blockRenderSupport.onRenderersChanged(() -> Platform.runLater(() -> refreshEditorBlockRenders(true)));
+        noteContentArea.setActionHandler(blockRenderSupport::runAction);
+        preview.setActionRunner(blockRenderSupport::runAction);
         if (noteContentArea != null) {
             noteContentArea.setTagHandler(tag -> {
                 if (tagLinkHandler != null) {

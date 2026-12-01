@@ -87,7 +87,10 @@ En una consulta `TASK` los campos de la propia tarea se resuelven primero: `text
 línea y los emojis de fecha: 📅 `due`, ✅ `completion`, ➕ `created`, 🛫 `start`, ⏳ `scheduled`.
 
 Una tarea que cumple la consulta sale con sus subtareas y notas anidadas debajo, y una
-subtarea que también la cumple no se repite. `file.lists` tiene todos los elementos de
+subtarea que también la cumple no se repite. Su casilla marca o desmarca la tarea en su
+nota, en la vista de lectura y en la vista previa en vivo: solo cambia el carácter de entre
+los corchetes, y solo si la línea sigue siendo esa tarea. Una nota abierta con cambios sin
+guardar se conserva con un aviso en lugar de pisarse. `file.lists` tiene todos los elementos de
 lista de una nota, tareas incluidas, con los mismos campos.
 
 ## FROM

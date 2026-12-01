@@ -2,6 +2,7 @@ package com.example.jylos.plugin;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
@@ -816,6 +817,35 @@ public class PluginContext {
         if (editorBlockRendererRegistry != null) {
             editorBlockRendererRegistry.registerEditorInlineRenderer(pluginId, prefix, renderer);
         }
+    }
+
+    /**
+     * Registers what runs when the reader clicks an element of this plugin's output marked
+     * with {@code data-jylos-action="…"} (the link {@link #actionLink} gives), in the reading
+     * view or the editor's Live Preview: a checkbox to tick, a button. The handler runs on the
+     * JavaFX Application Thread; {@link #unregisterEditorBlockRenderers()} removes it.
+     *
+     * @param action  the action's name
+     * @param handler what runs, with the link's parameters
+     * @since 2.8.0
+     */
+    public void registerActionHandler(String action, PluginActionHandler handler) {
+        if (editorBlockRendererRegistry != null) {
+            editorBlockRendererRegistry.registerActionHandler(pluginId, action, handler);
+        }
+    }
+
+    /**
+     * The link for one of this plugin's actions, to put in its output as
+     * {@code data-jylos-action="…"} (escaped as an HTML attribute):
+     * {@code jylos://plugin/<pluginId>/<action>?key=value&…}.
+     *
+     * @param action     the action's name
+     * @param parameters what the handler receives (values may hold any text)
+     * @since 2.8.0
+     */
+    public String actionLink(String action, Map<String, String> parameters) {
+        return PluginActions.link(pluginId, action, parameters);
     }
 
     /**

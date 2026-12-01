@@ -201,6 +201,7 @@ plugin out of the JAR mechanism (no independent enable/disable-by-file, no
 | `registerEditorBlockRenderer(language, renderer)` | Renders a fenced block inline in the editor's Live Preview |
 | `registerEditorInlineRenderer(prefix, renderer)` | Renders inline code that starts with `prefix` (such as `` `= expression` ``) in the editor's Live Preview |
 | `renderMarkdown(markdown, source, darkTheme)` | The HTML the reading view draws for a piece of Markdown written in `source` (below) |
+| `registerActionHandler(action, handler)` / `actionLink(action, parameters)` | Makes an element of your output clickable, such as a checkbox or a button, in the reading view and in Live Preview (below) |
 | `requestOpenNote(note)` | Ask the shell owner to open a note directly in the editor UI |
 | `requestRefreshNotes()` | Ask the shell to fan out a notes refresh event |
 | `publish(new NoteEvents.ExternalNoteChangesEvent(created, changed, deleted, foldersChanged, renamed))` | Tell the app which notes your plugin created, changed, moved (old id to new id) or deleted through the services. Writes made that way go through the app's own storage, so the folder watcher takes them for the app's own and nothing in the window follows them until a refresh: this event makes the explorer, lists, tags, graph and the note open in the editor follow them, as with a change made outside the app (reloaded, followed to its new name, or kept with a warning if it has unsaved edits). A run of them is shown once, when it pauses. Publish it once the write is done, and only if it succeeded. The MCP server plugin does it for every tool that writes |
@@ -265,6 +266,25 @@ for inline code: `` `= this.file.name` `` (prefix `=`) shows the returned HTML w
 cursor is elsewhere on the line, and its code while the cursor is in it. The renderer gets
 the code between the backticks, trimmed and with its prefix; it is removed with the plugin's
 block renderers.
+
+### Actions in your output
+
+`registerActionHandler(String action, PluginActionHandler handler)` registers what runs when
+the reader clicks an element of your output marked with
+`data-jylos-action="<link>"`, where the link comes from
+`actionLink(action, Map.of("key", "value"))` (`jylos://plugin/<your id>/<action>?…`, escaped as
+an HTML attribute). It works in the reading view and in the editor's Live Preview, where such
+a click does not put the cursor into the block.
+
+The handler runs on the JavaFX thread with the link's parameters, and is removed with your
+block renderers. The click keeps its own effect, so a checkbox still ticks. Dataview's task
+checkboxes work this way.
+
+To change a note from a handler, save it through `getNoteService()` and then publish
+`NoteEvents.ExternalNoteChangesEvent`, as for any change made outside the editor. A note open
+with unsaved edits is then kept with a warning, not overwritten. To know which notes another
+plugin or a client changed, read the event's `getCreated()`, `getChanged()`, `getDeleted()`
+and `getRenamed()`.
 
 ### Drawing Markdown (`renderMarkdown`)
 

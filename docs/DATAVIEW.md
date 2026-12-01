@@ -84,7 +84,10 @@ nested under), `blockId`, `annotated`, plus its inline fields and date emojis: �
 ✅ `completion`, ➕ `created`, 🛫 `start`, ⏳ `scheduled`.
 
 A matching task shows with its subtasks and notes nested under it, and a matching subtask
-of a matching task is not listed twice. `file.lists` has every list item of a note, tasks
+of a matching task is not listed twice. Its checkbox ticks or unticks the task in its note,
+in the reading view and in Live Preview: only the character in the brackets changes, and
+only if the line is still that task. A note open with unsaved edits is kept with a warning,
+not overwritten. `file.lists` has every list item of a note, tasks
 included, with the same fields.
 
 ## FROM

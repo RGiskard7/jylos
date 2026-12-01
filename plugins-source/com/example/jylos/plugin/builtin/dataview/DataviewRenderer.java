@@ -32,6 +32,12 @@ final class DataviewRenderer {
         String markdown(String markdown);
     }
 
+    /** The link that ticks or unticks a task of {@code page} when its checkbox is clicked, or {@code null}. */
+    @FunctionalInterface
+    interface Toggles {
+        String link(Page page, Task task);
+    }
+
     /** The {@link Cells} for a query written in {@code note}, in a light or dark page. */
     @FunctionalInterface
     interface CellsFor {
@@ -44,13 +50,18 @@ final class DataviewRenderer {
 
     /** As {@link #render(QueryResult)}, with Markdown in values drawn by {@code cells} when given. */
     static String render(QueryResult result, Cells cells) {
+        return render(result, cells, null);
+    }
+
+    /** As {@link #render(QueryResult, Cells)}, with task checkboxes that tick through {@code toggles}. */
+    static String render(QueryResult result, Cells cells, Toggles toggles) {
         if (result.total() == 0) {
             return "<div class=\"dataview dataview-empty\">No results.</div>";
         }
         return switch (result.kind()) {
             case TABLE -> renderTable(result, cells);
             case LIST -> renderList(result, cells);
-            case TASK -> renderTasks(result, cells);
+            case TASK -> renderTasks(result, cells, toggles);
         };
     }
 
@@ -115,7 +126,7 @@ final class DataviewRenderer {
 
     // ── TASK ─────────────────────────────────────────────────────────────────
 
-    private static String renderTasks(QueryResult result, Cells cells) {
+    private static String renderTasks(QueryResult result, Cells cells, Toggles toggles) {
         StringBuilder out = new StringBuilder();
         for (ResultGroup group : result.groups()) {
             out.append(groupHeading(group, cells, countLabel(group.rows().size())));
@@ -138,7 +149,7 @@ final class DataviewRenderer {
                 if (task == null || hasMatchedAncestor(task, matched, itemsByPage.get(row.page().id()))) {
                     continue;
                 }
-                renderItem(out, task);
+                renderItem(out, task, row.page(), toggles);
             }
             out.append("</ul>");
         }
@@ -157,11 +168,14 @@ final class DataviewRenderer {
     }
 
     /** One item and, nested in real lists, everything under it. */
-    private static void renderItem(StringBuilder out, Task item) {
+    private static void renderItem(StringBuilder out, Task item, Page page, Toggles toggles) {
         out.append("<li class=\"").append(item.isTask() ? "dataview-task" : "dataview-list-item")
                 .append(item.completed() ? " is-done" : "").append("\">");
         if (item.isTask()) {
-            out.append("<input type=\"checkbox\" disabled").append(item.completed() ? " checked" : "").append(">");
+            String toggle = toggles == null ? null : toggles.link(page, item);
+            out.append("<input type=\"checkbox\"")
+                    .append(toggle != null ? " data-jylos-action=\"" + Html.escape(toggle) + "\"" : " disabled")
+                    .append(item.completed() ? " checked" : "").append(">");
         }
         out.append("<span class=\"dataview-task-text\">").append(item.toHtmlText()).append("</span>");
         if (item.hasCustomStatus()) {
@@ -170,7 +184,7 @@ final class DataviewRenderer {
         if (!item.children().isEmpty()) {
             out.append("<ul class=\"dataview-subtasks\">");
             for (Task child : item.children()) {
-                renderItem(out, child);
+                renderItem(out, child, page, toggles);
             }
             out.append("</ul>");
         }
