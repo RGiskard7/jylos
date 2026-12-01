@@ -280,6 +280,11 @@ The handler runs on the JavaFX thread with the link's parameters, and is removed
 block renderers. The click keeps its own effect, so a checkbox still ticks. Dataview's task
 checkboxes work this way.
 
+A block whose controls work on their own, with no handler (radio buttons and labels that
+switch what shows, as Dataview's calendar does in plain HTML and CSS), marks its outer
+element `data-jylos-interactive`. In Live Preview, a click on a label, input or button inside
+it is then left to it, and the cursor does not go into the block.
+
 To change a note from a handler, save it through `getNoteService()` and then publish
 `NoteEvents.ExternalNoteChangesEvent`, as for any change made outside the editor. A note open
 with unsaved edits is then kept with a warning, not overwritten. To know which notes another

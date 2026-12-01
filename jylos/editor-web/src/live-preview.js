@@ -801,7 +801,7 @@ class RenderedBlockWidget extends WidgetType {
     wrapper.addEventListener("mousedown", event => {
       // An element a plugin marked with an action (a task's checkbox) acts on click, and
       // does not put the cursor into the block.
-      if (event.target.closest("[data-jylos-action]")) return;
+      if (handlesOwnClick(event.target)) return;
       // Anchors keep their own behaviour (handled on click; the middle button, which
       // fires no click, here); anywhere else puts the cursor into the block so it reverts
       // to source and can be edited.
@@ -833,7 +833,7 @@ class RenderedBlockWidget extends WidgetType {
   // A click on an element marked with an action is the widget's own (see runPluginAction):
   // the editor must not also move the cursor there.
   ignoreEvent(event) {
-    return !!event?.target?.closest?.("[data-jylos-action]");
+    return !!event?.target && handlesOwnClick(event.target);
   }
 }
 
@@ -863,7 +863,7 @@ class RenderedInlineWidget extends WidgetType {
     // Same trust boundary as RenderedBlockWidget: the renderer escapes note content.
     span.innerHTML = this.html;
     span.addEventListener("mousedown", event => {
-      if (event.target.closest("[data-jylos-action]")) return;
+      if (handlesOwnClick(event.target)) return;
       const anchor = event.target.closest("a");
       if (anchor) {
         if (event.button === 1 && followAnchor(anchor, true)) event.preventDefault();
@@ -886,7 +886,7 @@ class RenderedInlineWidget extends WidgetType {
   // A click on an element marked with an action is the widget's own (see runPluginAction):
   // the editor must not also move the cursor there.
   ignoreEvent(event) {
-    return !!event?.target?.closest?.("[data-jylos-action]");
+    return !!event?.target && handlesOwnClick(event.target);
   }
 }
 
@@ -1004,6 +1004,17 @@ export function openMarkdownLink(target, newTab) {
 }
 
 /** Follows a link of a rendered block; false when it is not one the app follows. */
+/**
+ * Whether a click on `target` belongs to the plugin's own markup rather than to the editor: an
+ * element marked with an action, or a control (label, input, button) of a block marked
+ * data-jylos-interactive, such as Dataview's calendar arrows.
+ */
+function handlesOwnClick(target) {
+  if (!target?.closest) return false;
+  return !!target.closest("[data-jylos-action]")
+    || !!target.closest("[data-jylos-interactive] label, [data-jylos-interactive] input, [data-jylos-interactive] button");
+}
+
 /** Hands a click on an element marked with data-jylos-action to the app; whether it was one. */
 function runPluginAction(event) {
   const marked = event.target.closest("[data-jylos-action]");

@@ -916,7 +916,5 @@ public final class DataviewAcceptanceTest {
     private static void knownFailures() {
         known("difference: Jylos writes dates as YYYY-MM-DD, without Dataview's date setting",
                 "function/functions.test.ts :: display(date(\"2024-11-18\"))");
-        known("phase 6: CALENDAR",
-                "parse/parse.query.test.ts :: query CALENDAR my-date FROM #games WHERE foo > 100");
     }
 }

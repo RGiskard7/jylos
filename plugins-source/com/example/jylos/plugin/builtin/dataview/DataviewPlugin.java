@@ -233,6 +233,7 @@ public class DataviewPlugin implements Plugin {
 
             QUERY TYPES
               TABLE col, col AS "Name"   LIST [expression]   TASK
+              CALENDAR date   (a month with a dot on each note's date)
               Add WITHOUT ID to drop the implicit file link column.
 
             FROM

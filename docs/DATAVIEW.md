@@ -74,8 +74,13 @@ code sample is not mistaken for metadata.
 | `TABLE expr, expr AS "Name"` | A table, with an implicit link column first |
 | `LIST [expr]` | A bullet list of links, or of the given expression |
 | `TASK` | Checklist items, grouped by their note |
+| `CALENDAR date` | A month calendar with a dot on each note's `date`, linked to the note |
 
 `WITHOUT ID` drops the implicit link column: `TABLE WITHOUT ID rating`.
+
+`CALENDAR file.cday FROM #journal` opens on the current month; the arrows go to the other
+months that have notes (months with none are skipped). Weeks start on Monday, as in the
+Calendar plugin, and a dot shows the note's name on hover.
 
 In a `TASK` query the task's own fields resolve first: `text`, `completed`, `checked`,
 `fullyCompleted` (it and every subtask done), `status`, `line`, `section` (a link to the

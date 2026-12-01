@@ -69,6 +69,13 @@ final class DqlParser {
         List<Ast.Column> columns = new ArrayList<>();
         if (kind == Ast.Kind.TABLE) {
             columns.addAll(parseColumns());
+        } else if (kind == Ast.Kind.CALENDAR) {
+            if (atClauseBoundary()) {
+                throw new DqlException("CALENDAR needs the date to place each note on, as in CALENDAR file.cday");
+            }
+            int start = peek().position();
+            Ast.Expr expression = expression();
+            columns.add(new Ast.Column(expression, sourceSince(start)));
         } else if (kind == Ast.Kind.LIST && !atClauseBoundary()) {
             int start = peek().position();
             Ast.Expr expression = expression();
@@ -129,7 +136,7 @@ final class DqlParser {
     private Ast.Kind parseKind() {
         Token token = peek();
         if (token.type() != Type.IDENT) {
-            throw new DqlException("A query must start with TABLE, LIST or TASK");
+            throw new DqlException("A query must start with TABLE, LIST, TASK or CALENDAR");
         }
         return switch (token.text().toLowerCase(Locale.ROOT)) {
             case "table" -> {
@@ -144,8 +151,12 @@ final class DqlParser {
                 advance();
                 yield Ast.Kind.TASK;
             }
+            case "calendar" -> {
+                advance();
+                yield Ast.Kind.CALENDAR;
+            }
             default -> throw new DqlException(
-                    "Unknown query type '" + token.text() + "' — expected TABLE, LIST or TASK");
+                    "Unknown query type '" + token.text() + "' — expected TABLE, LIST, TASK or CALENDAR");
         };
     }
 

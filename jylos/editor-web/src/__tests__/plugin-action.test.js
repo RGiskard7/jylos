@@ -53,6 +53,21 @@ describe("plugin actions in rendered blocks", () => {
     view.destroy();
   });
 
+  it("lets the controls of an interactive block work without putting the cursor into it", () => {
+    const view = makeView(`Intro.\n\n${BLOCK}\n\nOutro.`);
+    const end = view.state.doc.length;
+    view.dispatch({
+      selection: { anchor: end },
+      effects: setBlockRenders.of({ "dataview\nTASK": `<div data-jylos-interactive><input type="radio" id="m0" name="m" checked><input type="radio" id="m1" name="m"><label class="next" for="m1">›</label></div>` })
+    });
+    const next = view.contentDOM.querySelector("label.next");
+    next.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+    next.click();
+    expect(view.contentDOM.querySelector("#m1").checked).toBe(true);
+    expect(view.state.selection.main.head).toBe(end);
+    view.destroy();
+  });
+
   it("still puts the cursor into the block on a click elsewhere in it", () => {
     const pluginAction = vi.fn();
     window.javaEditor = { pluginAction };

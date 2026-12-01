@@ -1,12 +1,22 @@
 package com.example.jylos.plugin.builtin.dataview;
 
 import com.example.jylos.data.models.Note;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
+import java.time.format.TextStyle;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 
 import com.example.jylos.plugin.builtin.dataview.QueryEngine.QueryResult;
 import com.example.jylos.plugin.builtin.dataview.QueryEngine.ResultGroup;
@@ -62,6 +72,7 @@ final class DataviewRenderer {
             case TABLE -> renderTable(result, cells);
             case LIST -> renderList(result, cells);
             case TASK -> renderTasks(result, cells, toggles);
+            case CALENDAR -> renderCalendar(result, LocalDate.now());
         };
     }
 
@@ -191,6 +202,88 @@ final class DataviewRenderer {
         out.append("</li>");
     }
 
+    // ── CALENDAR ─────────────────────────────────────────────────────────────
+
+    /**
+     * A calendar of the months that have notes, plus {@code today}'s, starting at today's: a
+     * dot per note on its date, linked to it. Plain HTML and CSS, so it works where a script
+     * would not run (the editor, the reading view's policy): hidden radio buttons pick the
+     * month the arrows lead to.
+     */
+    static String renderCalendar(QueryResult result, LocalDate today) {
+        TreeMap<YearMonth, TreeMap<LocalDate, List<Page>>> months = new TreeMap<>();
+        months.put(YearMonth.from(today), new TreeMap<>());
+        int dated = 0;
+        for (ResultGroup group : result.groups()) {
+            for (ResultRow row : group.rows()) {
+                Object value = row.values().isEmpty() ? null : DqlValue.asDate(row.values().get(0));
+                LocalDate date = value instanceof LocalDateTime time ? time.toLocalDate()
+                        : value instanceof LocalDate day ? day : null;
+                if (date == null || row.page() == null) {
+                    continue;
+                }
+                months.computeIfAbsent(YearMonth.from(date), month -> new TreeMap<>())
+                        .computeIfAbsent(date, day -> new ArrayList<>()).add(row.page());
+                dated++;
+            }
+        }
+        List<YearMonth> order = new ArrayList<>(months.keySet());
+        String id = "dvc" + Integer.toHexString(Objects.hash(order.toString(), dated, months.toString()));
+        StringBuilder out = new StringBuilder("<div class=\"dataview dataview-calendar\" data-jylos-interactive>");
+        StringBuilder rules = new StringBuilder();
+        for (int i = 0; i < order.size(); i++) {
+            YearMonth month = order.get(i);
+            out.append("<input type=\"radio\" class=\"dvc-pick\" name=\"").append(id).append("\" id=\"").append(id)
+                    .append('-').append(i).append('"').append(month.equals(YearMonth.from(today)) ? " checked" : "")
+                    .append(" data-pick=\"").append(month).append("\">");
+            rules.append('#').append(id).append('-').append(i).append(":checked ~ .").append(id).append('-').append(i)
+                    .append(i + 1 < order.size() ? ", " : "");
+        }
+        out.append("<style>").append(rules).append(" { display: block; }</style>");
+        DateTimeFormatter title = DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault());
+        // Monday first, as the Calendar plugin and ISO weeks.
+        DayOfWeek first = DayOfWeek.MONDAY;
+        for (int i = 0; i < order.size(); i++) {
+            YearMonth month = order.get(i);
+            out.append("<div class=\"dvc-month ").append(id).append('-').append(i).append("\" data-month=\"")
+                    .append(month).append("\"><div class=\"dvc-head\">");
+            out.append(i > 0 ? "<label class=\"dvc-nav\" for=\"" + id + "-" + (i - 1) + "\">‹</label>"
+                    : "<span class=\"dvc-nav\"></span>");
+            out.append("<span class=\"dvc-title\">").append(Html.escape(month.format(title))).append("</span>");
+            out.append(i + 1 < order.size() ? "<label class=\"dvc-nav\" for=\"" + id + "-" + (i + 1) + "\">›</label>"
+                    : "<span class=\"dvc-nav\"></span>");
+            out.append("</div><table class=\"dvc-grid\"><thead><tr>");
+            for (int d = 0; d < 7; d++) {
+                out.append("<th>").append(Html.escape(first.plus(d).getDisplayName(TextStyle.SHORT, Locale.getDefault())))
+                        .append("</th>");
+            }
+            out.append("</tr></thead><tbody><tr>");
+            int lead = (month.atDay(1).getDayOfWeek().getValue() - first.getValue() + 7) % 7;
+            out.append("<td></td>".repeat(lead));
+            int column = lead;
+            for (int day = 1; day <= month.lengthOfMonth(); day++) {
+                LocalDate date = month.atDay(day);
+                if (column == 7) {
+                    out.append("</tr><tr>");
+                    column = 0;
+                }
+                out.append("<td data-day=\"").append(date).append('"')
+                        .append(date.equals(today) ? " class=\"dvc-today\"" : "").append("><span class=\"dvc-date\">")
+                        .append(day).append("</span><span class=\"dvc-dots\">");
+                for (Page page : months.get(month).getOrDefault(date, List.of())) {
+                    out.append("<a class=\"wikilink dvc-dot\" href=\"jylos://open-note/")
+                            .append(Html.escape(page.title().replace(" ", "%20"))).append("\" data-target=\"")
+                            .append(Html.escape(page.title())).append("\" title=\"").append(Html.escape(page.title()))
+                            .append("\"></a>");
+                }
+                out.append("</span></td>");
+                column++;
+            }
+            out.append("<td></td>".repeat((7 - column) % 7)).append("</tr></tbody></table></div>");
+        }
+        return out.append("</div>").toString();
+    }
+
     // ── Shared ───────────────────────────────────────────────────────────────
 
     private static String groupHeading(ResultGroup group, Cells cells, String count) {
@@ -225,6 +318,17 @@ final class DataviewRenderer {
                 li.dataview-task.is-done > .dataview-task-text { text-decoration: line-through; opacity: .65; }
                 ul.dataview-subtasks { padding-left: 1.6em; margin: .15em 0; }
                 li.dataview-list-item { margin: .2em 0; }
+                .dataview-calendar input.dvc-pick, .dataview-calendar .dvc-month { display: none; }
+                .dvc-head { display: flex; align-items: center; justify-content: space-between; margin: .2em 0 .4em; }
+                .dvc-title { font-weight: 700; text-transform: capitalize; }
+                .dvc-nav { width: 1.6em; text-align: center; cursor: pointer; color: var(--jylos-accent, #5563d6); user-select: none; }
+                table.dvc-grid { border-collapse: collapse; width: 100%; table-layout: fixed; }
+                table.dvc-grid th { font-weight: 400; font-size: .8em; color: var(--jylos-muted, #4a4d52); padding: .2em; }
+                table.dvc-grid td { vertical-align: top; height: 2.6em; padding: .2em; border: 1px solid var(--jylos-border, #c6c9ce); }
+                .dvc-date { font-size: .8em; color: var(--jylos-muted, #4a4d52); }
+                td.dvc-today .dvc-date { color: var(--jylos-accent, #5563d6); font-weight: 700; }
+                .dvc-dots { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; }
+                a.dvc-dot { width: .55em; height: .55em; border-radius: 50%; background: var(--jylos-accent, #5563d6); display: inline-block; text-decoration: none; border: none; }
                 .dataview-task-status {
                     font-size: .75em; border: 1px solid var(--jylos-border); border-radius: 4px;
                     padding: 0 5px; margin-left: .35em; color: var(--jylos-muted); }
@@ -263,6 +367,17 @@ final class DataviewRenderer {
                 li.dataview-task.is-done > .dataview-task-text { text-decoration: line-through; opacity: 0.65; }
                 ul.dataview-subtasks { padding-left: 1.6em; margin: 0.15em 0; }
                 li.dataview-list-item { margin: 0.2em 0; }
+                .dataview-calendar input.dvc-pick, .dataview-calendar .dvc-month { display: none; }
+                .dvc-head { display: flex; align-items: center; justify-content: space-between; margin: 0.2em 0 0.4em; }
+                .dvc-title { font-weight: 700; text-transform: capitalize; }
+                .dvc-nav { width: 1.6em; text-align: center; cursor: pointer; color: var(--jylos-accent, #5563d6); user-select: none; }
+                table.dvc-grid { border-collapse: collapse; width: 100%%; table-layout: fixed; }
+                table.dvc-grid th { font-weight: 400; font-size: 0.8em; color: var(--jylos-muted, #4a4d52); padding: 0.2em; }
+                table.dvc-grid td { vertical-align: top; height: 2.6em; padding: 0.2em; border: 1px solid var(--jylos-border, #c6c9ce); }
+                .dvc-date { font-size: 0.8em; color: var(--jylos-muted, #4a4d52); }
+                td.dvc-today .dvc-date { color: var(--jylos-accent, #5563d6); font-weight: 700; }
+                .dvc-dots { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; }
+                a.dvc-dot { width: 0.55em; height: 0.55em; border-radius: 50%%; background: var(--jylos-accent, #5563d6); display: inline-block; text-decoration: none; border: none; }
                 .dataview-task-status {
                     font-size: 0.75em; border: 1px solid %s; border-radius: 4px;
                     padding: 0 5px; margin-left: 0.35em; color: %s; }

@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import com.example.jylos.data.dao.filesystem.FolderDAOFileSystem;
 import com.example.jylos.data.dao.filesystem.NoteDAOFileSystem;
@@ -337,6 +338,52 @@ public final class DataviewPluginTest {
                 html.contains("data-jylos-action=\"act:Trip.md:1\"") && !html.contains("disabled"), html);
     }
 
+    private static void checkCalendar() {
+        FakeSource vault = new FakeSource();
+        vault.add("Launch.md", "Launch", "", "---\ndue: 2026-01-05\n---\nbody");
+        vault.add("Review.md", "Review", "", "---\ndue: 2026-01-05\n---\nbody");
+        vault.add("Trip.md", "Trip", "", "---\ndue: 2026-03-20\n---\nbody");
+        vault.add("Undated.md", "Undated", "", "no date");
+        vault.add("Odd.md", "Odd", "", "---\ndue: soon\n---\nbody");
+        vault.linkUp();
+        Ast.Query query = DqlParser.parse("CALENDAR due WHERE due");
+        check("CALENDAR parses with its date field", query.kind() == Ast.Kind.CALENDAR && query.columns().size() == 1,
+                String.valueOf(query));
+        // A language whose weeks start on Sunday, so the Monday start is the calendar's own.
+        Locale before = Locale.getDefault();
+        Locale.setDefault(Locale.US);
+        String html;
+        try {
+            html = DataviewRenderer.renderCalendar(new QueryEngine(vault).run(query, null), LocalDate.of(2026, 2, 15));
+        } finally {
+            Locale.setDefault(before);
+        }
+        int january = html.indexOf("data-month=\"2026-01\"");
+        int february = html.indexOf("data-month=\"2026-02\"");
+        int march = html.indexOf("data-month=\"2026-03\"");
+        check("a month for each month with notes, and today's", january > 0 && february > january && march > february,
+                january + " / " + february + " / " + march);
+        check("no months without notes beyond today's", !html.contains("data-month=\"2026-04\"")
+                && !html.contains("data-month=\"2025-12\""), html);
+        check("today's month is the one shown first",
+                html.matches("(?s).*<input[^>]* checked data-pick=\"2026-02\".*")
+                        && html.split("<input[^>]* checked ", -1).length == 2, html);
+        String day5 = html.substring(html.indexOf("data-day=\"2026-01-05\""));
+        day5 = day5.substring(0, day5.indexOf("</td>"));
+        check("each note is a link on its day", day5.contains("data-target=\"Launch\"")
+                && day5.contains("data-target=\"Review\"") && day5.contains("title=\"Review\""), day5);
+        String jan = html.substring(january, html.indexOf("data-day=\"2026-01-01\""));
+        check("weeks start on Monday, as in the Calendar plugin (January 2026 starts on a Thursday)",
+                jan.split("<td></td>", -1).length - 1 == 3, jan);
+        check("notes without a date are left out", !html.contains("Undated") && !html.contains("data-target=\"Odd\""),
+                html);
+        check("the calendar handles its own clicks in the editor", html.contains("data-jylos-interactive"), "");
+        String empty = DataviewRenderer.renderCalendar(new QueryEngine(vault).run(
+                DqlParser.parse("CALENDAR due WHERE file.name = \"Nope\""), null), LocalDate.of(2026, 2, 15));
+        check("with no notes, today's month alone", empty.contains("data-month=\"2026-02\"")
+                && empty.split("data-month=", -1).length == 2, empty);
+    }
+
     private static void checkCsvSource() {
         String csv = "name,age,city\nAna,34,\"Madrid, Spain\"\nLuis,28,Lima\n\"Eva \"\"E\"\"\",41,Quito\n";
         List<Page> rows = CsvRows.parse(csv, "people.csv");
@@ -613,6 +660,9 @@ public final class DataviewPluginTest {
 
         System.out.println("\n-- ticking a task from a query --");
         checkTaskToggle();
+
+        System.out.println("\n-- CALENDAR --");
+        checkCalendar();
 
         System.out.println("\n-- FROM csv(…) --");
         checkCsvSource();

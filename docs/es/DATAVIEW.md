@@ -78,6 +78,11 @@ nombre tal como se escribió.
 | `LIST [expr]` | Lista de enlaces, o de la expresión indicada |
 | `TASK` | Tareas, agrupadas por su nota |
 
+`CALENDAR file.cday FROM #diario` dibuja un calendario mensual con un punto en el día de
+cada nota, enlazado a ella. Se abre en el mes actual, y las flechas llevan a los otros meses
+que tienen notas (se saltan los que no tienen). La semana empieza en lunes, como en el
+plugin Calendario, y al pasar por un punto se ve el nombre de la nota.
+
 `WITHOUT ID` elimina la columna de enlace implícita: `TABLE WITHOUT ID rating`.
 
 En una consulta `TASK` los campos de la propia tarea se resuelven primero: `text`,

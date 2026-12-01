@@ -285,6 +285,11 @@ El manejador se ejecuta en el hilo de JavaFX con los parámetros del enlace, y s
 junto con los renderizadores de bloques del plugin. El clic conserva su efecto propio, así
 que una casilla se sigue marcando. Así funcionan las casillas de las tareas de Dataview.
 
+Un bloque cuyos controles funcionan solos, sin manejador (botones de radio y etiquetas que
+cambian lo que se ve, como el calendario de Dataview, hecho solo con HTML y CSS), marca su
+elemento exterior con `data-jylos-interactive`. En el Live Preview, un clic en una etiqueta,
+un campo o un botón de dentro se le deja a él, y el cursor no entra en el bloque.
+
 Para cambiar una nota desde un manejador, guárdala con `getNoteService()` y publica después
 `NoteEvents.ExternalNoteChangesEvent`, como cualquier cambio hecho fuera del editor. Así, una
 nota abierta con cambios sin guardar se conserva con un aviso en vez de pisarse. Para saber

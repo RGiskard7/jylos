@@ -97,7 +97,9 @@ final class Ast {
     // ── Query ────────────────────────────────────────────────────────────────
 
     enum Kind {
-        TABLE, LIST, TASK
+        TABLE, LIST, TASK,
+        /** A month calendar with a dot per note on the date its one column gives. */
+        CALENDAR
     }
 
     /** One projected column; {@code header} is the {@code AS} alias or the source text. */
