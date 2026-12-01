@@ -24,7 +24,14 @@ public enum AttachmentType {
     /** A raster image, shown in the image viewer. */
     IMAGE,
     /** An Obsidian-compatible JSON Canvas, shown in the canvas viewer. */
-    CANVAS;
+    CANVAS,
+    /**
+     * A base: views of the vault's notes defined in YAML (Obsidian's {@code .base}), shown by
+     * the plugin that draws it, or as text without one.
+     *
+     * @since 2.9.0
+     */
+    BASE;
 
     /**
      * Image extensions the image viewer shows: the ones JavaFX decodes, plus WebP, read
@@ -44,6 +51,7 @@ public enum AttachmentType {
         var all = new HashSet<>(IMAGE_EXTENSIONS);
         all.add("pdf");
         all.add("canvas");
+        all.add("base");
         return Set.copyOf(all);
     }
 
@@ -77,6 +85,9 @@ public enum AttachmentType {
         if (ext.equals("canvas")) {
             return CANVAS;
         }
+        if (ext.equals("base")) {
+            return BASE;
+        }
         if (IMAGE_EXTENSIONS.contains(ext)) {
             return IMAGE;
         }
@@ -87,7 +98,7 @@ public enum AttachmentType {
      * Checks whether a name points to a non-Markdown attachment.
      *
      * @param name filename, path or note id
-     * @return true for image, PDF or canvas files
+     * @return true for image, PDF, canvas or base files
      */
     public static boolean isAttachment(String name) {
         return fromName(name) != MARKDOWN;
@@ -102,6 +113,16 @@ public enum AttachmentType {
     public static boolean isSupportedVaultFile(String name) {
         String ext = extensionOf(name);
         return TEXT_EXTENSIONS.contains(ext) || ATTACHMENT_EXTENSIONS.contains(ext);
+    }
+
+    /**
+     * Whether a file of this type is text read and written as it is, with no frontmatter of
+     * Jylos's around it (a canvas, a base); a note is text too, but not this kind.
+     *
+     * @since 2.9.0
+     */
+    public boolean isText() {
+        return this == CANVAS || this == BASE;
     }
 
     /** @return true when this type is not {@link #MARKDOWN} */

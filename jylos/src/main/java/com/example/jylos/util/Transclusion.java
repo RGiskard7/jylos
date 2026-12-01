@@ -13,6 +13,11 @@ import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.example.jylos.data.models.Note;
+import com.example.jylos.plugin.FileViewRequest;
+import com.example.jylos.plugin.FileViews;
+import com.example.jylos.plugin.PreviewContext;
+
 /**
  * Note transclusion (embeds): expands {@code ![[Note]]} and {@code ![[Note#Heading]]}
  * in Markdown into the rendered content of the target note (or one section), inline,
@@ -88,13 +93,32 @@ public final class Transclusion {
      * @param exists         whether a link inside an embed points to an existing note
      */
     public static Result protect(String markdown, Function<String, String> contentByTitle, Predicate<String> exists) {
+        return protect(markdown, contentByTitle, exists, null);
+    }
+
+    /**
+     * Same as {@link #protect(String, Function, Predicate)}, drawing a file a plugin draws
+     * ({@link FileViews}, such as {@code ![[Books.base]]}) with its view, for the note and theme
+     * of {@code shownIn}.
+     *
+     * @param shownIn the note the embeds are in and whether the page is dark, or {@code null}
+     * @since 2.9.0
+     */
+    public static Result protect(String markdown, Function<String, String> contentByTitle, Predicate<String> exists,
+            PreviewContext shownIn) {
         Map<String, String> embeds = new HashMap<>();
         if (markdown == null || !markdown.contains("![[")) {
             return new Result(markdown == null ? "" : markdown, embeds);
         }
         int[] counter = {0};
-        String out = expand(markdown, contentByTitle, exists, 0, new HashSet<>(), embeds, counter);
+        Embedding embedding = new Embedding(contentByTitle, exists, shownIn, embeds, counter);
+        String out = expand(markdown, embedding, 0, new HashSet<>());
         return new Result(out, embeds);
+    }
+
+    /** What every embed of one page shares. */
+    private record Embedding(Function<String, String> resolver, Predicate<String> titles, PreviewContext shownIn,
+            Map<String, String> embeds, int[] counter) {
     }
 
     /** Swaps the placeholder tokens (optionally wrapped in a lone {@code <p>}) back for embed HTML. */
@@ -113,8 +137,9 @@ public final class Transclusion {
         return sb.toString();
     }
 
-    private static String expand(String md, Function<String, String> resolver, Predicate<String> titles,
-            int depth, Set<String> visited, Map<String, String> embeds, int[] counter) {
+    private static String expand(String md, Embedding embedding, int depth, Set<String> visited) {
+        Map<String, String> embeds = embedding.embeds();
+        int[] counter = embedding.counter();
         if (md == null || !md.contains("![[")) {
             return md == null ? "" : md;
         }
@@ -126,7 +151,7 @@ public final class Transclusion {
                 m.appendReplacement(sb, Matcher.quoteReplacement(m.group(0)));
                 continue;
             }
-            String html = renderEmbed(m.group(1).trim(), resolver, titles, depth, visited, embeds, counter);
+            String html = renderEmbed(m.group(1).trim(), embedding, depth, visited);
             String token = "" + TOK_START + (counter[0]++) + TOK_END;
             embeds.put(token, html);
             m.appendReplacement(sb, Matcher.quoteReplacement(token));
@@ -135,8 +160,9 @@ public final class Transclusion {
         return sb.toString();
     }
 
-    private static String renderEmbed(String ref, Function<String, String> resolver, Predicate<String> titles,
-            int depth, Set<String> visited, Map<String, String> embeds, int[] counter) {
+    private static String renderEmbed(String ref, Embedding embedding, int depth, Set<String> visited) {
+        Function<String, String> resolver = embedding.resolver();
+        Predicate<String> titles = embedding.titles();
         // Split "Title#Heading" (alias after | is ignored for embeds).
         String titlePart = ref;
         String heading = null;
@@ -155,6 +181,10 @@ public final class Transclusion {
         }
         String title = WikiLinkResolver.extractTitle(link);
         String display = heading != null && !heading.isEmpty() ? title + " › " + heading : title;
+        String extension = AttachmentType.extensionOf(link);
+        if (!extension.isEmpty() && FileViews.has(extension)) {
+            return fileView(link, extension, heading, display, embedding);
+        }
 
         if (depth >= MAX_DEPTH) {
             return notice("embed-too-deep", display, "embeds nested too deep");
@@ -177,10 +207,10 @@ public final class Transclusion {
         Set<String> nextVisited = new HashSet<>(visited);
         nextVisited.add(link.toLowerCase());
         // Comments, block anchors and tags inside the embedded note, as in the note itself.
-        String inner = expand(ReadingSyntax.inline(section), resolver, titles, depth + 1, nextVisited, embeds, counter);
+        String inner = expand(ReadingSyntax.inline(section), embedding, depth + 1, nextVisited);
         inner = WikiLinkResolver.resolve(inner, titles);
         String innerHtml = MarkdownProcessor.markdownToHtml(inner);
-        innerHtml = restore(innerHtml, embeds);
+        innerHtml = restore(innerHtml, embedding.embeds());
 
         return "<div class=\"embed\">"
                 + "<a class=\"embed-title\" href=\"" + WikiLinkResolver.PROTOCOL + urlEncode(link)
@@ -287,6 +317,30 @@ public final class Transclusion {
         String alt = IMAGE_SIZE.matcher(after).matches() ? "|" + after : after;
         String src = link.replace("%", "%25").replace(" ", "%20");
         return "<img src=\"" + MarkdownProcessor.escapeHtml(src) + "\" alt=\"" + MarkdownProcessor.escapeHtml(alt) + "\">";
+    }
+
+    /** A file a plugin draws (a base): its view, inside a box the page can tell apart. */
+    private static String fileView(String link, String extension, String heading, String display,
+            Embedding embedding) {
+        String content = embedding.resolver().apply(link);
+        if (content == null) {
+            return notice("embed-missing", display, "file not found");
+        }
+        PreviewContext shownIn = embedding.shownIn();
+        Note source = shownIn != null ? shownIn.note() : null;
+        boolean dark = shownIn != null && shownIn.darkTheme();
+        String subpath = heading != null && !heading.isEmpty() ? heading : null;
+        FileViews.Drawn drawn = FileViews.draw(extension, new FileViewRequest(link, content, subpath, source, dark));
+        if (drawn.html() != null) {
+            return "<div class=\"file-embed\" data-target=\"" + MarkdownProcessor.escapeHtml(link) + "\">"
+                    + drawn.html() + "</div>";
+        }
+        return switch (drawn.problem()) {
+            case "too-deep" -> notice("embed-too-deep", display, "embeds nested too deep");
+            case "error" -> notice("embed-error", display,
+                    "could not be drawn" + (drawn.message() != null ? ": " + drawn.message() : ""));
+            default -> notice("embed-error", display, "could not be drawn");
+        };
     }
 
     private static String notice(String cssClass, String display, String reason) {

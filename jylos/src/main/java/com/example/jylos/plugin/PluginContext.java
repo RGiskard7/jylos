@@ -7,6 +7,8 @@ import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.function.BiConsumer;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.logging.Logger;
 import java.util.prefs.Preferences;
 
@@ -68,6 +70,8 @@ public class PluginContext {
     private final Consumer<Note> noteOpenAction;
     private final BiConsumer<Integer, String> editorNavigateAction;
     private final List<String> registeredCommandIds = new ArrayList<>();
+    private Supplier<Note> openNoteSource = () -> null;
+    private Predicate<String> textInserter = text -> false;
     // Copy-on-write, unlike registeredCommandIds. Plugins today subscribe from initialize()
     // on the FX thread, but nothing in the API says they must, and a plugin that owns
     // background threads (the MCP server plugin runs an HTTP server on its own) could
@@ -869,6 +873,78 @@ public class PluginContext {
      */
     public String renderMarkdown(String markdown, Note source, boolean darkTheme) {
         return NoteMarkdown.renderBody(noteService, markdown, source, darkTheme);
+    }
+
+    /**
+     * Registers how this plugin draws the files of the vault with {@code extension}: in their
+     * own tab (over their text, which a button shows), and where a note embeds one
+     * ({@code ![[Books.base]]}, {@code ![[Books.base#View]]}) in the reading view, in Live Preview
+     * and in what {@link #renderMarkdown} draws. A file is in the vault only if Jylos lists its
+     * kind: today notes, images, PDFs, canvases and bases ({@code base}). Registering an
+     * extension again replaces its view; the views go when the plugin is turned off.
+     *
+     * @param extension the files' extension, with or without its dot ({@code "base"})
+     * @param renderer  draws one file
+     * @since 2.9.0
+     */
+    public void registerFileView(String extension, FileViewRenderer renderer) {
+        FileViews.register(pluginId, extension, renderer);
+    }
+
+    /**
+     * The note (or other file of the vault) open in the editor, as a plugin's command acts on
+     * it; empty when none is.
+     *
+     * @since 2.9.0
+     */
+    public Optional<Note> getOpenNote() {
+        try {
+            return Optional.ofNullable(openNoteSource.get());
+        } catch (RuntimeException e) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Writes {@code text} at the cursor of the note open for editing, replacing what is
+     * selected; the note is then unsaved, as when typed. Call it on the JavaFX Application
+     * Thread (from a command or a menu item).
+     *
+     * @param text what to write
+     * @return {@code false} when no note is open for editing (nothing is written)
+     * @since 2.9.0
+     */
+    public boolean insertText(String text) {
+        if (text == null) {
+            return false;
+        }
+        try {
+            return textInserter.test(text);
+        } catch (RuntimeException e) {
+            logError("Could not write in the editor", e);
+            return false;
+        }
+    }
+
+    /** What the window gives: the note open, and writing at its cursor. */
+    void useEditor(Supplier<Note> openNote, Predicate<String> inserter) {
+        this.openNoteSource = openNote != null ? openNote : () -> null;
+        this.textInserter = inserter != null ? inserter : text -> false;
+    }
+
+    /**
+     * Draws again the files open in their tabs that a plugin draws (this plugin's state behind
+     * them changed: the view chosen, say). A file with unsaved text is left as it is.
+     *
+     * @since 2.9.0
+     */
+    public void refreshFileViews() {
+        FileViews.redraw();
+    }
+
+    /** Removes this plugin's file views (safe from {@code shutdown()}). */
+    public void unregisterFileViews() {
+        FileViews.unregisterAll(pluginId);
     }
 
     /** Removes every editor block renderer registered by this plugin (safe from {@code shutdown()}). */

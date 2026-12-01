@@ -206,6 +206,8 @@ fichero independiente, sin `isPluginRemovable`) a cambio de disponibilidad incon
 | `registerEditorInlineRenderer(prefix, renderer)` | Renderiza el código en línea que empieza por `prefix` (como `` `= expresión` ``) dentro del Live Preview del editor |
 | `renderMarkdown(markdown, source, darkTheme)` | El HTML que dibuja la vista de lectura para un trozo de Markdown escrito en `source` (más abajo) |
 | `getNoteService().properties(nota)` | Todas las propiedades de una nota, por clave y en el orden en que se escriben: las que Jylos guarda en sus propios campos (etiquetas, estado…) y las demás. No lee ningún archivo y da lo mismo con cualquier almacenamiento |
+| `registerFileView(extension, renderer)` / `refreshFileViews()` / `unregisterFileViews()` | Dibuja un tipo de archivo de la bóveda que no es una nota (hoy, `.base`) en su pestaña y donde una nota lo incrusta (más abajo) |
+| `getOpenNote()` / `insertText(text)` | La nota abierta en el editor, y escribir en su cursor (`false` si no hay ninguna abierta para editar) |
 | `registerActionHandler(action, handler)` / `actionLink(action, parameters)` | Hace que un elemento de lo que dibuja el plugin se pueda pulsar, como una casilla o un botón, en la vista de lectura y en el Live Preview (más abajo) |
 | `requestOpenNote(note)` | Pedir al shell abrir nota |
 | `requestRefreshNotes()` | Pedir refresh fan-out |
@@ -318,6 +320,37 @@ se convierte en un aviso corto.
 El HTML que lleve el Markdown pasa tal cual, como en la vista de lectura, cuya
 Content-Security-Policy impide que se ejecuten scripts. Escapa `<` en el texto que deba
 seguir siendo texto antes de pasarlo. `darkTheme` decide el color de los emojis.
+
+### Vistas de archivo (`registerFileView`)
+
+`registerFileView(String extension, FileViewRenderer renderer)` hace que el plugin dibuje los
+archivos de la bóveda con esa extensión. Solo vale para los tipos de archivo que la bóveda lista;
+hoy, además de notas, imágenes, PDF y lienzos, las bases (`base`). El renderer recibe un
+`FileViewRequest`:
+
+| Campo | Qué es |
+| --- | --- |
+| `file()` | El archivo como lo nombra el enlace; en su pestaña, su ruta desde la raíz |
+| `content()` | Su texto, tal como está guardado |
+| `subpath()` | Lo que va tras `#` en la incrustación (`![[Libros.base#Vista]]`), o `null` |
+| `source()` | La nota que lo muestra: la que lo incrusta, o el propio archivo en su pestaña |
+| `darkTheme()` | Si la página es oscura |
+
+Devuelve el HTML que se muestra, o `null` para un aviso de que no se pudo dibujar. Se usa:
+- en la pestaña del archivo, sobre su texto; un botón de la cabecera cambia entre la vista y el
+  texto, que se edita y se guarda como una nota;
+- donde una nota lo incrusta, en la vista de lectura, en el Live Preview y en lo que dibuja
+  `renderMarkdown`.
+
+Se llama fuera del hilo de JavaFX, cada vez que se vuelve a dibujar. El HTML va tal cual, sin
+estilos del plugin alrededor: incluye su `<style>` y escapa lo que venga de la bóveda. No se
+ejecutan scripts; los controles sin script (radio y CSS) funcionan, y `actionLink` llega al
+plugin. Si lanza una excepción, sale un aviso con el mensaje y el resto de la página sigue. Un
+archivo dibujado dentro de otro se corta a los dos niveles.
+
+`refreshFileViews()` vuelve a dibujar los archivos abiertos en su pestaña cuando cambia algo del
+plugin que no es la bóveda (la vista elegida, por ejemplo); los cambios de la bóveda ya los
+redibujan. Las vistas se quitan al desactivar el plugin.
 
 ### Colores del tema
 

@@ -202,6 +202,8 @@ plugin out of the JAR mechanism (no independent enable/disable-by-file, no
 | `registerEditorInlineRenderer(prefix, renderer)` | Renders inline code that starts with `prefix` (such as `` `= expression` ``) in the editor's Live Preview |
 | `renderMarkdown(markdown, source, darkTheme)` | The HTML the reading view draws for a piece of Markdown written in `source` (below) |
 | `getNoteService().properties(note)` | Every property of a note, by key and in the order they are written: those Jylos keeps in its own fields (tags, status…) and the rest. It reads no file, and gives the same with either storage |
+| `registerFileView(extension, renderer)` / `refreshFileViews()` / `unregisterFileViews()` | Draws a kind of vault file that is not a note (today, `.base`) in its own tab and where a note embeds it (below) |
+| `getOpenNote()` / `insertText(text)` | The note open in the editor, and writing at its cursor (`false` when none is open for editing) |
 | `registerActionHandler(action, handler)` / `actionLink(action, parameters)` | Makes an element of your output clickable, such as a checkbox or a button, in the reading view and in Live Preview (below) |
 | `requestOpenNote(note)` | Ask the shell owner to open a note directly in the editor UI |
 | `requestRefreshNotes()` | Ask the shell to fan out a notes refresh event |
@@ -311,6 +313,36 @@ leads back to a note already shown becomes a short notice.
 Raw HTML in the Markdown passes through, as in the reading view, whose
 Content-Security-Policy keeps script from running. Escape `<` in text that must stay text
 before handing it over. `darkTheme` sets the colour of emoji.
+
+### File views (`registerFileView`)
+
+`registerFileView(String extension, FileViewRenderer renderer)` makes the plugin draw the vault's
+files with that extension. It only applies to the kinds of file the vault lists: today, besides
+notes, images, PDFs and canvases, bases (`base`). The renderer gets a `FileViewRequest`:
+
+| Field | What it is |
+| --- | --- |
+| `file()` | The file as the link names it; in its own tab, its path from the root |
+| `content()` | Its text, as saved |
+| `subpath()` | What follows `#` in the embed (`![[Books.base#View]]`), or `null` |
+| `source()` | The note showing it: the one embedding it, or the file itself in its own tab |
+| `darkTheme()` | Whether the page is dark |
+
+It returns the HTML to show, or `null` for a notice that it could not be drawn. It is used:
+- in the file's own tab, over its text; a header button switches between the view and the text,
+  which is edited and saved as a note is;
+- where a note embeds it, in the reading view, in Live Preview and in what `renderMarkdown`
+  draws.
+
+It is called off the JavaFX thread, each time the file is drawn again. The HTML goes in as it
+is, with no styles of the plugin around it: include its `<style>` and escape what comes from the
+vault. Script does not run; controls without script (radio buttons and CSS) work, and
+`actionLink` reaches the plugin. If it throws, a notice with the message is shown and the rest of
+the page stays. A file drawn inside another stops at two levels.
+
+`refreshFileViews()` draws again the files open in their tabs when something of the plugin's that
+is not the vault changes (the view chosen, say); changes to the vault already redraw them. The
+views go when the plugin is turned off.
 
 ### Theme colours
 

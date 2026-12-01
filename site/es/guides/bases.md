@@ -1,8 +1,8 @@
 # Bases
 
 Vistas de tus notas como tablas y listas, con filtros, fórmulas, grupos y resúmenes. Escribe la
-base en YAML en un bloque ```` ```base ````; la vista de lectura y la vista previa en vivo la
-dibujan. El formato es el de las bases de Obsidian.
+base en YAML en un bloque ```` ```base ```` o en un archivo `.base`; la vista de lectura y la vista
+previa en vivo la dibujan. El formato es el de las bases de Obsidian.
 
 ````markdown
 ```base
@@ -65,10 +65,22 @@ Los textos, números, fechas y listas tienen sus propias funciones: `"hola".titl
 
 `properties` pone la cabecera de una columna con `displayName`.
 
+## Archivos de base
+
+Un archivo `.base` guarda una base sola, con el mismo YAML (sin las líneas ```` ``` ````). Se abre
+en su pestaña como tablas y listas; el botón «Ver como texto» de la cabecera muestra su YAML para
+editarlo. Una nota lo incrusta con `![[Libros.base]]`, o solo una de sus vistas con
+`![[Libros.base#Por leer]]`.
+
+Comandos: **Bases: Create base** (crea una base en la carpeta de la nota abierta), **Insert base**
+(escribe un bloque en el cursor), **Embed base** (incrusta una de tus bases en el cursor), **Copy
+table** (copia la vista como tabla para una hoja de cálculo) y **Change view**.
+
+Las bóvedas SQLite no tienen archivos `.base`: usa un bloque `base`.
+
 ## Todavía no
 
-Los archivos `.base`, incrustar una base con `![[…]]`, la vista de tarjetas y editar desde la
-vista.
+La vista de tarjetas y editar desde la vista.
 
 ## Relacionado
 

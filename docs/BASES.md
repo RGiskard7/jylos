@@ -3,7 +3,8 @@
 Español: [es/BASES.md](es/BASES.md)
 
 The Bases plugin (`plugins-source/com/example/jylos/plugin/builtin/bases/`) draws views of the
-vault's files, defined in YAML in a fenced ```` ```base ```` block, as tables and lists. The
+vault's files, defined in YAML in a fenced ```` ```base ```` block or in a base file (`.base`,
+see [Base files](#base-files)), as tables and lists. The
 format is the one of Obsidian bases: a block written for one shows the same files in the other.
 It draws in the reading view and in Live Preview; while the cursor is inside the block, Live
 Preview shows its source.
@@ -106,6 +107,36 @@ names in the system's language. `relative()` writes `3 days ago` or `hace 3 día
 shows them under their column, or at the top of each group when it groups. Numbers in a summary
 show two decimals at most.
 
+## Base files
+
+A `.base` file holds a base on its own, in the same YAML as a block (without the
+```` ``` ```` lines). The vault lists it with the base icon, and it opens in its own tab:
+
+- **View:** all its views, with tabs. The tab chosen is remembered while the app stays open.
+  `this` is the base file itself.
+- **Text:** the header button ("View as text" / "View as base") shows the YAML in the editor, in
+  source mode, without properties or the format bar. It is saved as any note is, as written, with
+  no frontmatter. Going back to the view saves the text before drawing it.
+- An open base is drawn again when the vault or the file itself changes, also from outside the
+  app.
+
+A note embeds it with `![[Books.base]]` (all views) or `![[Books.base#To read]]` (that view only,
+by its name, case aside). It is drawn in the reading view and in Live Preview. Here `this` is the note embedding it. A view that does not exist shows a box with the
+reason.
+
+Commands (command palette and the Bases menu):
+
+| Command | What it does |
+| --- | --- |
+| Bases: Create base | Creates `Untitled base.base` in the open note's folder, with a view to start from, and opens it |
+| Bases: Insert base | Writes a `base` block at the cursor; with no note open, shows it to copy |
+| Bases: Embed base | Picks one of the vault's bases and writes `![[path.base]]` at the cursor |
+| Bases: Copy table | Copies the open base's chosen view as tab-separated text, to paste into a spreadsheet |
+| Bases: Change view | Chooses the view the open base shows, and the one *Copy table* copies |
+
+A SQLite vault keeps no files besides notes, so it has no `.base` files: there, write a base in a
+`base` block.
+
 ## Errors
 
 YAML that does not parse, a filter that does not work out or an unknown function shows a box
@@ -121,7 +152,6 @@ notes are left out. Attachments are files of the base too, without properties.
 
 ## Not done yet
 
-- `.base` files and embedding a base (`![[books.base]]`).
 - The cards, kanban and map views.
 - Editing a base or a property from the view.
 - `file.embeds` is an empty list; `icon()` shows the icon's name.
@@ -133,5 +163,7 @@ notes are left out. Attachments are files of the base too, without properties.
 - `BasesPluginTest`: YAML, filters, sorting, groups, limits, formulas, summaries, `this` and
   the HTML, over a vault in memory.
 - `BasesIndexTest`: the index over a vault on disk.
+- `BasesFileViewTest`: base files: the view an embed names, the view chosen in its tab, `this`
+  and the table as text.
 
 Run them with `scripts/test-plugins.sh`.

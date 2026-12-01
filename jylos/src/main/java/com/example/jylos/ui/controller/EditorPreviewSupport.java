@@ -279,7 +279,7 @@ public final class EditorPreviewSupport {
         NoteService notes = host.noteService();
         LinkIndex links = notes != null ? notes.linkIndex() : LinkIndex.EMPTY;
         Transclusion.Result embed = Transclusion.protect("![[" + link + "]]", l -> embedContent(l, source),
-                candidate -> links.exists(candidate, sourceId));
+                candidate -> links.exists(candidate, sourceId), new PreviewContext(source, lastDarkTheme));
         return Transclusion.restore(MarkdownProcessor.markdownToHtml(embed.markdown()), embed.embeds()).strip();
     }
 

@@ -1,7 +1,8 @@
 # Bases
 
 Views of your notes as tables and lists, with filters, formulas, groups and summaries. Write the
-base in YAML in a fenced ```` ```base ```` block; the reading view and Live Preview draw it.
+base in YAML in a fenced ```` ```base ```` block or in a `.base` file; the reading view and Live
+Preview draw it.
 The format is the one of Obsidian bases.
 
 ````markdown
@@ -65,9 +66,21 @@ Text, numbers, dates and lists have their own functions: `"hello".title()`,
 
 `properties` sets a column's header with `displayName`.
 
+## Base files
+
+A `.base` file holds a base on its own, in the same YAML (without the ```` ``` ```` lines). It opens
+in its own tab as tables and lists; the header's "View as text" button shows its YAML to edit it.
+A note embeds it with `![[Books.base]]`, or just one of its views with `![[Books.base#To read]]`.
+
+Commands: **Bases: Create base** (creates a base in the open note's folder), **Insert base**
+(writes a block at the cursor), **Embed base** (embeds one of your bases at the cursor), **Copy
+table** (copies the view as a table for a spreadsheet) and **Change view**.
+
+SQLite vaults have no `.base` files: use a `base` block.
+
 ## Not yet
 
-`.base` files, embedding a base with `![[…]]`, the cards view and editing from the view.
+The cards view and editing from the view.
 
 ## Related
 

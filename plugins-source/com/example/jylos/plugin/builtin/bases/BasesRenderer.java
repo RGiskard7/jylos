@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.IntFunction;
 import java.util.regex.Pattern;
 
 import com.example.jylos.plugin.builtin.bases.BasesValues.Html;
@@ -42,6 +43,14 @@ final class BasesRenderer {
     }
 
     static String render(BaseSpec spec, List<Drawn> views, Cells cells) {
+        return render(spec, views, cells, 0, null);
+    }
+
+    /**
+     * @param selected  the view shown first when there are tabs
+     * @param tabAction the link each tab tells the plugin it was chosen with, by index, or {@code null}
+     */
+    static String render(BaseSpec spec, List<Drawn> views, Cells cells, int selected, IntFunction<String> tabAction) {
         StringBuilder out = new StringBuilder("<div class=\"bases\" data-jylos-interactive=\"true\">");
         if (views.size() == 1) {
             Drawn only = views.get(0);
@@ -57,7 +66,7 @@ final class BasesRenderer {
             for (int i = 0; i < shown; i++) {
                 out.append("<input type=\"radio\" class=\"bases-pick bases-pick-").append(i).append("\" name=\"")
                         .append(group).append("\" id=\"").append(group).append('-').append(i).append('"')
-                        .append(i == 0 ? " checked" : "").append('>');
+                        .append(i == selected ? " checked" : "").append('>');
             }
             out.append("<div class=\"bases-tabs\">");
             for (int i = 0; i < shown; i++) {
@@ -65,7 +74,11 @@ final class BasesRenderer {
                 String name = drawn.view().name() != null ? drawn.view().name()
                         : BasesPlugin.tr("view.untitled", "View") + " " + (i + 1);
                 out.append("<label class=\"bases-tab bases-tab-").append(i).append("\" for=\"").append(group)
-                        .append('-').append(i).append("\">").append(escape(name)).append("</label>");
+                        .append('-').append(i).append('"');
+                if (tabAction != null) {
+                    out.append(" data-jylos-action=\"").append(escape(tabAction.apply(i))).append('"');
+                }
+                out.append('>').append(escape(name)).append("</label>");
             }
             out.append("</div><div class=\"bases-views\">");
             for (int i = 0; i < shown; i++) {

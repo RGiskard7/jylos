@@ -31,12 +31,13 @@ public final class NoteIcons {
             case IMAGE -> "fth-image";
             case PDF -> "fth-file";
             case CANVAS -> "fth-grid";
+            case BASE -> "fth-database";
             default -> KanbanModel.isBoard(note.getContent()) ? "fth-columns" : "fth-file-text";
         };
     }
 
     /**
-     * The style class of {@code note}'s kind (icon-type-note, -board, -canvas, -image or -pdf),
+     * The style class of {@code note}'s kind (icon-type-note, -board, -canvas, -image, -pdf or -base),
      * which the themes colour when coloured icons are on.
      */
     public static String typeClassFor(Note note) {
@@ -54,6 +55,7 @@ public final class NoteIcons {
             case "fth-grid" -> TYPE_CLASS_PREFIX + "canvas";
             case "fth-image" -> TYPE_CLASS_PREFIX + "image";
             case "fth-file" -> TYPE_CLASS_PREFIX + "pdf";
+            case "fth-database" -> TYPE_CLASS_PREFIX + "base";
             default -> null;
         };
     }

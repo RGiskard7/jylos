@@ -8,8 +8,12 @@
   - vistas de tabla y de lista, con orden, agrupación, límite y resúmenes (`Sum`, `Average`, `Median`, `Earliest`… o los de la propia base) bajo cada columna. Con varias vistas, unas pestañas pasan de una a otra;
   - `this` es la nota que muestra la base, y un error se muestra en un recuadro con el motivo en lugar de la vista.
 
-  Los archivos `.base` y las tarjetas llegarán más adelante. Ver `docs/BASES.md`.
+  - **Archivos `.base`:** la bóveda los lista con su icono y se abren en su pestaña con sus vistas; la pestaña elegida se recuerda mientras la app sigue abierta. El botón «Ver como texto» muestra el YAML para editarlo en modo fuente, y se guarda tal cual, sin frontmatter. Una nota incrusta una base con `![[Libros.base]]`, o una sola vista con `![[Libros.base#Por leer]]`, en la vista de lectura y en la vista previa en vivo. Las bóvedas SQLite no tienen archivos `.base`: ahí se usa el bloque.
+  - Comandos: *Bases: Create base*, *Insert base* (escribe un bloque en el cursor), *Embed base*, *Copy table* (copia la vista como texto con tabuladores, para una hoja de cálculo) y *Change view*.
+
+  Las tarjetas llegarán más adelante. Ver `docs/BASES.md`.
 - Para plugins: `getNoteService().properties(nota)` da todas las propiedades de una nota, por clave y en su orden, sin leer el archivo.
+- Para plugins: `registerFileView(extensión, renderer)` dibuja un tipo de archivo de la bóveda que no es una nota en su pestaña y donde una nota lo incrusta; `getOpenNote()` da la nota abierta en el editor e `insertText(texto)` escribe en su cursor. Ver `docs/PLUGINS.md`.
 
 ## [2.8.0] - 2026-12-01
 

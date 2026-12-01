@@ -196,7 +196,8 @@ public class MarkdownPreview {
         // would otherwise rewrite. Each embed is rendered now and parked behind a token,
         // re-injected after CommonMark (see Transclusion).
         Transclusion.Result embeds = Transclusion.protect(raw,
-                title -> embedContentByTitle(title, o.embeddedContentResolver()), exists);
+                title -> embedContentByTitle(title, o.embeddedContentResolver()), exists,
+                new PreviewContext(o.context() != null ? o.context().note() : null, isDarkTheme));
         raw = embeds.markdown();
 
         // [[WikiLinks]] are resolved in the raw Markdown, then passed through CommonMark,
@@ -633,7 +634,7 @@ public class MarkdownPreview {
                 .embed-body > :first-child { margin-top: 0; }
                 .embed-body > :last-child { margin-bottom: 0; }
                 .embed-note { color: #f87171; font-size: 0.8em; font-style: italic; }
-                .embed-missing, .embed-cycle, .embed-too-deep { border-left-color: #ef4444; background-color: #2a1c1f; }
+                .embed-missing, .embed-cycle, .embed-too-deep, .embed-error { border-left-color: #ef4444; background-color: #2a1c1f; }
                 """;
         return base
                 + readingSyntaxStyles(true)
@@ -692,7 +693,7 @@ public class MarkdownPreview {
                 .embed-body > :first-child { margin-top: 0; }
                 .embed-body > :last-child { margin-bottom: 0; }
                 .embed-note { color: #d1242f; font-size: 0.8em; font-style: italic; }
-                .embed-missing, .embed-cycle, .embed-too-deep { border-left-color: #d1242f; background-color: #fff0f0; }
+                .embed-missing, .embed-cycle, .embed-too-deep, .embed-error { border-left-color: #d1242f; background-color: #fff0f0; }
                 """;
         return base
                 + readingSyntaxStyles(false)

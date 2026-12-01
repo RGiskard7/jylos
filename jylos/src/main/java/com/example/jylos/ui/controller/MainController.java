@@ -958,6 +958,7 @@ public class MainController {
                     pluginUi, editorController, editorHooks, pluginUi, editorController.blockRenderers(), this::handleUiNoteOpenRequest,
                     this::handleUiHeadingNavigationRequest, pluginUi, pluginUi);
             pluginManager.setOpenNote(() -> tabsSupport.inSight(getCurrentNote()));
+            pluginManager.setTextInserter(text -> editorController != null && editorController.insertText(text));
 
             PluginLifecycle.LoadResult pluginLoadResult = pluginLifecycle
                     .registerCoreAndExternalPlugins(pluginManager);

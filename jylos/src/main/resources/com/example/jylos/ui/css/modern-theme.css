@@ -5276,6 +5276,7 @@
     -fx-icon-image: #1a7f37;
     -fx-icon-canvas: #0e7490;
     -fx-icon-board: #0969da;
+    -fx-icon-base: #8250df;
 }
 .colored-icons .icon-type-folder {
     -fx-icon-color: -fx-icon-folder;
@@ -5291,6 +5292,9 @@
 }
 .colored-icons .icon-type-board {
     -fx-icon-color: -fx-icon-board;
+}
+.colored-icons .icon-type-base {
+    -fx-icon-color: -fx-icon-base;
 }
 
 /* A folder's own colour (folder menu > Colour), on its row's icon only (as Obsidian's Iconize

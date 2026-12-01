@@ -161,8 +161,12 @@ public class EditorController implements PreviewEnhancerRegistry {
                 reevaluateModifiedState();
                 handleSave(true);
             },
-            this::showBoard, this::openNoteByTitle, this::publishCreated, () -> preview.lastDarkTheme()),
+            shown -> this.fileView.showBoard(shown), this::openNoteByTitle, this::publishCreated, () -> preview.lastDarkTheme()),
             () -> this.noteService, key -> getString(key, key));
+    /** A file a plugin draws (a base) shown as its view, or as text on request; the board's button too. */
+    private final EditorFileViewSupport fileView = new EditorFileViewSupport(this::boardLayer, new PreviewHost(),
+            link -> this.blockRenderSupport.runAction(link), () -> this.preview.lastDarkTheme(),
+            () -> handleSave(false), () -> !this.isModified, () -> loadNote(this.currentNote));
     /** The note's folders and its lock, in the title row. */
     private final EditorTitleRowSupport titleRow = new EditorTitleRowSupport();
     private final EditorFormattingSupport formatting = new EditorFormattingSupport(() -> this.noteContentArea,
@@ -550,6 +554,8 @@ public class EditorController implements PreviewEnhancerRegistry {
         blockRenderSupport.onRenderersChanged(() -> Platform.runLater(() -> refreshEditorBlockRenders(true)));
         noteContentArea.setActionHandler(blockRenderSupport::runAction);
         preview.setActionRunner(blockRenderSupport::runAction);
+        fileView.wire(new EditorFileViewSupport.Chrome(editorPreviewSplitPane, noteOnlyControls, boardViewIcon,
+                boardViewTooltip, togglePropertiesBtn, toggleTagsBtn, formatToolbar, this::getString));
         if (noteContentArea != null) {
             noteContentArea.setTagHandler(tag -> {
                 if (tagLinkHandler != null) {
@@ -613,6 +619,7 @@ public class EditorController implements PreviewEnhancerRegistry {
     }
 
     private void setLivePreviewEnabled(boolean enabled, boolean persist) {
+        fileView.livePreviewChosen(enabled);
         if (noteContentArea != null) {
             noteContentArea.setLivePreviewEnabled(enabled);
         }
@@ -671,7 +678,11 @@ public class EditorController implements PreviewEnhancerRegistry {
 
 
 
-    @FXML private void handleBoardView(ActionEvent e) { kanban.toggle(currentNote); }
+    @FXML private void handleBoardView(ActionEvent e) {
+        if (!fileView.toggle(currentNote)) {
+            kanban.toggle(currentNote);
+        }
+    }
     @FXML private void handleEmptyCreate(ActionEvent e)       { publish(SystemActionEvent.ActionType.NEW_NOTE); }
     @FXML private void handleEmptyCreateCanvas(ActionEvent e) { publish(SystemActionEvent.ActionType.NEW_CANVAS); }
     @FXML private void handleEmptyGoToFile(ActionEvent e)     { publish(SystemActionEvent.ActionType.QUICK_SWITCHER); }
@@ -712,7 +723,9 @@ public class EditorController implements PreviewEnhancerRegistry {
         if (type != AttachmentType.CANVAS) {
             clearReusableCanvasIfClean();
         }
-        if (type.isAttachment()) {
+        // A base is text: edited in the editor, shown as its view by the plugin that draws it.
+        boolean textFile = EditorFileViewSupport.isTextFile(currentNote);
+        if (type.isAttachment() && !textFile) {
             showAttachment(currentNote, type);
             capturePersistedBaseline(currentNote);
             setModifiedState(false);
@@ -721,6 +734,7 @@ public class EditorController implements PreviewEnhancerRegistry {
             return;
         }
         hideAttachmentViewer();
+        fileView.prepare(currentNote, noteContentArea);
 
         if (noteContentArea != null) {
             noteContentArea.setText(orEmpty(currentNote.getContent()));
@@ -731,7 +745,7 @@ public class EditorController implements PreviewEnhancerRegistry {
         }
 
         setNoteOpen(true);
-        UiNodes.show(boardViewBtn, kanban.show(currentNote));
+        UiNodes.show(boardViewBtn, textFile ? fileView.show(currentNote) : kanban.show(currentNote));
         titleRow.showPath(currentNote);
         properties.rebuild();
         capturePersistedBaseline(currentNote);
@@ -988,21 +1002,9 @@ public class EditorController implements PreviewEnhancerRegistry {
         return attachmentViewer;
     }
 
-    /** Shows the open board note as its board, or its panes (source and reading view). */
-    private void showBoard(boolean board) {
-        UiNodes.show(editorPreviewSplitPane, !board);
-        UiNodes.show(noteOnlyControls, !board);
-        UiNodes.show(boardLayer(), board);
-        if (!board) {
-            attachmentViewer.getChildren().clear();
-        }
-        boardViewIcon.setIconLiteral(board ? "fth-file-text" : "fth-columns");
-        boardViewTooltip.setText(board ? getString("kanban.view_markdown", "View as Markdown")
-                : getString("kanban.view_board", "View as board"));
-    }
-
     private void hideAttachmentViewer() {
         kanban.clear();
+        fileView.clear();
         UiNodes.show(boardViewBtn, false);
         viewingAttachment = false;
         currentAttachmentType = AttachmentType.MARKDOWN;
@@ -1144,8 +1146,8 @@ public class EditorController implements PreviewEnhancerRegistry {
             currentNote.setCustomProperties(properties.collect());
         }
         String contentBeforeHooks = currentNote.getContent();
-        // Plugin editor hooks may transform the content before it is persisted.
-        if (editorHooks != null && !editorHooks.isEmpty()) {
+        // Plugin editor hooks may transform the content before it is persisted (a note's, not a base's).
+        if (editorHooks != null && !editorHooks.isEmpty() && !EditorFileViewSupport.isTextFile(currentNote)) {
             String transformed = editorHooks.applyBeforeSave(currentNote, currentNote.getContent());
             if (!transformed.equals(currentNote.getContent())) {
                 currentNote.setContent(transformed);
@@ -1245,6 +1247,7 @@ public class EditorController implements PreviewEnhancerRegistry {
             subscriptions.add(eventBus.subscribe(vaultEvent,
                     event -> Platform.runLater(() -> refreshEditorBlockRenders(false))));
         }
+        fileView.listenTo(eventBus, subscriptions); // a base shown in its tab draws the vault too
 
         if (noteTitleField != null) {
             noteTitleField.textProperty().addListener((obs, oldVal, newVal) -> {
@@ -1259,6 +1262,7 @@ public class EditorController implements PreviewEnhancerRegistry {
     public void teardown() {
         blockRenderSupport.shutdown();
         preview.shutdown();
+        fileView.shutdown();
         subscriptions.forEach(EventBus.Subscription::cancel);
         subscriptions.clear();
     }
@@ -1342,6 +1346,7 @@ public class EditorController implements PreviewEnhancerRegistry {
 
     public void refreshPreview(boolean darkTheme) {
         preview.refresh(darkTheme);
+        fileView.refresh();
     }
 
     public boolean isPreviewVisible() {
@@ -1414,6 +1419,7 @@ public class EditorController implements PreviewEnhancerRegistry {
         preview.setDarkTheme(darkTheme);
         blockRenderSupport.setDarkTheme(darkTheme);
         kanban.applyTheme(darkTheme);
+        fileView.refresh();
         if (noteContentArea != null) {
             noteContentArea.setEditorTheme(darkTheme, accentColor);
         }
@@ -1515,9 +1521,9 @@ public class EditorController implements PreviewEnhancerRegistry {
 
     private String liveEditorContent(Note note) {
         if (noteContentArea != null) {
-            return orEmpty(noteContentArea.getText());
+            return EditorFileViewSupport.forReading(note, orEmpty(noteContentArea.getText()));
         }
-        return note != null ? orEmpty(note.getContent()) : "";
+        return note != null ? EditorFileViewSupport.forReading(note, orEmpty(note.getContent())) : "";
     }
 
     /** What the properties panel reads from, and tells, this editor. */
@@ -1540,7 +1546,7 @@ public class EditorController implements PreviewEnhancerRegistry {
 
         @Override
         public boolean viewingAttachment() {
-            return viewingAttachment;
+            return viewingAttachment || EditorFileViewSupport.isTextFile(currentNote);
         }
 
         @Override

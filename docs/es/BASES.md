@@ -3,7 +3,8 @@
 English: [../BASES.md](../BASES.md)
 
 El plugin Bases (`plugins-source/com/example/jylos/plugin/builtin/bases/`) dibuja vistas de los
-archivos de la bóveda, definidas en YAML en un bloque ```` ```base ````, como tablas y listas. El
+archivos de la bóveda, definidas en YAML en un bloque ```` ```base ```` o en un archivo de base
+(`.base`, ver [Archivos de base](#archivos-de-base)), como tablas y listas. El
 formato es el de las bases de Obsidian: un bloque escrito para una muestra los mismos archivos en
 la otra. Se dibuja en la vista de lectura y en la vista previa en vivo; con el cursor dentro del
 bloque, la vista previa en vivo muestra su texto.
@@ -107,6 +108,37 @@ meses y días en el idioma del sistema. `relative()` escribe `hace 3 días` o `3
 los muestra bajo su columna, o arriba de cada grupo si agrupa. Los números de un resumen salen
 con dos decimales como mucho.
 
+## Archivos de base
+
+Un archivo `.base` guarda una base sola, con el mismo YAML que un bloque (sin las líneas
+```` ``` ````). La bóveda lo lista con el icono de base y se abre en su pestaña:
+
+- **Vista:** todas sus vistas, con pestañas. La pestaña elegida se recuerda mientras la app sigue
+  abierta. `this` es el propio archivo de base.
+- **Texto:** el botón de la cabecera («Ver como texto» / «Ver como base») muestra el YAML en el
+  editor, en modo fuente, sin propiedades ni barra de formato. Se guarda como cualquier nota, tal
+  cual, sin frontmatter. Al volver a la vista, el texto se guarda antes de dibujarse.
+- Una base abierta se vuelve a dibujar cuando cambia la bóveda o el propio archivo, también desde
+  fuera de la app.
+
+Una nota la incrusta con `![[Libros.base]]` (todas las vistas) o `![[Libros.base#Por leer]]` (solo
+esa vista, por su nombre, sin distinguir mayúsculas). Se dibuja en la vista de lectura y en la vista
+previa en vivo. Aquí `this` es la nota que la incrusta. Una vista que no
+existe muestra un recuadro con el motivo.
+
+Comandos (paleta de comandos y menú Bases):
+
+| Comando | Qué hace |
+| --- | --- |
+| Bases: Create base | Crea `Base sin título.base` en la carpeta de la nota abierta, con una vista para empezar, y la abre |
+| Bases: Insert base | Escribe un bloque `base` en el cursor; sin nota abierta, lo muestra para copiarlo |
+| Bases: Embed base | Elige una de las bases de la bóveda y escribe `![[ruta.base]]` en el cursor |
+| Bases: Copy table | Copia la vista elegida de la base abierta como texto con tabuladores, para pegarla en una hoja de cálculo |
+| Bases: Change view | Elige la vista que muestra la base abierta, y la que copia *Copy table* |
+
+Una bóveda SQLite no guarda archivos aparte de las notas, así que no tiene archivos `.base`: ahí
+una base se escribe en un bloque `base`.
+
 ## Errores
 
 Un YAML que no se puede leer, un filtro que no se puede calcular o una función que no existe
@@ -124,7 +156,6 @@ archivos de la base, sin propiedades.
 
 ## Pendiente
 
-- Los archivos `.base` y la incrustación de una base (`![[libros.base]]`).
 - Las vistas de tarjetas, kanban y mapa.
 - Editar la base o una propiedad desde la vista.
 - `file.embeds` es una lista vacía; `icon()` muestra el nombre del icono.
@@ -136,5 +167,7 @@ archivos de la base, sin propiedades.
 - `BasesPluginTest`: YAML, filtros, orden, grupos, límite, fórmulas, resúmenes, `this` y el
   HTML, sobre una bóveda en memoria.
 - `BasesIndexTest`: el índice sobre una bóveda en disco.
+- `BasesFileViewTest`: los archivos de base: la vista nombrada en una incrustación, la vista
+  elegida en su pestaña, `this` y la tabla como texto.
 
 Se ejecutan con `scripts/test-plugins.sh`.

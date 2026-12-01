@@ -22,6 +22,8 @@ final class FormatToolbarSupport {
     private Node bar;
     private Node notch;
     private boolean visible = true;
+    /** The open file is not Markdown (a base): no bar and no notch, whatever the user chose. */
+    private boolean suppressed;
     private Consumer<Boolean> onChange = shown -> { };
 
     /** Takes the bar and, from the editor pane, the arrow and the notch, by their FXML ids. */
@@ -59,11 +61,17 @@ final class FormatToolbarSupport {
         return visible;
     }
 
+    /** Hides the bar and its notch while the open file is not Markdown, keeping the choice for notes. */
+    void setSuppressed(boolean suppressed) {
+        this.suppressed = suppressed;
+        apply();
+    }
+
     private void apply() {
-        UiNodes.show(bar, visible);
+        UiNodes.show(bar, visible && !suppressed);
         if (notch != null) {
             // Laid out over the editor's bottom edge, so only shown, never taken out of the layout.
-            notch.setVisible(!visible);
+            notch.setVisible(!visible && !suppressed);
         }
     }
 }
