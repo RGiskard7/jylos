@@ -54,11 +54,11 @@ let
 in
 stdenv.mkDerivation rec {
   pname = "jylos";
-  version = "2.7.0";
+  version = "2.8.0";
 
   src = fetchurl {
     url = "https://github.com/RGiskard7/jylos/releases/download/v${version}/jylos-linux-amd64.deb";
-    hash = "sha256-562QSma47pQa1iyIfyDEF1a2MrAl0rDb5AKQsNDg9Xg=";
+    hash = "sha256-dPCs53e3KjJ8rOkIrqrIaryK9Jx8tkaFuHbMvR3iigA=";
   };
 
   nativeBuildInputs = [
