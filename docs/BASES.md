@@ -1,0 +1,137 @@
+# Bases
+
+Español: [es/BASES.md](es/BASES.md)
+
+The Bases plugin (`plugins-source/com/example/jylos/plugin/builtin/bases/`) draws views of the
+vault's files, defined in YAML in a fenced ```` ```base ```` block, as tables and lists. The
+format is the one of Obsidian bases: a block written for one shows the same files in the other.
+It draws in the reading view and in Live Preview; while the cursor is inside the block, Live
+Preview shows its source.
+
+````markdown
+```base
+filters:
+  and:
+    - file.hasTag("book")
+    - 'status != "abandoned"'
+formulas:
+  per_star: "(pages / rating).round(1)"
+properties:
+  formula.per_star:
+    displayName: Pages per star
+views:
+  - type: table
+    name: Books
+    order: [file.name, author, pages, formula.per_star]
+    sort:
+      - property: pages
+        direction: DESC
+    summaries:
+      pages: Sum
+  - type: list
+    name: By author
+    order: [file.name, author]
+```
+````
+
+## The YAML
+
+| Key | What it holds |
+| --- | --- |
+| `filters` | A statement (a formula that is true or false), or `and`, `or` or `not` over a list of statements and other filters. `not` keeps the files for which none is true. Without filters a base takes every file of the vault |
+| `formulas` | Named formulas, used as `formula.name` |
+| `properties` | Settings of each property; `displayName` is the column header |
+| `summaries` | Named summary formulas over `values`, the column's values: `values.mean().round(3)` |
+| `views` | The views, each with `type` (`table` or `list`), `name`, `filters` (added to the base's with `and`), `order` (the properties shown), `sort` (a list of `property` and `direction`, `ASC` or `DESC`), `groupBy` (`property` and `direction`), `groupOrder` (the groups shown, in order; `null` is the group without a value), `limit` and `summaries` (property to summary name) |
+
+A base without `views` shows a table with the file name. A view without `order` shows the file
+name. Rows are sorted by name unless the view sorts them; empty values go last in either
+direction. `limit` applies after sorting and before grouping. With several views the block shows
+tabs to switch between them; they work without scripts, so they work in the reading view too.
+
+Other view types (`cards`, `kanban`, `map`) are drawn as a table with a note saying so.
+
+## Formulas
+
+The language takes after JavaScript expressions:
+- operators `+ - * / %`, `== != < > <= >=`, `! && ||` and parentheses;
+- strings in single or double quotes, numbers, `true`, `false`, `null`, lists `[1, 2]` and
+  regular expressions `/a+/gi`;
+- members `a.b` and `a["b"]`, indexes `list[0]`, calls `f(x)` and methods `value.f(x)`.
+
+| Name | Is |
+| --- | --- |
+| `file` | The row's file |
+| `note` | Its properties: `note.price`, `note["unit price"]` |
+| `formula` | The base's formulas: `formula.per_star` |
+| `this` | The note showing the base: `this.file.name`, `this.status` |
+| any other name | A property of the row: `price` is `note.price` |
+
+Inside `filter`, `map` and `reduce`, `value` is the element, `index` its position and `acc`
+what has been accumulated; in a summary, `values` is the list of the column's values.
+
+### Values
+
+Properties come typed: numbers, booleans, lists, dates (`2024-03-01`, with or without a time),
+and links (`"[[Note]]"`). A date with a time zone, such as the files' dates, is shown in local
+time.
+
+Dates take durations: `date + "1M"`, `today() + "7d"`, `now() - "2h"`, with units `y`, `M`,
+`w`, `d`, `h`, `m`, `s` (or `year(s)`, `month(s)`…). Two dates subtracted give a duration, which
+compares with another: `(file.mtime - file.ctime) > duration("1w")`. A duration times a number
+must have the duration first.
+
+### Functions
+
+| Of | Functions |
+| --- | --- |
+| Global | `if`, `date`, `duration`, `now`, `today`, `number`, `list`, `link`, `file`, `image`, `icon`, `html`, `escapeHTML`, `max`, `min`, `random` |
+| Any value | `isTruthy()`, `isType(type)`, `toString()`, `isEmpty()` |
+| Text | `length`, `contains`, `containsAll`, `containsAny`, `startsWith`, `endsWith`, `lower`, `title`, `trim`, `replace` (text or regular expression, with `$1`), `repeat`, `reverse`, `slice`, `split(separator, n)` |
+| Number | `abs`, `ceil`, `floor`, `round(digits)`, `toFixed(digits)` |
+| Date | `year`, `month`, `day`, `hour`, `minute`, `second`, `millisecond`, `date()`, `time()`, `format(pattern)`, `relative()` |
+| List | `length`, `contains`, `containsAll`, `containsAny`, `filter`, `map`, `reduce`, `flat`, `join`, `reverse`, `slice`, `sort`, `unique`; also `sum`, `mean`, `median`, `min`, `max` |
+| File | `name`, `basename`, `path`, `folder`, `ext`, `size`, `properties`, `tags`, `links`, `backlinks`, `ctime`, `mtime`; `asLink(display)`, `hasLink(file or path)`, `hasProperty(name)`, `hasTag(tags…)` (counts nested tags), `inFolder(folder)` (counts subfolders) |
+| Link | `asFile()`, `linksTo(file)` |
+| Object | `keys()`, `values()`, `isEmpty()` |
+| Regular expression | `matches(text)` |
+
+`format` takes Moment.js patterns (`YYYY-MM-DD`, `D MMMM YYYY`, `HH:mm`), with month and day
+names in the system's language. `relative()` writes `3 days ago` or `hace 3 días`.
+
+### Summaries
+
+`Average`, `Min`, `Max`, `Sum`, `Range`, `Median`, `Stddev`, `Earliest`, `Latest`, `Checked`,
+`Unchecked`, `Empty`, `Filled` and `Unique`, or the name of a formula of `summaries`. A table
+shows them under their column, or at the top of each group when it groups. Numbers in a summary
+show two decimals at most.
+
+## Errors
+
+YAML that does not parse, a filter that does not work out or an unknown function shows a box
+with the reason in place of the view. An error in one formula shows in its cells only.
+
+## Data
+
+The index (`BasesIndex`) reads each note from what the app already holds: its properties through
+`NoteService.properties(note)`, its tags and links from the note, and the tags and links written
+in its text from a summary the storage keeps with the note (`NoteService.derived`), so a base
+does not read every file each time it is drawn. A note is read again when it changes. Private
+notes are left out. Attachments are files of the base too, without properties.
+
+## Not done yet
+
+- `.base` files and embedding a base (`![[books.base]]`).
+- The cards, kanban and map views.
+- Editing a base or a property from the view.
+- `file.embeds` is an empty list; `icon()` shows the icon's name.
+
+## Tests
+
+- `BasesAcceptanceTest`: the examples of the published Bases help, each expression with the
+  result the help gives (inputs and results only), with the exact number of cases pinned.
+- `BasesPluginTest`: YAML, filters, sorting, groups, limits, formulas, summaries, `this` and
+  the HTML, over a vault in memory.
+- `BasesIndexTest`: the index over a vault on disk.
+
+Run them with `scripts/test-plugins.sh`.

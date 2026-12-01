@@ -1,0 +1,77 @@
+# Bases
+
+Vistas de tus notas como tablas y listas, con filtros, fórmulas, grupos y resúmenes. Escribe la
+base en YAML en un bloque ```` ```base ````; la vista de lectura y la vista previa en vivo la
+dibujan. El formato es el de las bases de Obsidian.
+
+````markdown
+```base
+filters:
+  and:
+    - file.hasTag("libro")
+formulas:
+  por_estrella: "(paginas / nota).round(1)"
+views:
+  - type: table
+    name: Libros
+    order: [file.name, autor, paginas, formula.por_estrella]
+    sort:
+      - property: paginas
+        direction: DESC
+    summaries:
+      paginas: Sum
+  - type: list
+    name: Lista
+    order: [file.name, autor]
+```
+````
+
+Con varias vistas, unas pestañas pasan de una a otra.
+
+## Filtros
+
+Un filtro es una fórmula que se cumple o no para cada archivo, como `file.hasTag("libro")`,
+`file.inFolder("Lecturas")`, `estado != "hecho"` o `file.hasLink(this.file)`. Se combinan bajo
+`and`, `or` y `not`. Los `filters` de arriba valen para todas las vistas; los de una vista se
+suman a ellos.
+
+## Fórmulas
+
+`formulas` pone nombre a cálculos, que se muestran como `formula.nombre`. Un nombre suelto es una
+propiedad de la nota (`precio` es `note.precio`), `file` es el archivo (`file.name`,
+`file.mtime`, `file.tags`) y `this` es la nota que muestra la base.
+
+```yaml
+formulas:
+  total: "precio * cantidad"
+  vence_pronto: 'vence < today() + "7d"'
+  etiqueta: 'if(hecho, "✔ " + file.name, file.name)'
+```
+
+Los textos, números, fechas y listas tienen sus propias funciones: `"hola".title()`,
+`(2.567).toFixed(2)`, `fecha.format("D MMMM YYYY")`, `tags.contains("x")`,
+`[1, 2, 3].filter(value > 1)`.
+
+## Vistas
+
+| Clave | Hace |
+| --- | --- |
+| `type` | `table` o `list` |
+| `order` | Las propiedades que se muestran, en orden |
+| `sort` | `property` y `direction` (`ASC` o `DESC`); manda el primero |
+| `groupBy` | Agrupa las filas por una propiedad |
+| `limit` | Cuántas filas como mucho |
+| `summaries` | Un resumen bajo una columna: `Sum`, `Average`, `Min`, `Max`, `Median`, `Earliest`, `Latest`, `Filled`, `Unique`… |
+
+`properties` pone la cabecera de una columna con `displayName`.
+
+## Todavía no
+
+Los archivos `.base`, incrustar una base con `![[…]]`, la vista de tarjetas y editar desde la
+vista.
+
+## Relacionado
+
+- Detalles técnicos: [BASES.md](https://github.com/RGiskard7/jylos/blob/main/docs/es/BASES.md)
+- [Dataview](/es/guides/dataview)
+- [Plugins](/es/guides/plugins)

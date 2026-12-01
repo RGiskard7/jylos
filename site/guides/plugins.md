@@ -27,7 +27,7 @@ There are two kinds of plugins:
 MCP Server opens a local port, and Publish and Auto Backup write files outside your vault, so
 they start off until you want them. When you update Jylos, each plugin stays as you had it.
 
-See also the [Dataview guide](/guides/dataview).
+See also the [Dataview guide](/guides/dataview) and the [Bases guide](/guides/bases).
 
 ## Restricted mode
 

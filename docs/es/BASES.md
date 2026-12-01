@@ -1,0 +1,140 @@
+# Bases
+
+English: [../BASES.md](../BASES.md)
+
+El plugin Bases (`plugins-source/com/example/jylos/plugin/builtin/bases/`) dibuja vistas de los
+archivos de la bóveda, definidas en YAML en un bloque ```` ```base ````, como tablas y listas. El
+formato es el de las bases de Obsidian: un bloque escrito para una muestra los mismos archivos en
+la otra. Se dibuja en la vista de lectura y en la vista previa en vivo; con el cursor dentro del
+bloque, la vista previa en vivo muestra su texto.
+
+````markdown
+```base
+filters:
+  and:
+    - file.hasTag("libro")
+    - 'estado != "abandonado"'
+formulas:
+  por_estrella: "(paginas / nota).round(1)"
+properties:
+  formula.por_estrella:
+    displayName: Páginas por estrella
+views:
+  - type: table
+    name: Libros
+    order: [file.name, autor, paginas, formula.por_estrella]
+    sort:
+      - property: paginas
+        direction: DESC
+    summaries:
+      paginas: Sum
+  - type: list
+    name: Por autor
+    order: [file.name, autor]
+```
+````
+
+## El YAML
+
+| Clave | Qué guarda |
+| --- | --- |
+| `filters` | Una condición (una fórmula verdadera o falsa), o `and`, `or` o `not` sobre una lista de condiciones y otros filtros. `not` deja los archivos para los que no se cumple ninguna. Sin filtros, una base toma todos los archivos de la bóveda |
+| `formulas` | Fórmulas con nombre, que se usan como `formula.nombre` |
+| `properties` | Ajustes de cada propiedad; `displayName` es la cabecera de su columna |
+| `summaries` | Resúmenes con nombre, fórmulas sobre `values`, los valores de la columna: `values.mean().round(3)` |
+| `views` | Las vistas, cada una con `type` (`table` o `list`), `name`, `filters` (se suman a los de la base con `and`), `order` (las propiedades que muestra), `sort` (una lista de `property` y `direction`, `ASC` o `DESC`), `groupBy` (`property` y `direction`), `groupOrder` (los grupos que muestra, en orden; `null` es el grupo sin valor), `limit` y `summaries` (propiedad y nombre del resumen) |
+
+Una base sin `views` muestra una tabla con el nombre de cada archivo, y una vista sin `order`
+también. Las filas se ordenan por nombre salvo que la vista diga otra cosa; los valores vacíos
+van al final en los dos sentidos. `limit` se aplica después de ordenar y antes de agrupar. Con
+varias vistas, el bloque muestra pestañas para pasar de una a otra; funcionan sin scripts, así
+que también en la vista de lectura.
+
+Los demás tipos de vista (`cards`, `kanban`, `map`) se dibujan como tabla, con un aviso.
+
+## Fórmulas
+
+El lenguaje sigue las expresiones de JavaScript:
+- operadores `+ - * / %`, `== != < > <= >=`, `! && ||` y paréntesis;
+- textos entre comillas simples o dobles, números, `true`, `false`, `null`, listas `[1, 2]` y
+  expresiones regulares `/a+/gi`;
+- miembros `a.b` y `a["b"]`, índices `lista[0]`, llamadas `f(x)` y métodos `valor.f(x)`.
+
+| Nombre | Es |
+| --- | --- |
+| `file` | El archivo de la fila |
+| `note` | Sus propiedades: `note.precio`, `note["precio unidad"]` |
+| `formula` | Las fórmulas de la base: `formula.por_estrella` |
+| `this` | La nota que muestra la base: `this.file.name`, `this.estado` |
+| cualquier otro nombre | Una propiedad de la fila: `precio` es `note.precio` |
+
+Dentro de `filter`, `map` y `reduce`, `value` es el elemento, `index` su posición y `acc` lo
+acumulado; en un resumen, `values` es la lista de valores de la columna.
+
+### Valores
+
+Las propiedades llegan con su tipo: números, booleanos, listas, fechas (`2024-03-01`, con o sin
+hora) y enlaces (`"[[Nota]]"`). Una fecha con zona horaria, como las de los archivos, se muestra
+en la hora local.
+
+A una fecha se le suman duraciones: `date + "1M"`, `today() + "7d"`, `now() - "2h"`, con las
+unidades `y`, `M`, `w`, `d`, `h`, `m`, `s` (o `year(s)`, `month(s)`…). Dos fechas restadas dan
+una duración, que se compara con otra: `(file.mtime - file.ctime) > duration("1w")`. Al
+multiplicar una duración por un número, la duración va primero.
+
+### Funciones
+
+| De | Funciones |
+| --- | --- |
+| Globales | `if`, `date`, `duration`, `now`, `today`, `number`, `list`, `link`, `file`, `image`, `icon`, `html`, `escapeHTML`, `max`, `min`, `random` |
+| Cualquier valor | `isTruthy()`, `isType(tipo)`, `toString()`, `isEmpty()` |
+| Texto | `length`, `contains`, `containsAll`, `containsAny`, `startsWith`, `endsWith`, `lower`, `title`, `trim`, `replace` (texto o expresión regular, con `$1`), `repeat`, `reverse`, `slice`, `split(separador, n)` |
+| Número | `abs`, `ceil`, `floor`, `round(decimales)`, `toFixed(decimales)` |
+| Fecha | `year`, `month`, `day`, `hour`, `minute`, `second`, `millisecond`, `date()`, `time()`, `format(patrón)`, `relative()` |
+| Lista | `length`, `contains`, `containsAll`, `containsAny`, `filter`, `map`, `reduce`, `flat`, `join`, `reverse`, `slice`, `sort`, `unique`; además `sum`, `mean`, `median`, `min`, `max` |
+| Archivo | `name`, `basename`, `path`, `folder`, `ext`, `size`, `properties`, `tags`, `links`, `backlinks`, `ctime`, `mtime`; `asLink(texto)`, `hasLink(archivo o ruta)`, `hasProperty(nombre)`, `hasTag(etiquetas…)` (cuenta las anidadas), `inFolder(carpeta)` (cuenta las subcarpetas) |
+| Enlace | `asFile()`, `linksTo(archivo)` |
+| Objeto | `keys()`, `values()`, `isEmpty()` |
+| Expresión regular | `matches(texto)` |
+
+`format` usa los patrones de Moment.js (`YYYY-MM-DD`, `D MMMM YYYY`, `HH:mm`), con los nombres de
+meses y días en el idioma del sistema. `relative()` escribe `hace 3 días` o `3 days ago`.
+
+### Resúmenes
+
+`Average`, `Min`, `Max`, `Sum`, `Range`, `Median`, `Stddev`, `Earliest`, `Latest`, `Checked`,
+`Unchecked`, `Empty`, `Filled` y `Unique`, o el nombre de una fórmula de `summaries`. La tabla
+los muestra bajo su columna, o arriba de cada grupo si agrupa. Los números de un resumen salen
+con dos decimales como mucho.
+
+## Errores
+
+Un YAML que no se puede leer, un filtro que no se puede calcular o una función que no existe
+muestran un recuadro con el motivo en lugar de la vista. Un error en una fórmula sale solo en
+sus celdas.
+
+## Datos
+
+El índice (`BasesIndex`) lee cada nota de lo que la app ya tiene: sus propiedades con
+`NoteService.properties(nota)`, sus etiquetas y enlaces de la nota, y las etiquetas y enlaces
+escritos en el texto de un resumen que el almacenamiento guarda con la nota
+(`NoteService.derived`), así que una base no lee todos los archivos cada vez que se dibuja. Una
+nota se vuelve a leer cuando cambia. Las notas privadas quedan fuera. Los adjuntos también son
+archivos de la base, sin propiedades.
+
+## Pendiente
+
+- Los archivos `.base` y la incrustación de una base (`![[libros.base]]`).
+- Las vistas de tarjetas, kanban y mapa.
+- Editar la base o una propiedad desde la vista.
+- `file.embeds` es una lista vacía; `icon()` muestra el nombre del icono.
+
+## Tests
+
+- `BasesAcceptanceTest`: los ejemplos de la ayuda publicada de Bases, cada expresión con el
+  resultado que da la ayuda (solo entradas y resultados), con el número exacto de casos fijado.
+- `BasesPluginTest`: YAML, filtros, orden, grupos, límite, fórmulas, resúmenes, `this` y el
+  HTML, sobre una bóveda en memoria.
+- `BasesIndexTest`: el índice sobre una bóveda en disco.
+
+Se ejecutan con `scripts/test-plugins.sh`.

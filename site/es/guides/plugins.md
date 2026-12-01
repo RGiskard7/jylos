@@ -27,7 +27,7 @@ Hay dos tipos de plugins:
 MCP Server abre un puerto local, y Publish y Auto Backup escriben ficheros fuera de tu bóveda, así
 que empiezan apagados hasta que los quieras. Al actualizar Jylos, cada plugin sigue como lo tenías.
 
-Ver también la [guía de Dataview](/es/guides/dataview).
+Ver también la [guía de Dataview](/es/guides/dataview) y la [guía de Bases](/es/guides/bases).
 
 ## Modo restringido
 

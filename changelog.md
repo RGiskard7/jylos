@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+- **Bases:** plugin nuevo, activado de serie. Un bloque ```` ```base ```` con una base en YAML se dibuja en la vista de lectura y en la vista previa en vivo como tablas y listas de las notas de la bóveda. El formato es el de las bases de Obsidian:
+  - filtros con `and`, `or` y `not`, para toda la base o para una vista, como `file.hasTag("libro")`, `file.inFolder("Lecturas")`, `estado != "hecho"` o `file.hasLink(this.file)`;
+  - fórmulas con nombre (`formula.total`), con operadores, fechas y duraciones (`today() + "7d"`) y las funciones de textos, números, fechas, listas, enlaces y archivos (`"hola".title()`, `(2.5).round()`, `fecha.format("D MMMM YYYY")`, `[1, 2, 3].filter(value > 1)`);
+  - vistas de tabla y de lista, con orden, agrupación, límite y resúmenes (`Sum`, `Average`, `Median`, `Earliest`… o los de la propia base) bajo cada columna. Con varias vistas, unas pestañas pasan de una a otra;
+  - `this` es la nota que muestra la base, y un error se muestra en un recuadro con el motivo en lugar de la vista.
+
+  Los archivos `.base` y las tarjetas llegarán más adelante. Ver `docs/BASES.md`.
+- Para plugins: `getNoteService().properties(nota)` da todas las propiedades de una nota, por clave y en su orden, sin leer el archivo.
+
 ## [2.8.0] - 2026-12-01
 
 - **Identidad visual propia:** una guía, en `docs/BRAND.md`, fija los colores de la marca y de la app, la tipografía, los iconos, la forma, el uso del logo y cómo llevarlo a una app móvil. La app la sigue:

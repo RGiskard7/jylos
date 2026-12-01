@@ -201,6 +201,7 @@ plugin out of the JAR mechanism (no independent enable/disable-by-file, no
 | `registerEditorBlockRenderer(language, renderer)` | Renders a fenced block inline in the editor's Live Preview |
 | `registerEditorInlineRenderer(prefix, renderer)` | Renders inline code that starts with `prefix` (such as `` `= expression` ``) in the editor's Live Preview |
 | `renderMarkdown(markdown, source, darkTheme)` | The HTML the reading view draws for a piece of Markdown written in `source` (below) |
+| `getNoteService().properties(note)` | Every property of a note, by key and in the order they are written: those Jylos keeps in its own fields (tags, status…) and the rest. It reads no file, and gives the same with either storage |
 | `registerActionHandler(action, handler)` / `actionLink(action, parameters)` | Makes an element of your output clickable, such as a checkbox or a button, in the reading view and in Live Preview (below) |
 | `requestOpenNote(note)` | Ask the shell owner to open a note directly in the editor UI |
 | `requestRefreshNotes()` | Ask the shell to fan out a notes refresh event |

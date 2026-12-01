@@ -138,7 +138,8 @@ try {
         $deps = @(
             "org\xerial\sqlite-jdbc",
             "org\commonmark\commonmark",
-            "org\controlsfx\controlsfx"
+            "org\controlsfx\controlsfx",
+            "org\yaml\snakeyaml"
         )
         foreach ($dep in $deps) {
             $depPath = Join-Path $MavenRepo $dep
