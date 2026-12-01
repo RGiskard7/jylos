@@ -19,6 +19,7 @@ import com.example.jylos.data.models.Note;
 import com.example.jylos.ui.controller.NotesListController;
 
 import javafx.application.Platform;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.ListView;
 import javafx.scene.layout.Region;
@@ -46,6 +47,7 @@ class NotesGridVirtualizationTest {
     @Test
     void theGridOnlyBuildsCardsForVisibleRows() throws Exception {
         AtomicReference<ListView<?>> gridRef = new AtomicReference<>();
+        AtomicReference<Parent> rootRef = new AtomicReference<>();
         AtomicReference<ListView<Note>> sourceRef = new AtomicReference<>();
         AtomicInteger cardsBuilt = new AtomicInteger();
         CountDownLatch shown = new CountDownLatch(1);
@@ -72,11 +74,12 @@ class NotesGridVirtualizationTest {
             });
 
             gridRef.set(findGrid(container));
+            rootRef.set(container);
             shown.countDown();
         });
 
         assertTrue(shown.await(20, TimeUnit.SECONDS), "the grid should have been built");
-        waitForFxIdle();
+        layOut(rootRef.get());
 
         ListView<?> grid = gridRef.get();
         assertNotNull(grid, "the grid should be in the scene");
@@ -100,6 +103,7 @@ class NotesGridVirtualizationTest {
     @Test
     void everyNoteIsAccountedForAcrossTheRows() throws Exception {
         AtomicReference<ListView<?>> gridRef = new AtomicReference<>();
+        AtomicReference<Parent> rootRef = new AtomicReference<>();
         CountDownLatch shown = new CountDownLatch(1);
 
         Platform.runLater(() -> {
@@ -121,11 +125,12 @@ class NotesGridVirtualizationTest {
             });
 
             gridRef.set(findGrid(container));
+            rootRef.set(container);
             shown.countDown();
         });
 
         assertTrue(shown.await(20, TimeUnit.SECONDS));
-        waitForFxIdle();
+        layOut(rootRef.get());
 
         // Chunking must not drop or duplicate notes: virtualization is about what is
         // built, never about what the grid contains.
@@ -190,6 +195,22 @@ class NotesGridVirtualizationTest {
     }
 
     /** Lets pending FX work (layout, cell creation) settle. */
+    /**
+     * Runs a layout pass now, as the first frame would. The grid takes its width there and
+     * chunks its rows for it; waiting for the FX queue to drain does not guarantee a pass, and
+     * on a slow machine (CI) the rows were read before it, still one card each.
+     */
+    private static void layOut(Parent root) throws InterruptedException {
+        CountDownLatch done = new CountDownLatch(1);
+        Platform.runLater(() -> {
+            root.applyCss();
+            root.layout();
+            done.countDown();
+        });
+        assertTrue(done.await(10, TimeUnit.SECONDS), "the layout pass should run");
+        waitForFxIdle();
+    }
+
     private static void waitForFxIdle() throws InterruptedException {
         for (int i = 0; i < 3; i++) {
             CountDownLatch idle = new CountDownLatch(1);

@@ -21,9 +21,11 @@ jobs:
       # Clases con riesgo de pérdida de datos, ya caracterizadas con test de sabotaje real.
       # Ver gauntlet.config (gitignored) para el detalle por clase.
       TARGET_CLASSES: 'com.example.jylos.data.dao.sqlite.FolderDAOSQLite,com.example.jylos.data.dao.filesystem.FolderDAOFileSystem,com.example.jylos.data.dao.filesystem.NoteDAOFileSystem,com.example.jylos.data.dao.filesystem.TagDAOFileSystem'
-      # UiPresentationFxmlGuardTest necesita ventana JavaFX real: aborta el proceso
-      # aislado de PIT si no se excluye.
-      EXCLUDED_TESTS: 'com.example.jylos.tests.UiPresentationFxmlGuardTest'
+      # Tests de interfaz que necesitan la UI JavaFX real y no pasan dentro del proceso de
+      # PIT (con surefire sí): UiPresentationFxmlGuardTest aborta el proceso, y los de la
+      # barra lateral (SidebarExplorerModeTest, SidebarClassicFolderOrderTest) fallan en la
+      # pasada de cobertura y paran el gate. No cubren las clases de datos de TARGET_CLASSES.
+      EXCLUDED_TESTS: 'com.example.jylos.tests.UiPresentationFxmlGuardTest,com.example.jylos.tests.SidebarExplorerModeTest,com.example.jylos.tests.SidebarClassicFolderOrderTest'
       # Umbral: porcentaje real medido (KILLED+TIMED_OUT / total) el 2026-08-15. Solo subir.
       MUTATION_THRESHOLD: '68'
 
