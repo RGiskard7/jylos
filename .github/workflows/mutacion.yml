@@ -36,7 +36,15 @@ jobs:
         with:
           java-version: '21'
           distribution: 'temurin'
-          cache: maven
+
+      # Maven's downloads, kept between runs; see latest-jylos.yml for why not `cache: maven`.
+      - name: Cache Maven downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-${{ runner.os }}-
 
       - name: Install headless UI test support
         run: |
