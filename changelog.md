@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-01
+
 - **Identidad visual propia:** una guía, en `docs/BRAND.md`, fija los colores de la marca y de la app, la tipografía, los iconos, la forma, el uso del logo y cómo llevarlo a una app móvil. La app la sigue:
   - el tema oscuro es grafito, un gris casi neutro con un tinte frío, con el índigo claro como acento (enlaces, iconos, botones) y todos los textos con el contraste que pide WCAG AA;
   - el editor, la vista de lectura y el grafo toman los colores del tema claro u oscuro, como ya hacían con un tema externo: un solo juego de colores en toda la ventana. Los enlaces y las etiquetas van en el acento; los encabezados y el código en línea, en el color del texto; el resaltado es igual en el editor, la lectura y la barra de formato. El cuadro que aparece al arrancar también toma los colores del tema;
@@ -14,7 +16,7 @@
   - **Corregido:** el icono del cuadro de arranque y de Acerca de se veía borroso en pantallas Retina: se cargaba a 72 píxeles y la pantalla lo estiraba; ahora tiene los píxeles que pide la pantalla.
   - Icono nuevo: la J en constelación con un degradado de menta a índigo sobre azul noche, con caras sombreadas, reflejos en un índigo que tira a violeta y nodos con brillo y un borde claro y fino, en la app, los instaladores, la web y el banner. Su fuente es `icons/app-icon.svg`.
   - Para temas: con un tema externo, el código en línea de la vista de lectura va en el color del texto en lugar del acento. La plantilla de temas (`themes/_template`) usa el acento de Jylos.
-
+- **Corregido:** en la vista de lectura, la **negrita**, los encabezados, las cabeceras de las tablas y los títulos de las notas incrustadas salían con el grosor normal, porque la fuente del sistema no tiene el grosor que se pedía (600) y lo dibujaba normal; ahora salen en negrita, como en el editor.
 - **Dataview: funciones y más sintaxis.**
   - `(x) => …` es una función, para `map`, `filter`, `reduce`, `sort`, `minby`, `maxby` y para `any`, `all` y `none` (por ejemplo, `any(file.tasks, (t) => !t.completed)`).
   - Nuevas `list`, `array` y `object`. `any`, `all` y `none` aceptan también varios valores sueltos.
@@ -25,15 +27,9 @@
   - La cabecera de una columna calculada es lo que se escribió (`length(file.tasks)`) en lugar de «value».
   - **Corregido:** en un texto, la barra invertida delante de una letra desaparecía, así que `"\d+"` buscaba `d+` y no cifras. Ahora se queda, y solo escapa una comilla o a sí misma; por eso `"\n"` ya no es un salto de línea.
   - **Cambia:** `and` y `or` pesan lo mismo y se leen de izquierda a derecha, como define Dataview: `a or b and c` es `(a or b) and c`. Antes `and` iba primero. Para otra cosa hay que usar paréntesis.
-
 - **Dataview: imágenes, notas incrustadas y formato en los resultados.** Un valor con una imagen o una nota incrustada (`portada:: ![[portada.jpg]]`), negrita, enlaces o etiquetas se dibuja como en la nota, con el aspecto de la vista de lectura; antes salía su texto tal cual. `embed(enlace)` muestra una nota incrustada, y `![[Nota]]` en una consulta es un enlace incrustado. El HTML escrito en un valor sigue saliendo como texto.
 - **Dataview: las consultas en línea `` `= expresión` `` se ven también en la vista previa en vivo,** y vuelve a salir el código al poner el cursor encima. Antes solo se veían en la vista de lectura.
-- Para plugins: `PluginContext.renderMarkdown(markdown, nota, oscuro)` da el HTML que dibuja la vista de lectura para un trozo de Markdown escrito en una nota (enlaces, incrustaciones e imágenes resueltos desde ella), y `registerEditorInlineRenderer(prefijo, renderer)` dibuja en la vista previa en vivo el código en línea que empieza por ese prefijo. Un `EditorBlockRenderer` puede saber si el editor está en oscuro con `render(nota, código, oscuro)`. Ver `docs/PLUGINS.md`.
-
-- **Corregido:** en la vista de lectura, la **negrita**, los encabezados, las cabeceras de las tablas y los títulos de las notas incrustadas salían con el grosor normal, porque la fuente del sistema no tiene el grosor que se pedía (600) y lo dibujaba normal; ahora salen en negrita, como en el editor.
-
 - **Corregido en Dataview:** `regextest(patrón, texto)` y `regexmatch(patrón, texto)` tomaban los argumentos al revés y daban el resultado contrario a lo que dice la documentación de Dataview; ahora van en ese orden y `regexmatch` exige que coincida todo el texto salvo que el patrón lleve `^` o `$`. `startswith` y `endswith` distinguen mayúsculas. `truncate` añade `...` (o el sufijo indicado) solo cuando corta el texto. `sum` de una lista vacía es nulo y suma textos uniéndolos. Estas funciones aceptan también listas y dan una lista de resultados.
-
 - **Dataview: el resto de funciones, duraciones y CSV.**
   - Funciones nuevas: `display`, `meta`, `hash` (da el mismo número que Dataview), `containsword`, `substring`, `padleft`, `padright`, `slice`, `firstvalue`, `extract`, `ldefault`, `product`, `currencyformat`, `localtime` y `durationformat`. `date(texto, "MM/dd/yyyy")` lee una fecha en ese formato (`"x"` y `"X"`, milisegundos y segundos). `split` recibe una expresión regular y un límite, y `flat` una profundidad. `number("17 años")` da 17.
   - Campos `file.ext`, `file.aliases`, `file.day` (la propiedad `date`, o una fecha en el nombre) y `file.frontmatter`.
@@ -41,7 +37,6 @@
   - Los enlaces a un encabezado o a un bloque (`[[Nota#Encabezado]]`, `[[Nota#^bloque]]`) lo conservan, abren ahí y no son iguales al enlace a la nota entera; `\|` es una barra dentro del nombre.
   - `FROM csv("datos/libros.csv")` consulta las filas de un CSV de la bóveda.
   - **Cambia:** `contains` distingue mayúsculas en un texto, como en Dataview (`icontains` no), y mira dentro de los elementos de una lista. `lower`, `upper`, `replace`, `default` y `number` aplicados a una lista dan una lista.
-
 - **Dataview: listas y tareas con su jerarquía.**
   - `TASK` muestra las subtareas y notas anidadas bajo su tarea, y una subtarea que también cumple la consulta no se repite.
   - Cada tarea tiene `children`, `parent`, `fullyCompleted` (ella y todas sus subtareas hechas), `checked`, `section` (el encabezado bajo el que está), `tags`, `outlinks`, `blockId` y `annotated`.
@@ -50,11 +45,10 @@
   - Un campo entre corchetes puede llevar corchetes (`[clave:: [valor]]`). Los nombres de campo admiten cualquier alfabeto y emojis, y se les quita la puntuación (`Fecha límite.` es `fecha-límite`).
   - En las propiedades, `tag: a b` son dos etiquetas.
   - **Cambia:** un valor con comas solo es una lista si cada parte es un valor (número, texto entre comillas, fecha, enlace…), como en Dataview: `ciudad:: Madrid, España` es un texto y `números:: 1, 2, 3` una lista. Un campo vacío es nulo.
-
 - **Dataview: las tareas de una consulta `TASK` se pueden marcar.** Su casilla marca o desmarca la tarea en su nota, en la vista de lectura y en la vista previa en vivo. Solo cambia el carácter entre los corchetes, y solo si esa línea sigue siendo la tarea; si la nota ha cambiado, no se toca y se avisa. Una nota abierta con cambios sin guardar se conserva con un aviso.
-- Para plugins: `registerActionHandler(acción, manejador)` y `actionLink(acción, parámetros)` hacen que un elemento de lo que dibuja un plugin (una casilla, un botón) se pueda pulsar en la vista de lectura y en la vista previa en vivo. `NoteEvents.ExternalNoteChangesEvent` dice qué notas cambiaron con `getCreated()`, `getChanged()`, `getDeleted()` y `getRenamed()`. Ver `docs/PLUGINS.md`.
-
 - **Dataview: consulta `CALENDAR`.** `CALENDAR fecha FROM …` dibuja un calendario mensual con un punto en el día de cada nota, enlazado a ella, en la vista de lectura y en la vista previa en vivo. Se abre en el mes actual y las flechas pasan a los otros meses con notas; la semana empieza en lunes, como en el plugin Calendario.
+- Para plugins: `PluginContext.renderMarkdown(markdown, nota, oscuro)` da el HTML que dibuja la vista de lectura para un trozo de Markdown escrito en una nota (enlaces, incrustaciones e imágenes resueltos desde ella), y `registerEditorInlineRenderer(prefijo, renderer)` dibuja en la vista previa en vivo el código en línea que empieza por ese prefijo. Un `EditorBlockRenderer` puede saber si el editor está en oscuro con `render(nota, código, oscuro)`. Ver `docs/PLUGINS.md`.
+- Para plugins: `registerActionHandler(acción, manejador)` y `actionLink(acción, parámetros)` hacen que un elemento de lo que dibuja un plugin (una casilla, un botón) se pueda pulsar en la vista de lectura y en la vista previa en vivo. `NoteEvents.ExternalNoteChangesEvent` dice qué notas cambiaron con `getCreated()`, `getChanged()`, `getDeleted()` y `getRenamed()`. Ver `docs/PLUGINS.md`.
 - Para plugins: un bloque con `data-jylos-interactive` gestiona sus propios controles (etiquetas, botones, casillas) en la vista previa en vivo sin que el cursor entre en él.
 
 ## [2.7.0] - 2026-11-25
