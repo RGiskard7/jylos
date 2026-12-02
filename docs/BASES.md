@@ -166,6 +166,9 @@ Commands (command palette and the Bases menu):
 | Bases: Copy table | Copies the open base's chosen view as tab-separated text, to paste into a spreadsheet |
 | Bases: Change view | Chooses the view the open base shows, and the one *Copy table* copies |
 
+An empty tab (a new tab, or no note open) has a **New base** tile, which does what *Bases: Create
+base* does.
+
 A SQLite vault keeps no files besides notes, so it has no `.base` files: there, write a base in a
 `base` block.
 
@@ -179,8 +182,10 @@ with the reason in place of the view. An error in one formula shows in its cells
 The index (`BasesIndex`) reads each note from what the app already holds: its properties through
 `NoteService.properties(note)`, its tags and links from the note, and the tags and links written
 in its text from a summary the storage keeps with the note (`NoteService.derived`), so a base
-does not read every file each time it is drawn. A note is read again when it changes. Private
-notes are left out. Attachments are files of the base too, without properties.
+does not read every file each time it is drawn. A note is read again when it changes.
+When the vault has a `.base` file, the index is read in the background at startup, so the first
+base opened does not wait for the vault to be read; a base opened while it is read waits for that
+read instead of starting another one. Private notes are left out. Attachments are files of the base too, without properties.
 
 ## Not done yet
 

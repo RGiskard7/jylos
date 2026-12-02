@@ -203,6 +203,7 @@ plugin out of the JAR mechanism (no independent enable/disable-by-file, no
 | `renderMarkdown(markdown, source, darkTheme)` | The HTML the reading view draws for a piece of Markdown written in `source` (below) |
 | `getNoteService().properties(note)` | Every property of a note, by key and in the order they are written: those Jylos keeps in its own fields (tags, status…) and the rest. It reads no file, and gives the same with either storage |
 | `registerFileView(extension, renderer)` / `refreshFileViews()` / `unregisterFileViews()` | Draws a kind of vault file that is not a note (today, `.base`) in its own tab and where a note embeds it (below) |
+| `registerNewTabAction(actionId, label, iconLiteral, action)` / `unregisterNewTabActions()` | A tile in an empty tab (a new tab, or no note open), after the app's own: such as Bases' *New base*. Feather icon literal like `fth-database`, or none; the same `actionId` again replaces it; removed automatically on disable. The tiles go in even rows (five: five across, three and two, two a row or one) |
 | `getOpenNote()` / `insertText(text)` | The note open in the editor, and writing at its cursor (`false` when none is open for editing) |
 | `registerActionHandler(action, handler)` / `actionLink(action, parameters)` | Makes an element of your output clickable, such as a checkbox or a button, in the reading view and in Live Preview (below) |
 | `requestOpenNote(note)` | Ask the shell owner to open a note directly in the editor UI |

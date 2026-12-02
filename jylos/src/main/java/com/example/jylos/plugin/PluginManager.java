@@ -668,6 +668,7 @@ public class PluginManager {
             editorBlockRendererRegistry.unregisterEditorBlockRenderers(pluginId);
         }
         FileViews.unregisterAll(pluginId);
+        NewTabActions.unregisterAll(pluginId);
         PluginContext context = pluginContexts.get(pluginId);
         if (context != null) {
             context.unregisterAllCommands();

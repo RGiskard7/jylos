@@ -947,6 +947,26 @@ public class PluginContext {
         FileViews.unregisterAll(pluginId);
     }
 
+    /**
+     * Offers {@code action} in an empty tab (a new tab, or no note open), as a tile after the
+     * app's own (new canvas, go to file, graph, Kanban board): such as "New base". Registering
+     * the same {@code actionId} again replaces it; the tiles go when the plugin is turned off.
+     *
+     * @param actionId    stable id, unique within this plugin
+     * @param label       what the tile says
+     * @param iconLiteral Ikonli Feather literal (e.g. {@code "fth-database"}) or null
+     * @param action      invoked on the JavaFX Application Thread when chosen
+     * @since 2.9.0
+     */
+    public void registerNewTabAction(String actionId, String label, String iconLiteral, Runnable action) {
+        NewTabActions.register(pluginId, actionId, label, iconLiteral, action);
+    }
+
+    /** Removes this plugin's empty-tab actions (safe from {@code shutdown()}). */
+    public void unregisterNewTabActions() {
+        NewTabActions.unregisterAll(pluginId);
+    }
+
     /** Removes every editor block renderer registered by this plugin (safe from {@code shutdown()}). */
     public void unregisterEditorBlockRenderers() {
         if (editorBlockRendererRegistry != null) {

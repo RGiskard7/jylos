@@ -169,6 +169,9 @@ Comandos (paleta de comandos y menú Bases):
 | Bases: Copy table | Copia la vista elegida de la base abierta como texto con tabuladores, para pegarla en una hoja de cálculo |
 | Bases: Change view | Elige la vista que muestra la base abierta, y la que copia *Copy table* |
 
+La pestaña vacía (una pestaña nueva, o sin nota abierta) tiene la ficha **Nueva base**, que hace
+lo mismo que *Bases: Create base*.
+
 Una bóveda SQLite no guarda archivos aparte de las notas, así que no tiene archivos `.base`: ahí
 una base se escribe en un bloque `base`.
 
@@ -184,7 +187,9 @@ El índice (`BasesIndex`) lee cada nota de lo que la app ya tiene: sus propiedad
 `NoteService.properties(nota)`, sus etiquetas y enlaces de la nota, y las etiquetas y enlaces
 escritos en el texto de un resumen que el almacenamiento guarda con la nota
 (`NoteService.derived`), así que una base no lee todos los archivos cada vez que se dibuja. Una
-nota se vuelve a leer cuando cambia. Las notas privadas quedan fuera. Los adjuntos también son
+nota se vuelve a leer cuando cambia. Si la bóveda tiene algún archivo `.base`, el índice se lee en
+segundo plano al arrancar, para que la primera base que se abre no espere a leer la bóveda; una
+base que se abre mientras se lee espera a esa lectura en lugar de empezar otra. Las notas privadas quedan fuera. Los adjuntos también son
 archivos de la base, sin propiedades.
 
 ## Pendiente

@@ -53,6 +53,7 @@ A plugin extends `AbstractPlugin` and receives a `PluginContext` exposing these 
 - `registerSidePanel(...)` — a node in the right panel.
 - `registerPreviewEnhancer(...)` — CSS/JS and per-note HTML post-processing for the Markdown preview.
 - `registerToolbarButton(...)` — a button in the main toolbar.
+- `registerNewTabAction(...)` — a tile in an empty tab, such as *New base*.
 - `registerStatusBarItem(...)` — an item in the status bar, which the plugin keeps and updates.
 - `registerEditorHook(...)` — `onBeforeTextInsert`, `onBeforeSave`, `onAfterSave`.
 - `registerEditorBlockRenderer(...)` — render a fenced block inline in Live Preview.

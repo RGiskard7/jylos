@@ -145,6 +145,8 @@ public class BasesPlugin implements Plugin {
                 this::copyTable);
         command("Bases: Change view", "command.view.description", "Chooses the view the open base shows",
                 "menu.view", "Change view", this::changeView);
+        context.registerNewTabAction("new-base", tr("newTab.create", "New base"), "fth-database", this::createBase);
+        index.warm(); // the first base drawn does not wait for the vault to be read
         context.log("Bases plugin initialized");
     }
 
@@ -170,6 +172,7 @@ public class BasesPlugin implements Plugin {
             context.unregisterPreviewEnhancer();
             context.unregisterEditorBlockRenderers();
             context.unregisterFileViews();
+            context.unregisterNewTabActions();
             context.unregisterAllCommands();
         }
     }
@@ -475,7 +478,10 @@ public class BasesPlugin implements Plugin {
         subscriptions.add(context.subscribe(NoteEvents.NoteUpdatedEvent.class, event -> invalidate(event.getNote())));
         subscriptions.add(context.subscribe(NoteEvents.NoteDeletedEvent.class,
                 event -> index.invalidate(event.getNoteId())));
-        subscriptions.add(context.subscribe(NoteEvents.NotesRefreshRequestedEvent.class, event -> index.clear()));
+        subscriptions.add(context.subscribe(NoteEvents.NotesRefreshRequestedEvent.class, event -> {
+            index.clear();
+            index.warm();
+        }));
         subscriptions.add(context.subscribe(NoteEvents.ExternalNoteChangesEvent.class, event -> {
             event.getCreated().forEach(index::invalidate);
             event.getChanged().forEach(index::invalidate);

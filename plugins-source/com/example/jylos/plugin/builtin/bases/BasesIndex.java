@@ -16,6 +16,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -52,6 +53,9 @@ final class BasesIndex implements BasesSource {
     private volatile Map<String, BasesFile> byId;
     private volatile Map<String, List<BasesFile>> backlinks;
     private volatile LinkIndex links;
+    /** Counts the changes to the vault: a build a change overtook is not kept. */
+    private final AtomicLong generation = new AtomicLong();
+    private final Object buildLock = new Object();
 
     BasesIndex(NoteService notes) {
         this.notes = Objects.requireNonNull(notes, "notes");
@@ -60,11 +64,64 @@ final class BasesIndex implements BasesSource {
     @Override
     public List<BasesFile> files() {
         List<BasesFile> current = files;
-        if (current == null) {
-            current = build();
-            files = current;
+        if (current != null) {
+            return current;
         }
-        return current;
+        // One build at a time: a base drawn while the vault is being read waits for it.
+        synchronized (buildLock) {
+            current = files;
+            if (current != null) {
+                return current;
+            }
+            long seen = generation.get();
+            Map<String, BasesFile> ids = new HashMap<>();
+            current = build(ids);
+            if (generation.get() == seen) {
+                byId = ids;
+                files = current;
+            }
+            return current;
+        }
+    }
+
+    /**
+     * Reads the vault in the background when it has a base file, so the first base drawn does
+     * not wait for it.
+     *
+     * @return the thread reading it, or {@code null} when there is nothing to read it for
+     */
+    Thread warm() {
+        boolean bases = false;
+        try {
+            for (Note note : notes.getAllNotes()) {
+                if (note != null && note.getId() != null && !note.isDeleted()
+                        && note.getId().toLowerCase(Locale.ROOT).endsWith(".base")) {
+                    bases = true;
+                    break;
+                }
+            }
+        } catch (RuntimeException e) {
+            return null;
+        }
+        if (!bases) {
+            return null;
+        }
+        Thread reader = new Thread(() -> {
+            try {
+                files();
+            } catch (RuntimeException e) {
+                // Read again when a base is drawn.
+            }
+        }, "bases-index");
+        reader.setDaemon(true);
+        reader.setPriority(Thread.MIN_PRIORITY);
+        reader.start();
+        return reader;
+    }
+
+    /** Whether the vault has been read since it last changed. */
+    boolean built() {
+        return files != null;
     }
 
     /** Forgets one note, read again the next time a base is drawn. */
@@ -82,6 +139,7 @@ final class BasesIndex implements BasesSource {
     }
 
     private void forgetVault() {
+        generation.incrementAndGet();
         files = null;
         byId = null;
         backlinks = null;
@@ -166,9 +224,8 @@ final class BasesIndex implements BasesSource {
         return current;
     }
 
-    private List<BasesFile> build() {
+    private List<BasesFile> build(Map<String, BasesFile> ids) {
         List<BasesFile> built = new ArrayList<>();
-        Map<String, BasesFile> ids = new HashMap<>();
         for (Note listed : notes.getAllNotes()) {
             if (listed == null || listed.getId() == null || listed.isDeleted() || listed.isPrivate()) {
                 continue;
@@ -191,7 +248,6 @@ final class BasesIndex implements BasesSource {
                 // rest of the vault stays in every base.
             }
         }
-        byId = ids;
         return List.copyOf(built);
     }
 

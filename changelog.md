@@ -14,9 +14,13 @@
   - **Vista de tarjetas** (`type: cards`): una cuadrícula con una tarjeta por archivo y una portada tomada de una propiedad (una imagen de la bóveda, una dirección web o un color), con el ancho, la forma y el encaje que dice la base (`cardSize`, `imageAspectRatio`, `imageFit`).
   - **Editar desde la pestaña de la base:** cada vista tiene una barra para ordenar, filtrar, elegir las propiedades que muestra y crear una vista nueva. Lo elegido se escribe en el `.base` y el resto del texto queda como estaba, con sus comentarios. El lápiz de una celda o una tarjeta edita esa propiedad de la nota, como el panel de propiedades.
 
+  - Si la bóveda tiene algún archivo `.base`, Bases lee la bóveda en segundo plano al arrancar: la primera base que se abre ya no espera a leerla (con 3000 notas eran de 2 a 4 segundos la primera vez).
+  - **Nueva base** en la pestaña vacía (una pestaña nueva, o sin nota abierta), junto a nueva nota, nuevo lienzo, ir a archivo, grafo y Kanban.
+
   Ver `docs/BASES.md`.
 - **Corregido:** al cambiar una propiedad de una nota (desde el panel de propiedades, una base o un plugin), Jylos volvía a escribir el bloque de propiedades entero: se perdían los comentarios y las comillas, `tags: [a, b]` pasaba a escribirse una etiqueta por línea y las listas cambiaban de sangría. Ahora solo se escribe la propiedad que cambia; las demás quedan como estaban, con sus comentarios y sus saltos de línea. Una lista escrita en una línea sigue en una línea, una propiedad nueva va al final y una que se quita se va con sus líneas.
 - Para plugins: `getNoteService().properties(nota)` da todas las propiedades de una nota, por clave y en su orden, sin leer el archivo.
+- Para plugins: `registerNewTabAction(id, etiqueta, icono, acción)` pone una ficha en la pestaña vacía, después de las de la app; se quita al desactivar el plugin. Las fichas de la pestaña vacía van en filas parejas: con cinco, cinco en fila, tres y dos, dos por fila o una.
 - Para plugins: `registerFileView(extensión, renderer)` dibuja un tipo de archivo de la bóveda que no es una nota en su pestaña y donde una nota lo incrusta; `getOpenNote()` da la nota abierta en el editor e `insertText(texto)` escribe en su cursor. Ver `docs/PLUGINS.md`.
 
 ## [2.8.0] - 2026-12-01
