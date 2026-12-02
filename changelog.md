@@ -15,6 +15,7 @@
   - **Editar desde la pestaña de la base:** cada vista tiene una barra para ordenar, filtrar, elegir las propiedades que muestra y crear una vista nueva. Lo elegido se escribe en el `.base` y el resto del texto queda como estaba, con sus comentarios. El lápiz de una celda o una tarjeta edita esa propiedad de la nota, como el panel de propiedades.
 
   Ver `docs/BASES.md`.
+- **Corregido:** al cambiar una propiedad de una nota (desde el panel de propiedades, una base o un plugin), Jylos volvía a escribir el bloque de propiedades entero: se perdían los comentarios y las comillas, `tags: [a, b]` pasaba a escribirse una etiqueta por línea y las listas cambiaban de sangría. Ahora solo se escribe la propiedad que cambia; las demás quedan como estaban, con sus comentarios y sus saltos de línea. Una lista escrita en una línea sigue en una línea, una propiedad nueva va al final y una que se quita se va con sus líneas.
 - Para plugins: `getNoteService().properties(nota)` da todas las propiedades de una nota, por clave y en su orden, sin leer el archivo.
 - Para plugins: `registerFileView(extensión, renderer)` dibuja un tipo de archivo de la bóveda que no es una nota en su pestaña y donde una nota lo incrusta; `getOpenNote()` da la nota abierta en el editor e `insertText(texto)` escribe en su cursor. Ver `docs/PLUGINS.md`.
 

@@ -153,9 +153,8 @@ dialog without changing anything leaves the file alone.
 
 A note's property is edited from its cell or card with the pencil (✎). It is written as the
 properties panel writes it, in the same format: a number, a yes/no or a list (`[a, b]`) is saved
-as one. As with the panel, the note's properties block is written again whole when one of them
-changes, so a comment inside it is lost. Names, formulas, file fields, tags and private notes are
-not edited.
+as one. Only that property is written: the note's other properties stay as they were written,
+comments included. Names, formulas, file fields, tags and private notes are not edited.
 
 Commands (command palette and the Bases menu):
 
@@ -186,7 +185,6 @@ notes are left out. Attachments are files of the base too, without properties.
 ## Not done yet
 
 - The kanban and map views.
-- Editing a property without writing the rest of the note's properties block again.
 - `file.embeds` is an empty list; `icon()` shows the icon's name.
 
 ## Tests

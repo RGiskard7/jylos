@@ -155,9 +155,9 @@ un diálogo sin cambiar nada, el archivo no se toca.
 
 Una propiedad de una nota se edita desde su celda o su tarjeta con el lápiz (✎). Se escribe como
 desde el panel de propiedades, con su mismo formato: un número, sí/no o una lista (`[a, b]`) se
-guardan como tales. Como en el panel, el bloque de propiedades de la nota se reescribe entero al
-cambiar una, así que un comentario dentro de él se pierde. No se editan los nombres, las
-fórmulas, los campos de archivo, las etiquetas ni las notas privadas.
+guardan como tales. Solo se escribe esa propiedad: las demás propiedades de la nota quedan como
+estaban escritas, con sus comentarios. No se editan los nombres, las fórmulas, los campos de
+archivo, las etiquetas ni las notas privadas.
 
 Comandos (paleta de comandos y menú Bases):
 
@@ -190,7 +190,6 @@ archivos de la base, sin propiedades.
 ## Pendiente
 
 - Las vistas kanban y mapa.
-- Editar una propiedad sin reescribir el resto del bloque de propiedades de la nota.
 - `file.embeds` es una lista vacía; `icon()` muestra el nombre del icono.
 
 ## Tests

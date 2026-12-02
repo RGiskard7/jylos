@@ -129,7 +129,10 @@ public final class FrontmatterHandler {
      *       were; of the fields an older Jylos wrote ({@link #isJylosFrontmatter}) only
      *       {@code created} stays.</li>
      *   <li>Unchanged properties are copied byte for byte (comments, quotes, order, line ends),
-     *       and so are properties that do not read as YAML, which Jylos cannot know.</li>
+     *       and so are properties that do not read as YAML, which Jylos cannot know. When some
+     *       change, only their text is written ({@link FrontmatterEdit}); the block is written
+     *       again whole only when its text cannot be followed (written in one line, repeated
+     *       names) or was written by an older Jylos.</li>
      *   <li>A note with no properties is written without a properties block.</li>
      *   <li>Its {@code tags:} keep the ones it had that the note still has, in their order, and
      *       gain those added from the app; a {@code #tag} of the text stays in the text.</li>
@@ -214,8 +217,18 @@ public final class FrontmatterHandler {
         if (root.isEmpty()) {
             return text;
         }
-        String lineEnd = before != null && before.head().contains("\r\n") ? "\r\n" : "\n";
         String yaml = trimTrailingDocumentMarker(newYamlDumper().dump(root));
+        if (before != null && !byJylos) {
+            String edited = FrontmatterEdit.edit(before.yaml(), previous, root,
+                    map -> trimTrailingDocumentMarker(newYamlDumper().dump(map)),
+                    value -> newYamlDumper(DumperOptions.FlowStyle.FLOW).dump(value).stripTrailing());
+            if (edited != null && readsAs(edited, yaml)) {
+                int yamlStart = skipLineBreak(before.head(), SEPARATOR.length());
+                return before.head().substring(0, yamlStart) + edited
+                        + before.head().substring(yamlStart + before.yaml().length()) + text;
+            }
+        }
+        String lineEnd = before != null && before.head().contains("\r\n") ? "\r\n" : "\n";
         if (!"\n".equals(lineEnd)) {
             yaml = yaml.replace("\n", lineEnd);
         }
@@ -712,8 +725,29 @@ public final class FrontmatterHandler {
                 loaderOptions, new FrontmatterResolver());
     }
 
+    /**
+     * Whether the properties {@code edited} keeps the user's text of are read as those
+     * {@code written} again would be: the same names, in the same order, with the same values.
+     */
+    private static boolean readsAs(String edited, String written) {
+        Map<String, Object> mine = readableYaml(edited);
+        Map<String, Object> theirs = readableYaml(written);
+        return mine != null && theirs != null && mine.equals(theirs)
+                && List.copyOf(mine.keySet()).equals(List.copyOf(theirs.keySet()));
+    }
+
     private static Yaml newYamlDumper() {
+        return newYamlDumper(DumperOptions.FlowStyle.BLOCK);
+    }
+
+    private static Yaml newYamlDumper(DumperOptions.FlowStyle style) {
         DumperOptions options = createDumperOptions();
+        options.setDefaultFlowStyle(style);
+        if (style == DumperOptions.FlowStyle.FLOW) {
+            options.setPrettyFlow(false); // [a, b], in one line
+            options.setWidth(Integer.MAX_VALUE);
+            options.setSplitLines(false);
+        }
         LoaderOptions loaderOptions = new LoaderOptions();
         // The reader's resolver: a date stays plain text ("created: 2026-01-01"), as Obsidian writes it.
         return new Yaml(new FrontmatterConstructor(loaderOptions), new EmptyNullRepresenter(options), options, loaderOptions,

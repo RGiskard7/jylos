@@ -142,10 +142,10 @@ public final class BasesIndexTest {
         checkEquals("a property that is not plain text is not", null,
                 BasesPlugin.textKey(editada, notes.properties(editada), "lista"));
         BasesPlugin.setProperty(notes, editada, "paginas", "610");
-        // As the properties panel writes it: the other properties keep their values and the text
-        // stays, but the properties block is written again (a comment in it goes, tags: [a] becomes
-        // a list a line) as soon as one of them changes.
+        // As the properties panel writes it: only that property; the rest of the file as written.
         String after = Files.readString(vault.resolve("Editar.md"), StandardCharsets.UTF_8);
+        checkEquals("only the edited property changes in the file", written.replace("paginas: 600", "paginas: 610"),
+                after);
         Map<String, Object> reread = notes.properties(notes.getNoteById("Editar.md").orElseThrow());
         checkEquals("the edited property reads back as a number", 610.0, BasesValues.fromProperty(reread.get("paginas")));
         checkEquals("the others keep their values", List.of("Herbert", List.of(Map.of("a", 1))),
