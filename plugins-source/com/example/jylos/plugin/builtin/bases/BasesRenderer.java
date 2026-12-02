@@ -6,6 +6,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.IntFunction;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import com.example.jylos.plugin.builtin.bases.BasesValues.Html;
@@ -26,6 +27,15 @@ final class BasesRenderer {
     @FunctionalInterface
     interface Cells {
         String markdown(String markdown);
+    }
+
+    /** What a base's own tab lets do: the links its bar and its edit marks send. */
+    interface Actions {
+        /** The link of {@code tool} ({@code sort}, {@code filter}, {@code properties}, {@code view}) for a view. */
+        String tool(String tool, int view);
+
+        /** The link that edits {@code property} of {@code file}. */
+        String edit(BasesFile file, String property);
     }
 
     /** The most views a base switches between with tabs; more are drawn but not reachable. */
@@ -51,6 +61,12 @@ final class BasesRenderer {
      * @param tabAction the link each tab tells the plugin it was chosen with, by index, or {@code null}
      */
     static String render(BaseSpec spec, List<Drawn> views, Cells cells, int selected, IntFunction<String> tabAction) {
+        return render(spec, views, cells, selected, tabAction, null);
+    }
+
+    /** @param actions what the base's own tab lets do (a bar per view, edit marks), or {@code null} */
+    static String render(BaseSpec spec, List<Drawn> views, Cells cells, int selected, IntFunction<String> tabAction,
+            Actions actions) {
         StringBuilder out = new StringBuilder("<div class=\"bases\" data-jylos-interactive=\"true\">");
         if (views.size() == 1) {
             Drawn only = views.get(0);
@@ -58,8 +74,8 @@ final class BasesRenderer {
             if (only.view().name() != null) {
                 out.append("<span class=\"bases-title\">").append(escape(only.view().name())).append("</span>");
             }
-            out.append(count(only)).append("</div>");
-            view(out, spec, only, cells);
+            out.append(count(only)).append(tools(actions, 0)).append("</div>");
+            view(out, spec, only, cells, actions);
         } else {
             String group = "bases-" + INSTANCES.incrementAndGet();
             int shown = Math.min(views.size(), MAX_VIEWS);
@@ -83,8 +99,9 @@ final class BasesRenderer {
             out.append("</div><div class=\"bases-views\">");
             for (int i = 0; i < shown; i++) {
                 out.append("<div class=\"bases-view bases-view-").append(i).append("\">");
-                out.append("<div class=\"bases-head\">").append(count(views.get(i))).append("</div>");
-                view(out, spec, views.get(i), cells);
+                out.append("<div class=\"bases-head\">").append(count(views.get(i))).append(tools(actions, i))
+                        .append("</div>");
+                view(out, spec, views.get(i), cells, actions);
                 out.append("</div>");
             }
             out.append("</div>");
@@ -102,7 +119,31 @@ final class BasesRenderer {
         return "<span class=\"bases-count\">" + escape(label) + "</span>";
     }
 
-    private static void view(StringBuilder out, BaseSpec spec, Drawn drawn, Cells cells) {
+    /** A view's bar in the base's own tab: sort, filter, properties, a new view. */
+    private static String tools(Actions actions, int view) {
+        if (actions == null) {
+            return "";
+        }
+        StringBuilder bar = new StringBuilder("<span class=\"bases-tools\">");
+        for (String[] tool : new String[][] { { "sort", "Sort" }, { "filter", "Filter" },
+                { "properties", "Properties" }, { "view", "New view" } }) {
+            bar.append("<span class=\"bases-tool\" data-jylos-action=\"").append(escape(actions.tool(tool[0], view)))
+                    .append("\">").append(escape(BasesPlugin.tr("tool." + tool[0], tool[1]))).append("</span>");
+        }
+        return bar.append("</span>").toString();
+    }
+
+    /** The mark that edits a note's property from its cell, in the base's own tab. */
+    private static String editMark(Actions actions, BasesResult.Row row, String column) {
+        String property = actions == null || !row.file().isNote() ? null : BasesEdits.editable(column);
+        if (property == null) {
+            return "";
+        }
+        return "<span class=\"bases-edit\" title=\"" + escape(BasesPlugin.tr("edit.title", "Edit"))
+                + "\" data-jylos-action=\"" + escape(actions.edit(row.file(), property)) + "\">\u270E</span>";
+    }
+
+    private static void view(StringBuilder out, BaseSpec spec, Drawn drawn, Cells cells, Actions actions) {
         if (drawn.error() != null) {
             out.append(error(drawn.error()));
             return;
@@ -115,7 +156,8 @@ final class BasesRenderer {
         }
         String type = drawn.view().type();
         boolean list = type.equalsIgnoreCase("list");
-        if (!list && !type.equalsIgnoreCase("table")) {
+        boolean cards = type.equalsIgnoreCase("cards");
+        if (!list && !cards && !type.equalsIgnoreCase("table")) {
             out.append("<div class=\"bases-note\">")
                     .append(escape(BasesPlugin.tr("view.asTable", "The {0} view is shown as a table.")
                             .replace("{0}", type)))
@@ -132,15 +174,17 @@ final class BasesRenderer {
             }
             if (list) {
                 list(out, result, group);
+            } else if (cards) {
+                cards(out, spec, result, group, cells, actions);
             } else {
                 table(out, spec, result, group, result.grouped() ? group.summaries() : result.summaries(),
-                        result.grouped(), cells);
+                        result.grouped(), cells, actions);
             }
         }
     }
 
     private static void table(StringBuilder out, BaseSpec spec, BasesResult result, BasesResult.Group group,
-            Map<String, Object> summaries, boolean summaryOnTop, Cells cells) {
+            Map<String, Object> summaries, boolean summaryOnTop, Cells cells, Actions actions) {
         out.append("<table class=\"bases-table\"><thead><tr>");
         for (String column : result.columns()) {
             out.append("<th>").append(escape(spec.displayName(column))).append("</th>");
@@ -153,7 +197,8 @@ final class BasesRenderer {
         for (BasesResult.Row row : group.rows()) {
             out.append("<tr>");
             for (String column : result.columns()) {
-                out.append("<td>").append(cell(row, column, cells)).append("</td>");
+                out.append("<td>").append(cell(row, column, cells)).append(editMark(actions, row, column))
+                        .append("</td>");
             }
             out.append("</tr>");
         }
@@ -191,6 +236,80 @@ final class BasesRenderer {
             return escape(BasesValues.number(BasesValues.round(number, 2)));
         }
         return html(value, cells);
+    }
+
+    private static final Pattern IMG = Pattern.compile("<img\\b[^>]*>", Pattern.CASE_INSENSITIVE);
+    private static final Pattern COLOUR = Pattern.compile("#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})");
+
+    /** Cards: a grid, each card its cover (the view's {@code image}) and the view's properties. */
+    private static void cards(StringBuilder out, BaseSpec spec, BasesResult result, BasesResult.Group group,
+            Cells cells, Actions actions) {
+        BaseSpec.View view = result.view();
+        int width = view.setting("cardSize") instanceof Number size
+                ? Math.max(80, Math.min(800, size.intValue())) : 200;
+        double ratio = view.setting("imageAspectRatio") instanceof Number number && number.doubleValue() > 0
+                ? Math.min(number.doubleValue(), 4) : 1;
+        String fit = "contain".equals(view.setting("imageFit")) ? "contain" : "cover";
+        out.append("<div class=\"bases-cards\" style=\"grid-template-columns: repeat(auto-fill, minmax(")
+                .append(width).append("px, 1fr));\">");
+        for (BasesResult.Row row : group.rows()) {
+            out.append("<div class=\"bases-card\">");
+            String cover = cover(row.cells().get(BasesQuery.COVER), fit, cells);
+            if (cover != null) {
+                out.append("<div class=\"bases-card-cover\" style=\"padding-top: ")
+                        .append(BasesValues.number(BasesValues.round(ratio * 100, 2))).append("%;\">").append(cover)
+                        .append("</div>");
+            }
+            out.append("<div class=\"bases-card-body\">");
+            for (String column : result.columns()) {
+                Object value = row.cells().get(column);
+                if (column.equals("file.name")) {
+                    out.append("<div class=\"bases-card-title\">").append(cell(row, column, cells)).append("</div>");
+                } else if (!BasesValues.isEmpty(value)) {
+                    out.append("<div class=\"bases-card-property\"><span class=\"bases-card-label\">")
+                            .append(escape(spec.displayName(column))).append("</span><span class=\"bases-card-value\">")
+                            .append(cell(row, column, cells)).append(editMark(actions, row, column))
+                            .append("</span></div>");
+                }
+            }
+            out.append("</div></div>");
+        }
+        out.append("</div>");
+    }
+
+    /**
+     * A card's cover: an image of the vault (drawn by the app, so inlined), a web address or a
+     * colour; {@code null} for anything else, a script address included.
+     */
+    private static String cover(Object value, String fit, Cells cells) {
+        Object cover = value instanceof List<?> items && !items.isEmpty() ? items.get(0) : value;
+        String address = null;
+        if (cover instanceof BasesLink link) {
+            if (!link.url()) {
+                if (cells == null) {
+                    return null;
+                }
+                Matcher image = IMG.matcher(cells.markdown("![[" + link.target() + "]]"));
+                return image.find() ? image.group().replaceFirst("(?i)^<img", "<img style=\"object-fit: " + fit + ";\"")
+                        : null;
+            }
+            address = link.target();
+        } else if (cover instanceof Image image) {
+            address = image.source();
+        } else if (cover instanceof String text) {
+            address = text.strip();
+        }
+        if (address == null) {
+            return null;
+        }
+        if (COLOUR.matcher(address).matches()) {
+            return "<div class=\"bases-card-colour\" style=\"background: " + address + ";\"></div>";
+        }
+        String lower = address.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("https://") || lower.startsWith("http://")) {
+            return "<img src=\"" + escape(address) + "\" style=\"object-fit: " + fit + ";\" alt=\"\">";
+        }
+        return null;
     }
 
     private static void list(StringBuilder out, BasesResult result, BasesResult.Group group) {
@@ -352,6 +471,24 @@ final class BasesRenderer {
         css.append(".bases-error-title { color: ").append(errorText).append("; font-weight: 600; margin-bottom: 6px; }\n");
         css.append(".bases-error-detail { margin: 0; background: transparent; border: none; padding: 0; font-size: .85em; color: ")
                 .append(muted).append("; white-space: pre-wrap; }\n");
+        css.append(".bases-cards { display: grid; gap: 12px; margin: .4em 0 .9em; }\n");
+        css.append(".bases-card { border: 1px solid ").append(border).append("; border-radius: 8px; overflow: hidden; background: ")
+                .append(panel).append("; }\n");
+        css.append(".bases-card-cover { position: relative; height: 0; overflow: hidden; }\n");
+        css.append(".bases-card-cover > img, .bases-card-cover > .bases-card-colour { position: absolute; top: 0; left: 0; ")
+                .append("width: 100%; height: 100%; margin: 0; }\n");
+        css.append(".bases-card-body { padding: 8px 10px; }\n");
+        css.append(".bases-card-title { font-weight: 600; margin-bottom: 4px; }\n");
+        css.append(".bases-card-property { display: flex; flex-direction: column; margin-top: 4px; }\n");
+        css.append(".bases-card-label { color: ").append(muted).append("; font-size: .8em; }\n");
+        css.append(".bases-tools { margin-left: auto; display: flex; gap: .3em; }\n");
+        css.append(".bases-tool { cursor: pointer; color: ").append(muted)
+                .append("; font-size: .85em; padding: .1em .5em; border: 1px solid ").append(border)
+                .append("; border-radius: 4px; }\n");
+        css.append(".bases-tool:hover, .bases-edit:hover { color: ").append(accent).append("; }\n");
+        css.append(".bases-edit { cursor: pointer; color: ").append(muted)
+                .append("; margin-left: .4em; visibility: hidden; }\n");
+        css.append("tr:hover .bases-edit, .bases-card:hover .bases-edit { visibility: visible; }\n");
         css.append(".bases input.bases-pick { display: none; }\n");
         css.append(".bases-tabs { display: flex; flex-wrap: wrap; gap: .3em; border-bottom: 1px solid ").append(border)
                 .append("; margin-bottom: .4em; }\n");

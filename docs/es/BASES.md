@@ -51,7 +51,19 @@ van al final en los dos sentidos. `limit` se aplica después de ordenar y antes 
 varias vistas, el bloque muestra pestañas para pasar de una a otra; funcionan sin scripts, así
 que también en la vista de lectura.
 
-Los demás tipos de vista (`cards`, `kanban`, `map`) se dibujan como tabla, con un aviso.
+### Tarjetas
+
+`type: cards` dibuja una cuadrícula de tarjetas, una por archivo, con las propiedades de `order`
+bajo su nombre. Ajustes de la vista:
+
+| Clave | Qué hace |
+| --- | --- |
+| `image` | La propiedad de la portada (`note.portada`): un enlace a una imagen de la bóveda (`"[[foto.png]]"`), una dirección `https://` o un color (`#336699`). Sin ella, la tarjeta no tiene portada |
+| `imageFit` | `contain` muestra la imagen entera; vacío o cualquier otro valor la recorta para llenar la portada |
+| `imageAspectRatio` | Alto de la portada respecto a su ancho (`1.5` = una vez y media); 1 por defecto |
+| `cardSize` | Ancho de una tarjeta en píxeles; 200 por defecto |
+
+Los tipos `kanban` y `map` se dibujan como tabla, con un aviso.
 
 ## Fórmulas
 
@@ -126,6 +138,27 @@ esa vista, por su nombre, sin distinguir mayúsculas). Se dibuja en la vista de 
 previa en vivo. Aquí `this` es la nota que la incrusta. Una vista que no
 existe muestra un recuadro con el motivo.
 
+### Editar desde la pestaña
+
+En la pestaña de un archivo `.base`, cada vista tiene una barra:
+
+- **Ordenar:** la propiedad por la que se ordena primero y su sentido; los demás órdenes siguen detrás.
+- **Filtrar:** el filtro propio de la vista, una condición por línea, que se cumplen todas. Un filtro
+  con `or` o `not` se edita como texto.
+- **Propiedades:** las que muestra la vista, entre las suyas, las de los archivos de la base, sus
+  fórmulas y los campos de archivo.
+- **Nueva vista:** con nombre y tipo (tabla, lista o tarjetas).
+
+Lo elegido se escribe en el archivo, en la vista y la clave que cambian. El resto del texto queda
+como estaba, con sus comentarios. Un valor nuevo se escribe en una línea (`[a, b]`). Si se acepta
+un diálogo sin cambiar nada, el archivo no se toca.
+
+Una propiedad de una nota se edita desde su celda o su tarjeta con el lápiz (✎). Se escribe como
+desde el panel de propiedades, con su mismo formato: un número, sí/no o una lista (`[a, b]`) se
+guardan como tales. Como en el panel, el bloque de propiedades de la nota se reescribe entero al
+cambiar una, así que un comentario dentro de él se pierde. No se editan los nombres, las
+fórmulas, los campos de archivo, las etiquetas ni las notas privadas.
+
 Comandos (paleta de comandos y menú Bases):
 
 | Comando | Qué hace |
@@ -156,8 +189,8 @@ archivos de la base, sin propiedades.
 
 ## Pendiente
 
-- Las vistas de tarjetas, kanban y mapa.
-- Editar la base o una propiedad desde la vista.
+- Las vistas kanban y mapa.
+- Editar una propiedad sin reescribir el resto del bloque de propiedades de la nota.
 - `file.embeds` es una lista vacía; `icon()` muestra el nombre del icono.
 
 ## Tests
@@ -167,6 +200,9 @@ archivos de la base, sin propiedades.
 - `BasesPluginTest`: YAML, filtros, orden, grupos, límite, fórmulas, resúmenes, `this` y el
   HTML, sobre una bóveda en memoria.
 - `BasesIndexTest`: el índice sobre una bóveda en disco.
+- `BasesCardsTest`: la vista de tarjetas y sus portadas.
+- `BaseYamlEditTest` y `BasesEditsTest`: lo que escribe la barra en el YAML, con el resto del texto
+  intacto, y qué se puede editar.
 - `BasesFileViewTest`: los archivos de base: la vista nombrada en una incrustación, la vista
   elegida en su pestaña, `this` y la tabla como texto.
 

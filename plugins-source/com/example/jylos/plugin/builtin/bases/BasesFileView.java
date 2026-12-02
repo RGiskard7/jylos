@@ -28,6 +28,7 @@ final class BasesFileView implements FileViewRenderer {
     private final CellsFor cells;
     private final BasesSelection selection;
     private final BiFunction<String, Integer, String> tabLink;
+    private final Function<String, BasesRenderer.Actions> actions;
 
     /**
      * @param thisOf    the file of a note, for {@code this}
@@ -37,6 +38,13 @@ final class BasesFileView implements FileViewRenderer {
      */
     BasesFileView(BasesSource source, Function<Note, BasesFile> thisOf, CellsFor cells, BasesSelection selection,
             BiFunction<String, Integer, String> tabLink) {
+        this(source, thisOf, cells, selection, tabLink, file -> null);
+    }
+
+    /** @param actions what a base's own tab lets do (its views' bars, editing cells), by the base's path */
+    BasesFileView(BasesSource source, Function<Note, BasesFile> thisOf, CellsFor cells, BasesSelection selection,
+            BiFunction<String, Integer, String> tabLink, Function<String, BasesRenderer.Actions> actions) {
+        this.actions = actions;
         this.source = source;
         this.thisOf = thisOf;
         this.cells = cells;
@@ -53,7 +61,8 @@ final class BasesFileView implements FileViewRenderer {
         if (request.subpath() != null) {
             show = BasesRunner.Show.view(request.subpath());
         } else if (ownTab) {
-            show = new BasesRunner.Show(null, selection.of(file), index -> tabLink.apply(file, index));
+            show = new BasesRunner.Show(null, selection.of(file), index -> tabLink.apply(file, index),
+                    actions.apply(file));
         } else {
             show = BasesRunner.Show.ALL;
         }

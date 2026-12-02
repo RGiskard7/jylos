@@ -25,11 +25,15 @@ final class BasesRunner {
      * @param tabAction the link a tab tells the plugin it was chosen with, by view index, or
      *                  {@code null}
      */
-    record Show(String view, int selected, IntFunction<String> tabAction) {
-        static final Show ALL = new Show(null, 0, null);
+    record Show(String view, int selected, IntFunction<String> tabAction, BasesRenderer.Actions actions) {
+        static final Show ALL = new Show(null, 0, null, null);
+
+        Show(String view, int selected, IntFunction<String> tabAction) {
+            this(view, selected, tabAction, null);
+        }
 
         static Show view(String name) {
-            return new Show(name, 0, null);
+            return new Show(name, 0, null, null);
         }
     }
 
@@ -83,7 +87,7 @@ final class BasesRunner {
             }
         }
         int selected = show.selected() >= 0 && show.selected() < drawn.size() ? show.selected() : 0;
-        return BasesRenderer.render(spec, drawn, cells, selected, show.tabAction());
+        return BasesRenderer.render(spec, drawn, cells, selected, show.tabAction(), show.actions());
     }
 
     /** The view named {@code name}, its case aside; {@code null} without one. */

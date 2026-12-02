@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import com.example.jylos.data.dao.filesystem.FolderDAOFileSystem;
 import com.example.jylos.data.dao.filesystem.NoteDAOFileSystem;
@@ -120,6 +121,37 @@ public final class BasesIndexTest {
         BasesFile changed = named(index, "Hobbit");
         checkEquals("a changed note is read again", 310.0, changed == null ? null : changed.property("paginas"));
         check("with its new tags", changed != null && changed.hasTag("fantasia"));
+
+        // Editing a property from a cell: the rest of the note's file as it was written.
+        String written = """
+                ---
+                tags: [libro]
+                autor: Herbert   # el autor
+                paginas: 600
+                lista:
+                  - a: 1
+                ---
+                Texto con [[Dune]].
+                """;
+        write(vault, "Editar.md", written);
+        notes.applyExternalChanges(List.of(vault.resolve("Editar.md")));
+        Note editada = notes.getNoteById("Editar.md").orElseThrow();
+        checkEquals("a property is edited as the note spells it", "autor",
+                BasesPlugin.textKey(editada, notes.properties(editada), "Autor"));
+        checkEquals("a new property is added", "nuevo", BasesPlugin.textKey(editada, notes.properties(editada), "nuevo"));
+        checkEquals("a property that is not plain text is not", null,
+                BasesPlugin.textKey(editada, notes.properties(editada), "lista"));
+        BasesPlugin.setProperty(notes, editada, "paginas", "610");
+        // As the properties panel writes it: the other properties keep their values and the text
+        // stays, but the properties block is written again (a comment in it goes, tags: [a] becomes
+        // a list a line) as soon as one of them changes.
+        String after = Files.readString(vault.resolve("Editar.md"), StandardCharsets.UTF_8);
+        Map<String, Object> reread = notes.properties(notes.getNoteById("Editar.md").orElseThrow());
+        checkEquals("the edited property reads back as a number", 610.0, BasesValues.fromProperty(reread.get("paginas")));
+        checkEquals("the others keep their values", List.of("Herbert", List.of(Map.of("a", 1))),
+                List.of(reread.get("autor"), reread.get("lista")));
+        check("its tags stay", after.contains("libro"));
+        check("and its text", after.endsWith("---\nTexto con [[Dune]].\n"));
 
         System.out.println("\n-- Bases index --");
         System.out.println("  passed: " + passed + ", failed: " + failures.size());

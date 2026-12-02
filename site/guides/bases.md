@@ -57,7 +57,7 @@ Text, numbers, dates and lists have their own functions: `"hello".title()`,
 
 | Key | Does |
 | --- | --- |
-| `type` | `table` or `list` |
+| `type` | `table`, `list` or `cards` (with a cover: `image`, `imageFit`, `imageAspectRatio`, `cardSize`) |
 | `order` | The properties shown, in order |
 | `sort` | `property` and `direction` (`ASC` or `DESC`), first sort first |
 | `groupBy` | Groups the rows by a property |
@@ -78,9 +78,16 @@ table** (copies the view as a table for a spreadsheet) and **Change view**.
 
 SQLite vaults have no `.base` files: use a `base` block.
 
+## Editing from the tab
+
+In a `.base` file's tab, each view has a bar to **sort**, **filter**, choose the **properties** it
+shows and make a **new view**. Changes are written into the file and the rest of what you wrote
+stays as it was. The pencil (✎) of a cell or a card edits that property of the note, as the
+properties panel does.
+
 ## Not yet
 
-The cards view and editing from the view.
+The kanban and map views (shown as a table).
 
 ## Related
 

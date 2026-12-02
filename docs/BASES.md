@@ -50,7 +50,19 @@ name. Rows are sorted by name unless the view sorts them; empty values go last i
 direction. `limit` applies after sorting and before grouping. With several views the block shows
 tabs to switch between them; they work without scripts, so they work in the reading view too.
 
-Other view types (`cards`, `kanban`, `map`) are drawn as a table with a note saying so.
+### Cards
+
+`type: cards` draws a grid of cards, one a file, with the properties of `order` under its name.
+The view's settings:
+
+| Key | What it does |
+| --- | --- |
+| `image` | The cover's property (`note.cover`): a link to an image of the vault (`"[[photo.png]]"`), an `https://` address or a colour (`#336699`). Without it, the card has no cover |
+| `imageFit` | `contain` shows the whole image; empty or anything else crops it to fill the cover |
+| `imageAspectRatio` | The cover's height to its width (`1.5` = one and a half times); 1 by default |
+| `cardSize` | A card's width in pixels; 200 by default |
+
+The `kanban` and `map` types are drawn as a table with a note saying so.
 
 ## Formulas
 
@@ -124,6 +136,27 @@ A note embeds it with `![[Books.base]]` (all views) or `![[Books.base#To read]]`
 by its name, case aside). It is drawn in the reading view and in Live Preview. Here `this` is the note embedding it. A view that does not exist shows a box with the
 reason.
 
+### Editing from the tab
+
+In a `.base` file's tab, each view has a bar:
+
+- **Sort:** the property sorted by first and its direction; the other sorts stay after it.
+- **Filter:** the view's own filter, a condition a line, all of which must hold. A filter with
+  `or` or `not` is edited as text.
+- **Properties:** those the view shows, among its own, those of the base's files, its formulas and
+  the file fields.
+- **New view:** with a name and a type (table, list or cards).
+
+What is chosen is written into the file, in the view and key that change. The rest of the text
+stays as it was, comments included. A new value is written in one line (`[a, b]`). Accepting a
+dialog without changing anything leaves the file alone.
+
+A note's property is edited from its cell or card with the pencil (✎). It is written as the
+properties panel writes it, in the same format: a number, a yes/no or a list (`[a, b]`) is saved
+as one. As with the panel, the note's properties block is written again whole when one of them
+changes, so a comment inside it is lost. Names, formulas, file fields, tags and private notes are
+not edited.
+
 Commands (command palette and the Bases menu):
 
 | Command | What it does |
@@ -152,8 +185,8 @@ notes are left out. Attachments are files of the base too, without properties.
 
 ## Not done yet
 
-- The cards, kanban and map views.
-- Editing a base or a property from the view.
+- The kanban and map views.
+- Editing a property without writing the rest of the note's properties block again.
 - `file.embeds` is an empty list; `icon()` shows the icon's name.
 
 ## Tests
@@ -163,6 +196,9 @@ notes are left out. Attachments are files of the base too, without properties.
 - `BasesPluginTest`: YAML, filters, sorting, groups, limits, formulas, summaries, `this` and
   the HTML, over a vault in memory.
 - `BasesIndexTest`: the index over a vault on disk.
+- `BasesCardsTest`: the cards view and its covers.
+- `BaseYamlEditTest` and `BasesEditsTest`: what the bar writes into the YAML, the rest of the text
+  untouched, and what can be edited.
 - `BasesFileViewTest`: base files: the view an embed names, the view chosen in its tab, `this`
   and the table as text.
 

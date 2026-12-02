@@ -78,8 +78,8 @@
       "name": "Bases",
       "enabledByDefault": true,
       "description": {
-        "en": "Views of your notes as tables and lists, with filters, formulas, groups and summaries, written in base blocks and base files (.base).",
-        "es": "Vistas de tus notas como tablas y listas, con filtros, fórmulas, grupos y resúmenes, escritas en bloques base y archivos de base (.base)."
+        "en": "Views of your notes as tables, lists and cards, with filters, formulas, groups and summaries, written in base blocks and base files (.base).",
+        "es": "Vistas de tus notas como tablas, listas y tarjetas, con filtros, fórmulas, grupos y resúmenes, escritas en bloques base y archivos de base (.base)."
       }
     },
     {

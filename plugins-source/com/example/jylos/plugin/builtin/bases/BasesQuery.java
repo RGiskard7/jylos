@@ -16,6 +16,9 @@ import java.util.Map;
  */
 final class BasesQuery {
 
+    /** Where a row keeps its card's cover (the view's {@code image}), beside its columns. */
+    static final String COVER = "\u0000cover";
+
     private BasesQuery() {
     }
 
@@ -57,6 +60,9 @@ final class BasesQuery {
             Map<String, Object> cells = new LinkedHashMap<>();
             for (String column : columns) {
                 cells.put(column, value(row, column));
+            }
+            if (view.setting("image") instanceof String image && !image.isBlank()) {
+                cells.put(COVER, value(row, image.strip()));
             }
             all.add(new BasesResult.Row(file, cells));
         }
@@ -190,7 +196,7 @@ final class BasesQuery {
         }
     }
 
-    private static boolean passes(BaseSpec.Filter filter, BasesEvaluator row, Map<String, BasesExpr> parsed) {
+    static boolean passes(BaseSpec.Filter filter, BasesEvaluator row, Map<String, BasesExpr> parsed) {
         if (filter == null) {
             return true;
         }

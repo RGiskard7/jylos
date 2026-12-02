@@ -11,7 +11,10 @@
   - **Archivos `.base`:** la bóveda los lista con su icono y se abren en su pestaña con sus vistas; la pestaña elegida se recuerda mientras la app sigue abierta. El botón «Ver como texto» muestra el YAML para editarlo en modo fuente, y se guarda tal cual, sin frontmatter. Una nota incrusta una base con `![[Libros.base]]`, o una sola vista con `![[Libros.base#Por leer]]`, en la vista de lectura y en la vista previa en vivo. Las bóvedas SQLite no tienen archivos `.base`: ahí se usa el bloque.
   - Comandos: *Bases: Create base*, *Insert base* (escribe un bloque en el cursor), *Embed base*, *Copy table* (copia la vista como texto con tabuladores, para una hoja de cálculo) y *Change view*.
 
-  Las tarjetas llegarán más adelante. Ver `docs/BASES.md`.
+  - **Vista de tarjetas** (`type: cards`): una cuadrícula con una tarjeta por archivo y una portada tomada de una propiedad (una imagen de la bóveda, una dirección web o un color), con el ancho, la forma y el encaje que dice la base (`cardSize`, `imageAspectRatio`, `imageFit`).
+  - **Editar desde la pestaña de la base:** cada vista tiene una barra para ordenar, filtrar, elegir las propiedades que muestra y crear una vista nueva. Lo elegido se escribe en el `.base` y el resto del texto queda como estaba, con sus comentarios. El lápiz de una celda o una tarjeta edita esa propiedad de la nota, como el panel de propiedades.
+
+  Ver `docs/BASES.md`.
 - Para plugins: `getNoteService().properties(nota)` da todas las propiedades de una nota, por clave y en su orden, sin leer el archivo.
 - Para plugins: `registerFileView(extensión, renderer)` dibuja un tipo de archivo de la bóveda que no es una nota en su pestaña y donde una nota lo incrusta; `getOpenNote()` da la nota abierta en el editor e `insertText(texto)` escribe en su cursor. Ver `docs/PLUGINS.md`.
 

@@ -1,11 +1,13 @@
 package com.example.jylos.plugin.builtin.bases;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.ResourceBundle;
+import java.util.Set;
 
 import com.example.jylos.data.models.Note;
 import com.example.jylos.event.EventBus;
@@ -14,6 +16,7 @@ import com.example.jylos.plugin.EditorBlockRenderer;
 import com.example.jylos.plugin.Plugin;
 import com.example.jylos.plugin.PluginContext;
 import com.example.jylos.plugin.PluginI18n;
+import com.example.jylos.service.NoteService;
 
 import javafx.scene.control.ChoiceDialog;
 import javafx.scene.input.Clipboard;
@@ -52,6 +55,7 @@ public class BasesPlugin implements Plugin {
     private PluginContext context;
     private BasesIndex index;
     private final BasesSelection selection = new BasesSelection();
+    private BasesDialogs dialogs;
 
     private static ResourceBundle bundle;
 
@@ -79,7 +83,7 @@ public class BasesPlugin implements Plugin {
 
     @Override
     public String getDescription() {
-        return tr("plugin.description", "Views of your notes as tables and lists, defined in base blocks and base files.");
+        return tr("plugin.description", "Views of your notes as tables, lists and cards, defined in base blocks and base files.");
     }
 
     @Override
@@ -108,7 +112,17 @@ public class BasesPlugin implements Plugin {
         });
         context.registerFileView("base", new BasesFileView(index, index::fileFor,
                 (source, dark) -> markdown -> context.renderMarkdown(markdown, source, dark), selection,
-                (file, view) -> context.actionLink("view", Map.of("file", file, "index", Integer.toString(view)))));
+                (file, view) -> context.actionLink("view", Map.of("file", file, "index", Integer.toString(view))),
+                this::actionsOf));
+        dialogs = new BasesDialogs(dialog -> context.showThemed(dialog));
+        context.registerActionHandler("tool", parameters -> {
+            try {
+                runTool(parameters.get("file"), parameters.get("tool"), Integer.parseInt(parameters.get("view")));
+            } catch (NumberFormatException e) {
+                // A link not of this plugin's making.
+            }
+        });
+        context.registerActionHandler("edit", parameters -> editCell(parameters.get("note"), parameters.get("property")));
         context.registerActionHandler("view", parameters -> {
             try {
                 selection.choose(parameters.get("file"), Integer.parseInt(parameters.getOrDefault("index", "0")));
@@ -158,6 +172,169 @@ public class BasesPlugin implements Plugin {
             context.unregisterFileViews();
             context.unregisterAllCommands();
         }
+    }
+
+    // ── Editing from a base's tab ───────────────────────────────────────────
+
+    /** The links a base's own tab sends: its views' bars and its cells' edit marks. */
+    private BasesRenderer.Actions actionsOf(String file) {
+        return new BasesRenderer.Actions() {
+            @Override
+            public String tool(String tool, int view) {
+                return context.actionLink("tool", Map.of("file", file, "tool", tool, "view", Integer.toString(view)));
+            }
+
+            @Override
+            public String edit(BasesFile row, String property) {
+                return context.actionLink("edit", Map.of("note", row.id(), "property", property));
+            }
+        };
+    }
+
+    /** A view's bar: asks what to change and writes it into the base, the rest of its text as it was. */
+    private void runTool(String file, String tool, int at) {
+        Optional<Note> base = file == null ? Optional.empty() : context.getNoteService().getNoteById(file);
+        if (base.isEmpty() || base.get().getContent() == null) {
+            return;
+        }
+        String content = base.get().getContent();
+        BaseSpec spec;
+        try {
+            spec = BaseSpec.parse(content);
+        } catch (BasesException e) {
+            context.showError(tr("title", "Bases"), e.getMessage());
+            return;
+        }
+        if (at < 0 || at >= spec.views().size()) {
+            return;
+        }
+        BaseSpec.View view = spec.views().get(at);
+        BasesFile thisFile = this.index.fileFor(base.get());
+        Optional<String> updated;
+        try {
+            updated = switch (tool == null ? "" : tool) {
+                case "sort" -> dialogs.sort(BasesEdits.candidates(spec, view, this.index, thisFile), view)
+                        .map(choice -> BaseYamlEdit.setViewKey(content, at, "sort", choice.property() == null ? null
+                                : BasesEdits.sorted(view, choice.property(), choice.descending())));
+                case "filter" -> {
+                    List<String> lines = BasesEdits.filterLines(view);
+                    if (lines == null) {
+                        inform(tr("info.filterAsText", "This view's filter uses or or not: edit it as text."));
+                        yield Optional.empty();
+                    }
+                    yield dialogs.filter(lines).map(chosen -> BaseYamlEdit.setViewKey(content, at, "filters",
+                            BasesEdits.filterValue(chosen)));
+                }
+                case "properties" -> dialogs.properties(BasesEdits.candidates(spec, view, this.index, thisFile),
+                        view.order()).map(chosen -> BaseYamlEdit.setViewKey(content, at, "order",
+                                chosen.isEmpty() ? null : chosen));
+                case "view" -> dialogs.newView().map(choice -> {
+                    selection.choose(file, spec.views().size());
+                    return BaseYamlEdit.addView(content, BasesEdits.newView(choice.name(), choice.type()));
+                });
+                default -> Optional.empty();
+            };
+        } catch (BasesException e) {
+            context.showError(tr("title", "Bases"), e.getMessage());
+            return;
+        }
+        // Accepted as it was: the file is left as it is written, not rewritten in another form.
+        if (updated.isPresent() && BasesEdits.worthWriting(content, spec, updated.get())) {
+            Note note = base.get();
+            note.setContent(updated.get());
+            save(note);
+        }
+    }
+
+    /** A cell's edit mark: asks the property's new value and writes it into the note's properties. */
+    private void editCell(String id, String property) {
+        Optional<Note> found = id == null || property == null ? Optional.empty()
+                : context.getNoteService().getNoteById(id);
+        if (found.isEmpty()) {
+            return;
+        }
+        Note note = found.get();
+        if (note.isPrivate()) {
+            inform(tr("info.private", "A private note is edited in the note itself."));
+            return;
+        }
+        String key = textKey(note, context.getNoteService().properties(note), property);
+        if (key == null) {
+            inform(tr("info.notText", "{0} is not plain text: edit it in the note.").replace("{0}", property));
+            return;
+        }
+        String current = note.getCustomProperties() == null ? ""
+                : note.getCustomProperties().getOrDefault(key, "");
+        dialogs.value(note.getTitle(), key, current).ifPresent(value -> {
+            if (value.equals(current)) {
+                return;
+            }
+            try {
+                setProperty(context.getNoteService(), note, key, value);
+            } catch (RuntimeException e) {
+                context.showError(tr("title", "Bases"), e.getMessage());
+                return;
+            }
+            announce(note);
+            index.invalidate(id);
+            context.refreshFileViews();
+        });
+    }
+
+    /**
+     * The key a cell edits {@code property} under: as the note spells it, its case aside, or
+     * {@code property} itself for a new one; {@code null} when the note has it with a value that
+     * is not plain text (a list of maps, say), which is edited in the note.
+     *
+     * @param properties all the note's properties ({@code NoteService.properties})
+     */
+    static String textKey(Note note, Map<String, Object> properties, String property) {
+        Map<String, String> custom = note.getCustomProperties() == null ? Map.of() : note.getCustomProperties();
+        String key = keyOf(custom.keySet(), property);
+        if (key != null) {
+            return key;
+        }
+        return keyOf(properties.keySet(), property) != null ? null : property;
+    }
+
+    /**
+     * Writes {@code value} as the note's property {@code key}, as the properties panel does: the
+     * rest of its file as it was written. Text that reads as a number, a yes/no or a list
+     * ({@code [a, b]}) is written as one.
+     */
+    static void setProperty(NoteService notes, Note note, String key, String value) {
+        Map<String, String> custom = note.getCustomProperties() == null ? new LinkedHashMap<>()
+                : new LinkedHashMap<>(note.getCustomProperties());
+        custom.put(key, value);
+        note.setCustomProperties(custom);
+        notes.updateNote(note);
+    }
+
+    /** {@code property} as the note writes it, its case aside; {@code null} when it has none. */
+    private static String keyOf(Set<String> keys, String property) {
+        for (String key : keys) {
+            if (key.equalsIgnoreCase(property)) {
+                return key;
+            }
+        }
+        return null;
+    }
+
+    /** Writes a base, and tells the app, which shows the change where it is open. */
+    private void save(Note note) {
+        try {
+            context.getNoteService().updateNote(note);
+        } catch (RuntimeException e) {
+            context.showError(tr("title", "Bases"), e.getMessage());
+            return;
+        }
+        announce(note);
+    }
+
+    /** Tells the app a note was written from here, so it shows the change where the note is open. */
+    private void announce(Note note) {
+        context.publish(new NoteEvents.ExternalNoteChangesEvent(Set.of(), Set.of(note.getId()), Set.of(), false,
+                Map.of()));
     }
 
     // ── Commands ────────────────────────────────────────────────────────────

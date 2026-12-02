@@ -2,6 +2,7 @@ package com.example.jylos.plugin.builtin.bases;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -77,9 +78,16 @@ record BaseSpec(Filter filters, Map<String, String> formulas, Map<String, Map<St
      * @param order      the properties it shows, in order
      * @param sort       how it sorts its rows, first sort first
      * @param summaries  the summary of each property that has one
+     * @param settings   every key of the view as written, for those of one kind of view (a card's
+     *                   {@code image}, {@code cardSize}…)
      */
     record View(String type, String name, Integer limit, Sort groupBy, List<Object> groupOrder, Filter filters,
-            List<String> order, List<Sort> sort, Map<String, String> summaries) {
+            List<String> order, List<Sort> sort, Map<String, String> summaries, Map<String, Object> settings) {
+
+        /** A setting of the view, as written; {@code null} without it. */
+        Object setting(String key) {
+            return settings.get(key);
+        }
     }
 
     /**
@@ -127,7 +135,7 @@ record BaseSpec(Filter filters, Map<String, String> formulas, Map<String, Map<St
             throw new BasesException("'views' is a list of views");
         }
         if (views.isEmpty()) {
-            views.add(new View("table", null, null, null, null, null, List.of(), List.of(), Map.of()));
+            views.add(new View("table", null, null, null, null, null, List.of(), List.of(), Map.of(), Map.of()));
         }
         return new BaseSpec(filters, formulas, properties, summaries, List.copyOf(views));
     }
@@ -198,7 +206,18 @@ record BaseSpec(Filter filters, Map<String, String> formulas, Map<String, Map<St
         }
         Map<String, String> summaries = strings(view.get("summaries"), "summaries");
         return new View(type == null || type.isBlank() ? "table" : type.trim(), text(view.get("name")), limit,
-                groupBy, groupOrder, filter(view.get("filters")), List.copyOf(order), List.copyOf(sorts), summaries);
+                groupBy, groupOrder, filter(view.get("filters")), List.copyOf(order), List.copyOf(sorts), summaries,
+                settings(view));
+    }
+
+    private static Map<String, Object> settings(Map<?, ?> view) {
+        Map<String, Object> settings = new LinkedHashMap<>();
+        for (Map.Entry<?, ?> entry : view.entrySet()) {
+            if (entry.getKey() != null && entry.getValue() != null) {
+                settings.put(String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
+        return Collections.unmodifiableMap(settings);
     }
 
     private static Sort sort(Map<?, ?> sort) {

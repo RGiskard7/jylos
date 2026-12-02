@@ -167,6 +167,26 @@ public final class BasesFileViewTest {
         String broken = view.render(new FileViewRequest("Libros.base", "views: [", null, note("Libros.base"), false));
         check("a base that does not read is an error box", broken.contains("bases-error"));
 
+        // Its bar and its edit marks: in its own tab only.
+        BasesRenderer.Actions acts = new BasesRenderer.Actions() {
+            @Override
+            public String tool(String tool, int index) {
+                return "tool:" + tool + ":" + index;
+            }
+
+            @Override
+            public String edit(BasesFile file, String property) {
+                return "edit:" + file.path() + ":" + property;
+            }
+        };
+        BasesFileView editable = new BasesFileView(VAULT, BasesFileViewTest::fileOf, (source, dark) -> null,
+                new BasesSelection(), (file, index) -> "tab", file -> acts);
+        String own = editable.render(new FileViewRequest("Libros.base", YAML, null, note("Libros.base"), false));
+        check("in its tab: a bar for each view and edit marks", own.contains("tool:sort:2")
+                && own.contains("edit:Libros/Dune.md:autor"));
+        String inNote = editable.render(new FileViewRequest("Libros.base", YAML, null, note("Lecturas.md"), false));
+        check("embedded: no bar, no edit marks", !inNote.contains("\"tool:") && !inNote.contains("\"edit:"));
+
         // Its table as text, tabs between the cells.
         String tsv = BasesTable.tsv(YAML, VAULT, null, 0);
         checkEquals("the table as text", "file name\tautor\tpaginas\nDune\tFrank Herbert\t600\nHobbit\tTolkien J.R.R.\t300\n",

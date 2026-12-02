@@ -56,7 +56,7 @@ Los textos, números, fechas y listas tienen sus propias funciones: `"hola".titl
 
 | Clave | Hace |
 | --- | --- |
-| `type` | `table` o `list` |
+| `type` | `table`, `list` o `cards` (tarjetas, con portada: `image`, `imageFit`, `imageAspectRatio`, `cardSize`) |
 | `order` | Las propiedades que se muestran, en orden |
 | `sort` | `property` y `direction` (`ASC` o `DESC`); manda el primero |
 | `groupBy` | Agrupa las filas por una propiedad |
@@ -78,9 +78,16 @@ table** (copia la vista como tabla para una hoja de cálculo) y **Change view**.
 
 Las bóvedas SQLite no tienen archivos `.base`: usa un bloque `base`.
 
+## Editar desde la pestaña
+
+En la pestaña de un archivo `.base`, cada vista tiene una barra para **ordenar**, **filtrar**,
+elegir las **propiedades** que muestra y crear una **nueva vista**. Los cambios se escriben en el
+archivo y el resto de lo que escribiste queda igual. El lápiz (✎) de una celda o una tarjeta
+edita esa propiedad de la nota, como el panel de propiedades.
+
 ## Todavía no
 
-La vista de tarjetas y editar desde la vista.
+Las vistas kanban y mapa (se muestran como tabla).
 
 ## Relacionado
 
