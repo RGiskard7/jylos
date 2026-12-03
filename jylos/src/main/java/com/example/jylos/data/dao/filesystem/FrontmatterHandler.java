@@ -146,6 +146,39 @@ public final class FrontmatterHandler {
             return before.head() + text; // unreadable properties: kept as the user wrote them
         }
         boolean byJylos = isJylosFrontmatter(previous);
+        Map<String, Object> root = rootOf(note, previous, previousFile);
+        if (before != null && root.equals(previous)) {
+            return before.head() + text;
+        }
+        if (root.isEmpty()) {
+            return text;
+        }
+        String yaml = trimTrailingDocumentMarker(newYamlDumper().dump(root));
+        if (before != null && !byJylos) {
+            String edited = FrontmatterEdit.edit(before.yaml(), previous, root,
+                    map -> trimTrailingDocumentMarker(newYamlDumper().dump(map)),
+                    value -> newYamlDumper(DumperOptions.FlowStyle.FLOW).dump(value).stripTrailing());
+            if (edited != null && readsAs(edited, yaml)) {
+                int yamlStart = skipLineBreak(before.head(), SEPARATOR.length());
+                return before.head().substring(0, yamlStart) + edited
+                        + before.head().substring(yamlStart + before.yaml().length()) + text;
+            }
+        }
+        String lineEnd = before != null && before.head().contains("\r\n") ? "\r\n" : "\n";
+        if (!"\n".equals(lineEnd)) {
+            yaml = yaml.replace("\n", lineEnd);
+        }
+        // New properties go right before the text, as Obsidian writes them; existing ones keep their gap.
+        return SEPARATOR + lineEnd + yaml + SEPARATOR + lineEnd + (before != null ? before.gap() : "") + text;
+    }
+
+    /**
+     * The properties of {@code note} as they go in its file, by key and in their order, given
+     * those of the file as it is ({@code previous}, read from {@code previousFile}; empty and
+     * {@code null} for a new note).
+     */
+    private static Map<String, Object> rootOf(Note note, Map<String, Object> previous, String previousFile) {
+        boolean byJylos = isJylosFrontmatter(previous);
         Map<String, Object> root = new LinkedHashMap<>();
 
         for (String key : JYLOS_FIELDS) {
@@ -211,29 +244,7 @@ public final class FrontmatterHandler {
 
         root = inPreviousOrder(root, previous);
         root = withAdded(root, previous, note);
-        if (before != null && root.equals(previous)) {
-            return before.head() + text;
-        }
-        if (root.isEmpty()) {
-            return text;
-        }
-        String yaml = trimTrailingDocumentMarker(newYamlDumper().dump(root));
-        if (before != null && !byJylos) {
-            String edited = FrontmatterEdit.edit(before.yaml(), previous, root,
-                    map -> trimTrailingDocumentMarker(newYamlDumper().dump(map)),
-                    value -> newYamlDumper(DumperOptions.FlowStyle.FLOW).dump(value).stripTrailing());
-            if (edited != null && readsAs(edited, yaml)) {
-                int yamlStart = skipLineBreak(before.head(), SEPARATOR.length());
-                return before.head().substring(0, yamlStart) + edited
-                        + before.head().substring(yamlStart + before.yaml().length()) + text;
-            }
-        }
-        String lineEnd = before != null && before.head().contains("\r\n") ? "\r\n" : "\n";
-        if (!"\n".equals(lineEnd)) {
-            yaml = yaml.replace("\n", lineEnd);
-        }
-        // New properties go right before the text, as Obsidian writes them; existing ones keep their gap.
-        return SEPARATOR + lineEnd + yaml + SEPARATOR + lineEnd + (before != null ? before.gap() : "") + text;
+        return root;
     }
 
     /**
@@ -460,9 +471,42 @@ public final class FrontmatterHandler {
 
     /** The properties of {@code note} as they would be written, by key, in their order. */
     public static Map<String, Object> propertiesOf(Note note) {
-        FrontmatterBlock block = extractLeadingFrontmatter(generate(note));
-        Map<String, Object> properties = block != null ? readableYaml(block.yaml()) : null;
-        return properties != null ? properties : new LinkedHashMap<>();
+        Map<String, Object> properties = new LinkedHashMap<>();
+        rootOf(note, Map.of(), null).forEach((key, value) -> properties.put(key, asRead(value)));
+        return properties;
+    }
+
+    /**
+     * {@code value} as it is read back once written: a whole number as the reader builds it
+     * ({@code int}, {@code long} or {@link BigInteger}, by its size), a set as a list, and the
+     * same inside lists and maps (keys as text).
+     */
+    private static Object asRead(Object value) {
+        if (value instanceof Integer || value instanceof Long || value instanceof Short || value instanceof Byte
+                || value instanceof BigInteger) {
+            BigInteger whole = value instanceof BigInteger big ? big : BigInteger.valueOf(((Number) value).longValue());
+            if (whole.bitLength() < 32) {
+                return whole.intValue();
+            }
+            return whole.bitLength() < 64 ? (Object) whole.longValue() : whole;
+        }
+        if (value instanceof Map<?, ?> map) {
+            Map<String, Object> read = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                if (entry.getKey() != null) {
+                    read.put(String.valueOf(entry.getKey()), asRead(entry.getValue()));
+                }
+            }
+            return read;
+        }
+        if (value instanceof Collection<?> items) {
+            List<Object> read = new ArrayList<>(items.size());
+            for (Object item : items) {
+                read.add(asRead(item));
+            }
+            return read;
+        }
+        return value;
     }
 
     /**

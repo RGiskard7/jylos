@@ -14,7 +14,7 @@
   - **Vista de tarjetas** (`type: cards`): una cuadrícula con una tarjeta por archivo y una portada tomada de una propiedad (una imagen de la bóveda, una dirección web o un color), con el ancho, la forma y el encaje que dice la base (`cardSize`, `imageAspectRatio`, `imageFit`).
   - **Editar desde la pestaña de la base:** cada vista tiene una barra para ordenar, filtrar, elegir las propiedades que muestra y crear una vista nueva. Lo elegido se escribe en el `.base` y el resto del texto queda como estaba, con sus comentarios. El lápiz de una celda o una tarjeta edita esa propiedad de la nota, como el panel de propiedades.
 
-  - Si la bóveda tiene algún archivo `.base`, Bases lee la bóveda en segundo plano al arrancar: la primera base que se abre ya no espera a leerla (con 3000 notas eran de 2 a 4 segundos la primera vez).
+  - Si la bóveda tiene algún archivo `.base`, Bases lee la bóveda en segundo plano al arrancar: la primera base que se abre ya no espera a leerla (con 3000 notas eran de 2 a 4 segundos la primera vez). Además, leer las propiedades de las notas cuesta menos: ya no se escriben como YAML para volver a leerlas (con 3000 notas, el índice pasa de unos 580 a unos 350 ms tras reiniciar).
   - **Nueva base** en la pestaña vacía (una pestaña nueva, o sin nota abierta), junto a nueva nota, nuevo lienzo, ir a archivo, grafo y Kanban.
 
   Ver `docs/BASES.md`.
