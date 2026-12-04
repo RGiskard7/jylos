@@ -205,9 +205,9 @@ Jylos downloads the release asset for their platform directly (not via the
 browser, so it never gets the marker above), verifies it against the SHA-256
 `digest` GitHub itself computed when the asset was uploaded, and — only after
 one more explicit confirmation — closes itself and hands off to the native
-installer. The first confirmation shows the release notes (the release body,
-i.e. the version's `changelog.md` section), so anything users must know or do
-before updating reaches those who never open the release page.
+installer. The first confirmation links to the release page, where the version's
+notes are (its `changelog.md` section); they are not shown in the dialog, where a
+long list filled the screen.
 
 **What the checksum verification does and does not prove:** it catches
 transport corruption and man-in-the-middle tampering between GitHub and the

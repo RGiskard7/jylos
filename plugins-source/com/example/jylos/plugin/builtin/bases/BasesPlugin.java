@@ -14,6 +14,7 @@ import com.example.jylos.event.EventBus;
 import com.example.jylos.event.events.NoteEvents;
 import com.example.jylos.plugin.EditorBlockRenderer;
 import com.example.jylos.plugin.Plugin;
+import com.example.jylos.plugin.McpToolHints;
 import com.example.jylos.plugin.PluginContext;
 import com.example.jylos.plugin.PluginI18n;
 import com.example.jylos.service.NoteService;
@@ -146,6 +147,21 @@ public class BasesPlugin implements Plugin {
         command("Bases: Change view", "command.view.description", "Chooses the view the open base shows",
                 "menu.view", "Change view", this::changeView);
         context.registerNewTabAction("new-base", tr("newTab.create", "New base"), "fth-database", this::createBase);
+        BasesAgentTools agentTools = new BasesAgentTools(context.getNoteService(), index, context::publish);
+        context.registerMcpTool("query_base",
+                "Runs a base (a .base file of the vault, or a base's YAML) and returns the rows of one of its "
+                        + "views: each row's file and the values of the view's columns, sorted, filtered and "
+                        + "grouped as the base says. Private notes are never included.",
+                BasesAgentTools.querySchema(), McpToolHints.READS, agentTools::query);
+        context.registerMcpTool("create_base",
+                "Creates a base file (.base) from its YAML. A base has filters (such as "
+                        + "file.hasTag(\"book\"), file.inFolder(\"Reading\"), status != \"done\", combined with "
+                        + "and/or/not), formulas (named expressions), properties (displayName) and views; each "
+                        + "view has a type (table, list or cards), a name, filters, order (the columns, such as "
+                        + "file.name or a property), sort (property and direction ASC/DESC), groupBy, limit and "
+                        + "summaries. The YAML is checked before anything is written, and an existing file is "
+                        + "never written over.",
+                BasesAgentTools.createSchema(), McpToolHints.writes(false, false), agentTools::create);
         index.warm(); // the first base drawn does not wait for the vault to be read
         context.log("Bases plugin initialized");
     }
@@ -173,6 +189,7 @@ public class BasesPlugin implements Plugin {
             context.unregisterEditorBlockRenderers();
             context.unregisterFileViews();
             context.unregisterNewTabActions();
+            context.unregisterMcpTools();
             context.unregisterAllCommands();
         }
     }

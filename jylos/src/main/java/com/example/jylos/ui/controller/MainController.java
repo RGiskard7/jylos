@@ -701,7 +701,7 @@ public class MainController {
                 this::requestApplicationClose, () -> {
                     Platform.exit();
                     System.exit(0);
-                }, this::isDarkThemeActive);
+                });
         updateStorageLabel();
         installVaultContentLoadedCallback(beginBackendSessionGeneration());
     }

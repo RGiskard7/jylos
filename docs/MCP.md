@@ -214,6 +214,20 @@ what it changed instead. A tool that fails or is refused publishes nothing. A ru
 fails if a tool the server declares as writing (`readOnlyHint: false`) has no check of what
 it reports, so a new write tool cannot forget it.
 
+### Tools other plugins offer
+
+A plugin can offer agents tools of its own with `PluginContext.registerMcpTool` (see
+[PLUGINS.md](PLUGINS.md)); the server lists and serves them next to its own, without either
+plugin seeing the other's code. A tool offered, replaced or taken away while the server runs
+(a plugin turned on or off) is added, replaced or removed, and the clients are told the list
+changed (`notifications/tools/list_changed`). A plugin's tool never takes the name of one of
+the server's own: it is not served. Bases offers two:
+
+| Tool | What it does |
+| --- | --- |
+| `query_base` | Runs a base (a `.base` file, by its path, or a base's YAML) and returns the rows of one of its views: each row's file and the values of the view's columns, as data and as text. Private notes are never included |
+| `create_base` | Creates a `.base` file from its YAML, checked before anything is written; an existing file is never written over |
+
 ### Deliberately not exposed
 
 **Nothing irreversible.** Deleting is available, but only the recoverable kind: a deleted

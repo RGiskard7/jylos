@@ -75,7 +75,8 @@ A note embeds it with `![[Books.base]]`, or just one of its views with `![[Books
 Commands: **Bases: Create base** (creates a base in the open note's folder), **Insert base**
 (writes a block at the cursor), **Embed base** (embeds one of your bases at the cursor), **Copy
 table** (copies the view as a table for a spreadsheet) and **Change view**. An empty tab has a
-**New base** tile too.
+**New base** tile too. With the MCP server on, agents can run a base (`query_base`) and create
+one (`create_base`).
 
 SQLite vaults have no `.base` files: use a `base` block.
 

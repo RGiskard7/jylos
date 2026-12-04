@@ -136,10 +136,10 @@ el aviso de actualización, Jylos descarga el asset de la release para la
 plataforma actual directamente (no por el navegador, así que nunca lleva esa
 marca), lo verifica contra el `digest` SHA-256 que el propio GitHub calculó
 al subir el asset, y — solo tras una confirmación explícita más — se cierra
-y entrega el control al instalador nativo. La primera confirmación muestra
-las notas de la versión (el texto de la release, es decir, su sección de
-`changelog.md`), para que lo que haya que saber o hacer antes de actualizar
-llegue también a quien nunca abre la página de la release.
+y entrega el control al instalador nativo. La primera confirmación enlaza
+con la página de la release, donde están las notas de la versión (su sección
+de `changelog.md`); no se muestran en el diálogo, donde una lista larga
+ocupaba toda la pantalla.
 
 **Qué demuestra la verificación de checksum y qué no:** detecta corrupción en
 el transporte o manipulación por el camino entre GitHub y la máquina del

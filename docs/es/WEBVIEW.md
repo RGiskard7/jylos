@@ -2,11 +2,10 @@
 
 English: [../WEBVIEW.md](../WEBVIEW.md)
 
-Hay tres páginas HTML que dibuja el `WebView` de JavaFX:
+Hay dos páginas HTML que dibuja el `WebView` de JavaFX:
 
 - el editor CodeMirror (`MarkdownEditorView`);
-- la vista de lectura (el `previewWebView` de `EditorController`, que rellena `MarkdownPreview`);
-- las notas de versión que se muestran antes de actualizar (`UpdateInstallSupport`).
+- la vista de lectura (el `previewWebView` de `EditorController`, que rellena `MarkdownPreview`).
 
 El `WebView` usa el motor WebKit que trae JavaFX, que no es Chromium: le faltan formatos y
 comportamientos de navegador que las apps Electron tienen sin hacer nada.
@@ -87,10 +86,10 @@ traería:
 
 ## Dónde vive el motor
 
-Las tres páginas se muestran a través de una interfaz pequeña, `HtmlView` (`ui/web`): cargar una
+Las dos páginas se muestran a través de una interfaz pequeña, `HtmlView` (`ui/web`): cargar una
 página, ejecutar o evaluar código, dar a la página un objeto Java (que se vuelve a colocar en cada
 carga) y actuar cuando ha cargado. `JavaFxHtmlView` es su implementación sobre el WebView de
-JavaFX y la única clase que conoce el motor, junto con `ExternalLinksBridge`; también es el nodo
+JavaFX y la única clase que conoce el motor; también es el nodo
 que el FXML coloca donde se muestra una página. `WebEngineConfinementGuardTest` mantiene
 `javafx.scene.web` y `netscape.javascript` fuera del resto del código, así que cambiar de motor
 es escribir otra implementación de `HtmlView`.

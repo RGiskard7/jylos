@@ -204,6 +204,7 @@ plugin out of the JAR mechanism (no independent enable/disable-by-file, no
 | `getNoteService().properties(note)` | Every property of a note, by key and in the order they are written: those Jylos keeps in its own fields (tags, status…) and the rest. It reads no file, and gives the same with either storage |
 | `registerFileView(extension, renderer)` / `refreshFileViews()` / `unregisterFileViews()` | Draws a kind of vault file that is not a note (today, `.base`) in its own tab and where a note embeds it (below) |
 | `registerNewTabAction(actionId, label, iconLiteral, action)` / `unregisterNewTabActions()` | A tile in an empty tab (a new tab, or no note open), after the app's own: such as Bases' *New base*. Feather icon literal like `fth-database`, or none; the same `actionId` again replaces it; removed automatically on disable. The tiles go in even rows (five: five across, three and two, two a row or one) |
+| `registerMcpTool(name, description, inputSchema, hints, handler)` / `unregisterMcpTools()` | A tool agents can call through the MCP server, served next to its own (below, and [MCP.md](MCP.md)) |
 | `getOpenNote()` / `insertText(text)` | The note open in the editor, and writing at its cursor (`false` when none is open for editing) |
 | `registerActionHandler(action, handler)` / `actionLink(action, parameters)` | Makes an element of your output clickable, such as a checkbox or a button, in the reading view and in Live Preview (below) |
 | `requestOpenNote(note)` | Ask the shell owner to open a note directly in the editor UI |
@@ -344,6 +345,43 @@ the page stays. A file drawn inside another stops at two levels.
 `refreshFileViews()` draws again the files open in their tabs when something of the plugin's that
 is not the vault changes (the view chosen, say); changes to the vault already redraw them. The
 views go when the plugin is turned off.
+
+### MCP tools (`registerMcpTool`)
+
+`registerMcpTool(String name, String description, Map<String, Object> inputSchema,
+McpToolHints hints, McpToolHandler handler)` offers agents a tool that the MCP server plugin, when
+it is on, lists and serves next to its own; Bases' `query_base` and `create_base` are served this
+way. The plugins do not see each other's code: the registry is in the app.
+
+- **Name:** lower case letters, digits and `_`, starting with a letter, at most 64. The same
+  name again replaces the tool; a name another plugin has is refused (`false`), and a name of
+  one of the server's own tools is not served.
+- **Arguments:** `inputSchema` is a JSON Schema object (`{"type": "object", "properties": …}`);
+  the handler gets them as a `Map` (numbers as `Number`, lists as `List`, objects as `Map`).
+- **Hints:** `McpToolHints.READS` for a tool that only reads, `McpToolHints.writes(destructive,
+  idempotent)` for one that writes: `destructive` when it removes or overwrites what was there,
+  `idempotent` when calling it again with the same arguments changes nothing more. The client
+  is told them before a call (a client can ask the user before a destructive one). No hints are
+  taken as a tool that may remove content.
+- **Result:** an `McpToolResult`: `of(text)`, `of(text, data)` (the same as an object the agent
+  reads field by field) or `error(message)`. An exception the handler throws reaches the agent
+  as an error with its message.
+
+What the server's own tools do for themselves, a plugin's tool has to do:
+
+- **Private notes:** never return, search or change one (`Note.isPrivate()`), even while it is
+  unlocked in the app.
+- **The vault:** never read or write outside it. A path an agent gives can be absolute or climb
+  out with `..`: refuse it before using it.
+- **Tell the app what changed:** publish a `NoteEvents.ExternalNoteChangesEvent` with what was
+  created, changed or deleted, once it is done and only if it was; the app then updates the
+  explorer, the lists and the open note as for a change made outside it, and shows a run of
+  them once (`VaultWatchSupport` batches them, whoever publishes them).
+- **Threads:** the handler runs on the server's thread, not the JavaFX Application Thread: it
+  must not touch the interface, and what it shares with the rest of the plugin has to be safe
+  to use from two threads.
+- **Turned off:** the tools go when the plugin is turned off; `unregisterMcpTools()` takes them
+  out earlier.
 
 ### Theme colours
 

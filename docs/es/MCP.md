@@ -221,6 +221,21 @@ del plugin falla si una herramienta que el servidor declara de escritura
 (`readOnlyHint: false`) no tiene comprobado lo que avisa, así que una herramienta nueva no
 puede olvidarlo.
 
+### Herramientas que ofrecen otros plugins
+
+Un plugin puede ofrecer a los agentes herramientas propias con
+`PluginContext.registerMcpTool` (ver [PLUGINS.md](PLUGINS.md)); el servidor las lista y las
+atiende junto a las suyas, sin que un plugin vea el código del otro. Una herramienta que se
+ofrece, se sustituye o se quita mientras el servidor funciona (un plugin que se activa o se
+desactiva) se añade, se sustituye o se quita, y se avisa a los clientes de que la lista cambió
+(`notifications/tools/list_changed`). La herramienta de un plugin nunca toma el nombre de una
+de las del servidor: no se atiende. Bases ofrece dos:
+
+| Herramienta | Qué hace |
+| --- | --- |
+| `query_base` | Ejecuta una base (un archivo `.base`, por su ruta, o el YAML de una base) y devuelve las filas de una de sus vistas: el archivo de cada fila y los valores de las columnas de la vista, como datos y como texto. Nunca incluye notas privadas |
+| `create_base` | Crea un archivo `.base` a partir de su YAML, que se comprueba antes de escribir nada; nunca escribe encima de un archivo que ya existe |
+
 ### Deliberadamente no expuesto
 
 **Nada irreversible.** Borrar sí está disponible, pero solo del tipo recuperable: una nota

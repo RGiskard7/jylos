@@ -962,6 +962,32 @@ public class PluginContext {
         NewTabActions.register(pluginId, actionId, label, iconLiteral, action);
     }
 
+    /**
+     * Offers agents an MCP tool, which the MCP server (when it is on) lists and serves next to
+     * its own: such as Bases' {@code query_base}. The handler runs on the server's thread, not
+     * on the JavaFX Application Thread. A name is lower case letters, digits and {@code _}
+     * (starting with a letter, at most 64); registering the same name again replaces the tool,
+     * and a name another plugin has is refused. The tools go when the plugin is turned off.
+     *
+     * @param name        the tool's name, as agents call it
+     * @param description what it does, for the agent
+     * @param inputSchema its arguments, as a JSON Schema object ({@code {"type": "object", ...}})
+     * @param hints       what it does to the vault ({@link McpToolHints#READS}, or
+     *                    {@link McpToolHints#writes}); none is taken as one that may remove content
+     * @param handler     what it does
+     * @return {@code false} when it was refused (a bad name, a name another plugin has, no handler)
+     * @since 2.9.0
+     */
+    public boolean registerMcpTool(String name, String description, Map<String, Object> inputSchema,
+            McpToolHints hints, McpToolHandler handler) {
+        return McpTools.register(pluginId, name, description, inputSchema, hints, handler);
+    }
+
+    /** Removes this plugin's MCP tools (safe from {@code shutdown()}). */
+    public void unregisterMcpTools() {
+        McpTools.unregisterAll(pluginId);
+    }
+
     /** Removes this plugin's empty-tab actions (safe from {@code shutdown()}). */
     public void unregisterNewTabActions() {
         NewTabActions.unregisterAll(pluginId);

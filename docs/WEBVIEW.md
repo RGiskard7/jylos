@@ -2,9 +2,8 @@
 
 Español: [es/WEBVIEW.md](es/WEBVIEW.md)
 
-The CodeMirror editor (`MarkdownEditorView`), the reading view (`EditorController`'s
-`previewWebView`, filled by `MarkdownPreview`) and the release notes shown before an update
-(`UpdateInstallSupport`) are HTML pages drawn by JavaFX's `WebView`. That is the WebKit engine
+The CodeMirror editor (`MarkdownEditorView`) and the reading view (`EditorController`'s
+`previewWebView`, filled by `MarkdownPreview`) are HTML pages drawn by JavaFX's `WebView`. That is the WebKit engine
 that comes with JavaFX. It is not Chromium: it lacks some formats and browser behaviour that
 Electron apps get for free.
 
@@ -82,9 +81,9 @@ bring:
 
 ## Where the engine lives
 
-The three pages are shown through one small interface, `HtmlView` (`ui/web`): load a page, run
+The two pages are shown through one small interface, `HtmlView` (`ui/web`): load a page, run
 or evaluate script, expose a Java object to the page (set again on every load), and act once it
-has loaded. `JavaFxHtmlView` is its implementation on JavaFX's WebView, and the only class, with
-`ExternalLinksBridge`, that knows the engine; it is also the node FXML places where a page is
+has loaded. `JavaFxHtmlView` is its implementation on JavaFX's WebView, and the only class that knows the
+engine; it is also the node FXML places where a page is
 shown. `WebEngineConfinementGuardTest` keeps `javafx.scene.web` and `netscape.javascript` out of
 the rest of the code, so a move to another engine is a new implementation of `HtmlView`.

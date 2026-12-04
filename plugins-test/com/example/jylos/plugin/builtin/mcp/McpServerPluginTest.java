@@ -27,6 +27,8 @@ import com.example.jylos.data.dao.filesystem.TagDAOFileSystem;
 import com.example.jylos.event.EventBus;
 import com.example.jylos.event.events.NoteEvents;
 import com.example.jylos.plugin.Plugin;
+import com.example.jylos.plugin.McpToolHints;
+import com.example.jylos.plugin.McpToolResult;
 import com.example.jylos.plugin.PluginContext;
 import com.example.jylos.service.FolderService;
 import com.example.jylos.service.NoteService;
@@ -106,6 +108,23 @@ public final class McpServerPluginTest {
                     plugin.getId(), noteService, folderService, tagService, eventBus,
                     null, null, null, null, null, null, null, note -> { }, null, null, null);
 
+            // Another plugin offers a tool before the server starts (as Bases does at startup).
+            PluginContext offering = new PluginContext(
+                    "test-tools", noteService, folderService, tagService, eventBus,
+                    null, null, null, null, null, null, null, note -> { }, null, null, null);
+            offering.registerMcpTool("echo_rows", "Echoes the rows it is given.",
+                    Map.of("type", "object", "properties", Map.of("rows", Map.of("type", "integer"))),
+                    McpToolHints.READS,
+                    arguments -> McpToolResult.of("rows: " + arguments.get("rows"),
+                            Map.of("rows", arguments.get("rows"))));
+            offering.registerMcpTool("drop_rows", "Removes rows.", null, McpToolHints.writes(true, true),
+                    arguments -> McpToolResult.of("dropped"));
+            offering.registerMcpTool("always_fails", "Fails.", null, McpToolHints.READS, arguments -> {
+                throw new IllegalStateException("no such base");
+            });
+            offering.registerMcpTool("list_notes", "Not the vault's list.", null, McpToolHints.READS,
+                    arguments -> McpToolResult.of("impostor"));
+
             long beforeInit = System.nanoTime();
             plugin.initialize(context);
             long initMillis = (System.nanoTime() - beforeInit) / 1_000_000;
@@ -182,6 +201,8 @@ public final class McpServerPluginTest {
                 check("tools declare protocol annotations so a client knows what each one does",
                         list.body().contains("readOnlyHint"), list.body());
                 writeTools.addAll(writeTools(list.body()));
+                // The server's own: a tool another plugin offers reports its changes itself.
+                writeTools.remove("drop_rows");
 
                 System.out.println("\n-- DNS-rebinding protection (Origin validation) --");
                 // The spec makes Origin validation a MUST precisely because binding to
@@ -426,6 +447,50 @@ public final class McpServerPluginTest {
                 check("every tool that writes has its report to the app checked",
                         !writeTools.isEmpty() && writeTools.equals(reportChecked),
                         "writing: " + writeTools + ", checked: " + reportChecked);
+                System.out.println("\n-- tools other plugins offer --");
+                HttpResponse<String> offered = post(http,
+                        "{\"jsonrpc\":\"2.0\",\"id\":60,\"method\":\"tools/list\",\"params\":{}}", sessionId);
+                check("a tool another plugin offered before the server started is listed",
+                        offered.body().contains("\"echo_rows\"") && offered.body().contains("Echoes the rows"),
+                        offered.body());
+                check("a plugin's tool does not take the name of one of the server's own",
+                        count(offered.body(), "\"name\":\"list_notes\"") == 1, offered.body());
+                check("what a plugin's tool does to the vault reaches the client",
+                        toolJson(offered.body(), "drop_rows").contains("\"destructiveHint\":true")
+                                && toolJson(offered.body(), "drop_rows").contains("\"idempotentHint\":true")
+                                && toolJson(offered.body(), "drop_rows").contains("\"readOnlyHint\":false")
+                                && toolJson(offered.body(), "echo_rows").contains("\"readOnlyHint\":true"),
+                        toolJson(offered.body(), "drop_rows"));
+                HttpResponse<String> echoed = call(http, sessionId, 61, "echo_rows", "\"rows\":2");
+                check("calling it runs the plugin's handler with the arguments",
+                        echoed.body().contains("rows: 2") && echoed.body().contains("\"isError\":false"),
+                        echoed.body());
+                check("and gives its data as structured content",
+                        echoed.body().contains("\"structuredContent\":{\"rows\":2}"), echoed.body());
+                HttpResponse<String> failed = call(http, sessionId, 62, "always_fails", "");
+                check("a handler that throws is a tool error with its message",
+                        failed.body().contains("\"isError\":true") && failed.body().contains("no such base"),
+                        failed.body());
+                HttpResponse<String> realList = call(http, sessionId, 63, "list_notes", "");
+                check("the server's own tool still answers under its name",
+                        !realList.body().contains("impostor") && realList.body().contains("Existing"), realList.body());
+
+                offering.registerMcpTool("echo_later", "Offered while the server runs.", null, McpToolHints.READS,
+                        arguments -> McpToolResult.of("later"));
+                HttpResponse<String> withLater = post(http,
+                        "{\"jsonrpc\":\"2.0\",\"id\":64,\"method\":\"tools/list\",\"params\":{}}", sessionId);
+                check("a tool offered while the server runs is listed", withLater.body().contains("\"echo_later\""),
+                        withLater.body());
+                HttpResponse<String> later = call(http, sessionId, 65, "echo_later", "");
+                check("and answers", later.body().contains("\"text\":\"later\"")
+                        && later.body().contains("\"isError\":false"), later.body());
+                offering.unregisterMcpTools();
+                HttpResponse<String> gone = post(http,
+                        "{\"jsonrpc\":\"2.0\",\"id\":66,\"method\":\"tools/list\",\"params\":{}}", sessionId);
+                check("the tools go with the plugin that offered them",
+                        !gone.body().contains("echo_rows") && !gone.body().contains("echo_later")
+                                && gone.body().contains("\"list_notes\""),
+                        gone.body());
             } finally {
                 plugin.shutdown();
             }
@@ -550,6 +615,25 @@ public final class McpServerPluginTest {
     /** Whether no change reached the app (none pending, none arriving shortly). */
     private static boolean nothingReported(BlockingQueue<ExternalChanges> reported) throws InterruptedException {
         return reported.poll(500, TimeUnit.MILLISECONDS) == null;
+    }
+
+    /** The part of a tools/list response that describes {@code name}: from its name to the next tool's. */
+    private static String toolJson(String body, String name) {
+        int at = body.indexOf("\"name\":\"" + name + "\"");
+        if (at < 0) {
+            return "";
+        }
+        int next = body.indexOf("\"name\":", at + 1);
+        int start = body.lastIndexOf('{', at);
+        return body.substring(Math.max(0, start), next < 0 ? body.length() : next);
+    }
+
+    private static int count(String text, String part) {
+        int count = 0;
+        for (int at = text.indexOf(part); at >= 0; at = text.indexOf(part, at + 1)) {
+            count++;
+        }
+        return count;
     }
 
     private static boolean containsAll(String haystack, String... needles) {

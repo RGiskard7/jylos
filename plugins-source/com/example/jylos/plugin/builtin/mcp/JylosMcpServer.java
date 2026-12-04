@@ -2,7 +2,9 @@ package com.example.jylos.plugin.builtin.mcp;
 
 import java.net.InetAddress;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -61,6 +63,7 @@ final class JylosMcpServer {
 
     private Server jettyServer;
     private McpSyncServer mcpServer;
+    private PluginTools pluginTools;
     private int boundPort = -1;
 
     /** @param onChange gets what each write tool changed, once it is done */
@@ -100,6 +103,7 @@ final class JylosMcpServer {
                     .securityValidator(localhostSecurityValidator(port))
                     .build();
 
+            List<SyncToolSpecification> ownTools = allTools();
             mcpServer = McpServer.sync(transportProvider)
                     .serverInfo("jylos", pluginVersion())
                     .instructions("Local Jylos vault: notes, folders, tags and full-text search. "
@@ -107,8 +111,9 @@ final class JylosMcpServer {
                             + "(list_trash, restore_note); nothing here removes content permanently. "
                             + "Private (encrypted) notes are never readable or editable through these tools.")
                     .capabilities(McpSchema.ServerCapabilities.builder().tools(true).build())
-                    .tools(allTools())
+                    .tools(ownTools)
                     .build();
+            pluginTools = new PluginTools(mcpServer, ownNames(ownTools));
 
             Server server = new Server();
             ServerConnector connector = new ServerConnector(server);
@@ -144,6 +149,10 @@ final class JylosMcpServer {
 
     /** Stops both the MCP server and the embedded Jetty instance. Safe to call twice. */
     void stop() {
+        if (pluginTools != null) {
+            pluginTools.close();
+            pluginTools = null;
+        }
         if (mcpServer != null) {
             try {
                 mcpServer.close();
@@ -170,6 +179,14 @@ final class JylosMcpServer {
     /** The URL clients should be configured with, or {@code null} if not running. */
     String endpointUrl() {
         return isRunning() ? "http://127.0.0.1:" + boundPort + MCP_ENDPOINT : null;
+    }
+
+    private static Set<String> ownNames(List<SyncToolSpecification> tools) {
+        Set<String> names = new HashSet<>();
+        for (SyncToolSpecification tool : tools) {
+            names.add(tool.tool().name());
+        }
+        return names;
     }
 
     /** Every tool this server exposes, grouped by the part of the vault it works on. */

@@ -192,6 +192,17 @@ segundo plano al arrancar, para que la primera base que se abre no espere a leer
 base que se abre mientras se lee espera a esa lectura en lugar de empezar otra. Las notas privadas quedan fuera. Los adjuntos también son
 archivos de la base, sin propiedades.
 
+## Agentes (MCP)
+
+Con el plugin del servidor MCP activo, los agentes tienen dos herramientas de Bases (ver
+[MCP.md](MCP.md)): `query_base` ejecuta una base (un archivo `.base` por su ruta, o el YAML de
+una base) y devuelve las filas de una de sus vistas, cada una con su archivo y los valores de
+las columnas de la vista, como datos y como texto (100 filas como mucho salvo que la llamada
+pida más, hasta 1000; el total se da siempre); `create_base` escribe un archivo `.base` nuevo
+a partir de su YAML cuando se lee como una base, nunca encima de un archivo que ya existe, y
+solo en una bóveda de carpetas. Se atienden con `PluginContext.registerMcpTool`, así que el
+plugin MCP no necesita el código de Bases.
+
 ## Pendiente
 
 - Las vistas kanban y mapa.

@@ -187,6 +187,16 @@ When the vault has a `.base` file, the index is read in the background at startu
 base opened does not wait for the vault to be read; a base opened while it is read waits for that
 read instead of starting another one. Private notes are left out. Attachments are files of the base too, without properties.
 
+## Agents (MCP)
+
+With the MCP server plugin on, agents get two tools of Bases (see [MCP.md](MCP.md)):
+`query_base` runs a base (a `.base` file by its path, or a base's YAML) and returns the rows of
+one of its views, each with its file and the values of the view's columns, as data and as text
+(at most 100 rows unless the call asks for more, up to 1000; the total is always given);
+`create_base` writes a new `.base` file from its YAML once it reads as a base, never over a
+file that is there, and only in a vault of folders. They are served through
+`PluginContext.registerMcpTool`, so the MCP plugin does not need Bases' code.
+
 ## Not done yet
 
 - The kanban and map views.

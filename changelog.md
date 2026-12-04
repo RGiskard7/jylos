@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **Actualizar desde la app:** el diálogo antes de descargar ya no muestra todas las novedades de la versión, que ocupaban toda la pantalla; enlaza con la página de la versión en GitHub. Su texto se ajusta al ancho del diálogo en lugar de salirse.
 - **Bases:** plugin nuevo, activado de serie. Un bloque ```` ```base ```` con una base en YAML se dibuja en la vista de lectura y en la vista previa en vivo como tablas y listas de las notas de la bóveda. El formato es el de las bases de Obsidian:
   - filtros con `and`, `or` y `not`, para toda la base o para una vista, como `file.hasTag("libro")`, `file.inFolder("Lecturas")`, `estado != "hecho"` o `file.hasLink(this.file)`;
   - fórmulas con nombre (`formula.total`), con operadores, fechas y duraciones (`today() + "7d"`) y las funciones de textos, números, fechas, listas, enlaces y archivos (`"hola".title()`, `(2.5).round()`, `fecha.format("D MMMM YYYY")`, `[1, 2, 3].filter(value > 1)`);
@@ -20,6 +21,8 @@
   Ver `docs/BASES.md`.
 - **Corregido:** al cambiar una propiedad de una nota (desde el panel de propiedades, una base o un plugin), Jylos volvía a escribir el bloque de propiedades entero: se perdían los comentarios y las comillas, `tags: [a, b]` pasaba a escribirse una etiqueta por línea y las listas cambiaban de sangría. Ahora solo se escribe la propiedad que cambia; las demás quedan como estaban, con sus comentarios y sus saltos de línea. Una lista escrita en una línea sigue en una línea, una propiedad nueva va al final y una que se quita se va con sus líneas.
 - Para plugins: `getNoteService().properties(nota)` da todas las propiedades de una nota, por clave y en su orden, sin leer el archivo.
+- **Bases para agentes (MCP):** con el servidor MCP activo, un agente puede ejecutar una base y leer las filas de una vista como datos (`query_base`, por el archivo `.base` o por su YAML, sin notas privadas) y crear una base a partir de su YAML (`create_base`, que comprueba el YAML antes de escribir y nunca escribe encima de un archivo).
+- Para plugins: `registerMcpTool(nombre, descripción, esquema, pistas, handler)` ofrece a los agentes una herramienta que el servidor MCP atiende junto a las suyas, sin que un plugin vea el código del otro; se añade, se sustituye o se quita mientras el servidor funciona, y se quita al desactivar el plugin. Las pistas (`McpToolHints`) le dicen al cliente si la herramienta solo lee, si quita o sobrescribe contenido y si repetirla no cambia nada más; `docs/PLUGINS.md` explica lo que tiene que cuidar la herramienta de un plugin (notas privadas, la bóveda, avisar a la app de lo que cambió y el hilo del servidor).
 - Para plugins: `registerNewTabAction(id, etiqueta, icono, acción)` pone una ficha en la pestaña vacía, después de las de la app; se quita al desactivar el plugin. Las fichas de la pestaña vacía van en filas parejas: con cinco, cinco en fila, tres y dos, dos por fila o una.
 - Para plugins: `registerFileView(extensión, renderer)` dibuja un tipo de archivo de la bóveda que no es una nota en su pestaña y donde una nota lo incrusta; `getOpenNote()` da la nota abierta en el editor e `insertText(texto)` escribe en su cursor. Ver `docs/PLUGINS.md`.
 

@@ -75,7 +75,8 @@ editarlo. Una nota lo incrusta con `![[Libros.base]]`, o solo una de sus vistas 
 Comandos: **Bases: Create base** (crea una base en la carpeta de la nota abierta), **Insert base**
 (escribe un bloque en el cursor), **Embed base** (incrusta una de tus bases en el cursor), **Copy
 table** (copia la vista como tabla para una hoja de cálculo) y **Change view**. La pestaña vacía
-tiene también la ficha **Nueva base**.
+tiene también la ficha **Nueva base**. Con el servidor MCP activo, los agentes pueden ejecutar
+una base (`query_base`) y crear una (`create_base`).
 
 Las bóvedas SQLite no tienen archivos `.base`: usa un bloque `base`.
 

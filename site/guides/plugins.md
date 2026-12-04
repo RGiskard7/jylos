@@ -54,6 +54,7 @@ A plugin extends `AbstractPlugin` and receives a `PluginContext` exposing these 
 - `registerPreviewEnhancer(...)` — CSS/JS and per-note HTML post-processing for the Markdown preview.
 - `registerToolbarButton(...)` — a button in the main toolbar.
 - `registerNewTabAction(...)` — a tile in an empty tab, such as *New base*.
+- `registerMcpTool(...)` — a tool agents can call through the MCP server, such as Bases' `query_base`.
 - `registerStatusBarItem(...)` — an item in the status bar, which the plugin keeps and updates.
 - `registerEditorHook(...)` — `onBeforeTextInsert`, `onBeforeSave`, `onAfterSave`.
 - `registerEditorBlockRenderer(...)` — render a fenced block inline in Live Preview.
