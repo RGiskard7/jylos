@@ -106,7 +106,7 @@ final class JylosMcpServer {
             List<SyncToolSpecification> ownTools = allTools();
             mcpServer = McpServer.sync(transportProvider)
                     .serverInfo("jylos", pluginVersion())
-                    .instructions("Local Jylos vault: notes, folders, tags and full-text search. "
+                    .instructions("Local Jylos vault: notes, folders, tags, canvases and full-text search. "
                             + "Deleting a note or a folder moves it to the trash and is undoable "
                             + "(list_trash, restore_note); nothing here removes content permanently. "
                             + "Private (encrypted) notes are never readable or editable through these tools.")
@@ -195,6 +195,7 @@ final class JylosMcpServer {
         tools.addAll(NoteTools.build(noteService, folderService, changes));
         tools.addAll(FolderTools.build(folderService, noteService, changes));
         tools.addAll(TagTools.build(noteService, tagService, changes));
+        tools.addAll(CanvasTools.build(noteService, changes));
         return tools;
     }
 

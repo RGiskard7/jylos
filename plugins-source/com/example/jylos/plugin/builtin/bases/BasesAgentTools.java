@@ -1,5 +1,6 @@
 package com.example.jylos.plugin.builtin.bases;
 
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -172,6 +173,11 @@ final class BasesAgentTools {
             return McpToolResult.error("There is already a file " + file + "; nothing was written.");
         }
         int slash = file.lastIndexOf('/');
+        if (slash > 0 && !Files.isDirectory(notes.getStorageRoot().get().resolve(file.substring(0, slash)))) {
+            // The vault would put it at its root instead: say so rather than write it elsewhere.
+            return McpToolResult.error("There is no folder " + file.substring(0, slash)
+                    + " in the vault; create it first (create_folder), nothing was written.");
+        }
         Note base = new Note(file.substring(slash + 1), yaml);
         if (slash > 0) {
             base.setId(file.substring(0, slash) + "/");

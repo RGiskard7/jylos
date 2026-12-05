@@ -191,6 +191,22 @@ calling it.
 | `remove_tag` | Removes a tag from one note |
 | `rename_tag` | Renames a tag across the whole vault |
 
+**Canvases** (`.canvas`, the open JSON Canvas format)
+
+| Tool | Does |
+|------|------|
+| `read_canvas` | A canvas's cards (id, type, position, size, text, file, url, label, colour) and the connections between them |
+| `create_canvas` | Creates a canvas, empty or with cards and connections, in a folder that exists; never over a file that is there |
+| `add_to_canvas` | Adds cards and connections; a card without `x`/`y` goes in a row below what the canvas has, and a connection can name a card of the same call by its `ref` |
+| `update_canvas_node` | Changes a card's text, label, colour, position or size; what is not given stays |
+| `remove_from_canvas` | Takes cards (with their connections) and connections out |
+
+They edit the file through the app's own canvas model, so every other field of it, also those
+Jylos does not know, stays as it was. A call is checked whole before anything is written: a
+connection to a card that is not there, or a colour or side that is not one, leaves the file
+untouched and says why. An encrypted (private) canvas is neither read nor changed. A canvas open
+in the app shows the change at once.
+
 A note's id is its path inside the vault, so `rename_note` and `move_note` change it.
 Both return the new id — use it for any further call, or the next one will not resolve.
 

@@ -138,6 +138,9 @@ public final class BasesAgentToolsTest {
         check("YAML that does not read is not written",
                 tools.create(Map.of("path", "Mala.base", "yaml", "views: [")).error()
                         && !Files.exists(vault.resolve("Mala.base")));
+        McpToolResult noFolder = tools.create(Map.of("path", "Nada/Portadas", "yaml", yaml));
+        check("nor in a folder that is not there, saying so",
+                noFolder.error() && noFolder.text().contains("Nada") && !Files.exists(vault.resolve("Portadas.base")));
         check("nor outside the vault",
                 tools.create(Map.of("path", "../Fuera.base", "yaml", yaml)).error()
                         && !Files.exists(vault.getParent().resolve("Fuera.base")));

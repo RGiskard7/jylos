@@ -194,6 +194,22 @@ llamarla.
 | `remove_tag` | Quita una etiqueta de una nota |
 | `rename_tag` | Renombra una etiqueta en toda la bóveda |
 
+**Lienzos** (`.canvas`, el formato abierto JSON Canvas)
+
+| Herramienta | Hace |
+|------|------|
+| `read_canvas` | Las tarjetas de un lienzo (id, tipo, posición, tamaño, texto, archivo, url, etiqueta, color) y las conexiones entre ellas |
+| `create_canvas` | Crea un lienzo, vacío o con tarjetas y conexiones, en una carpeta que existe; nunca encima de un archivo que ya está |
+| `add_to_canvas` | Añade tarjetas y conexiones; una tarjeta sin `x`/`y` va en una fila debajo de lo que tiene el lienzo, y una conexión puede nombrar una tarjeta de la misma llamada por su `ref` |
+| `update_canvas_node` | Cambia el texto, la etiqueta, el color, la posición o el tamaño de una tarjeta; lo que no se da queda igual |
+| `remove_from_canvas` | Quita tarjetas (con sus conexiones) y conexiones |
+
+Editan el archivo con el propio modelo de lienzo de la app, así que el resto de sus campos,
+también los que Jylos no conoce, queda como estaba. Cada llamada se comprueba entera antes de
+escribir nada: una conexión a una tarjeta que no está, o un color o un lado que no lo son, dejan
+el archivo intacto y dicen por qué. Un lienzo cifrado (privado) no se lee ni se cambia. Un lienzo
+abierto en la app muestra el cambio al momento.
+
 El id de una nota es su ruta dentro de la bóveda, así que `rename_note` y `move_note` lo
 cambian. Ambas devuelven el id nuevo — úsalo en las llamadas siguientes o dejarán de
 resolver.

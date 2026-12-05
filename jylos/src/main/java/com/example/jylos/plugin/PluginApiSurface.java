@@ -51,7 +51,8 @@ public final class PluginApiSurface {
             "com.example.jylos.util.WikiLinkResolver",
             "com.example.jylos.util.AttachmentType",
             "com.example.jylos.util.NoteAnchors",
-            "com.example.jylos.util.InlineMarkdown");
+            "com.example.jylos.util.InlineMarkdown",
+            "com.example.jylos.util.CanvasModel");
 
     /**
      * Whether {@code className} (a binary class name, e.g. {@code "com.example.jylos.data.models.Note"})

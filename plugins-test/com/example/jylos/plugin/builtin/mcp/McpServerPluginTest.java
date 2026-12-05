@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -33,6 +34,7 @@ import com.example.jylos.plugin.PluginContext;
 import com.example.jylos.service.FolderService;
 import com.example.jylos.service.NoteService;
 import com.example.jylos.service.TagService;
+import com.example.jylos.util.CanvasModel;
 
 import javafx.application.Platform;
 
@@ -71,6 +73,17 @@ public final class McpServerPluginTest {
         // unique in the vault, so any tool that leaks the body is caught by searching for it.
         Files.writeString(vault.resolve("Secret.md"),
                 "---\nprivate: true\n---\n# Secret\nJENC1:sensitivemarkerword\n", StandardCharsets.UTF_8);
+
+        // A canvas as Obsidian writes it, with a key Jylos does not know, which must survive edits.
+        Files.writeString(vault.resolve("Mapa.canvas"), """
+                {"nodes":[
+                  {"id":"a","type":"text","x":0,"y":0,"width":250,"height":60,"text":"Idea A"},
+                  {"id":"b","type":"file","x":400,"y":0,"width":400,"height":300,"file":"Existing.md"}
+                ],"edges":[{"id":"e1","fromNode":"a","toNode":"b"}],"x-custom":{"keep":true}}
+                """, StandardCharsets.UTF_8);
+        // An encrypted canvas: its marker word must never come out.
+        Files.writeString(vault.resolve("Cifrado.canvas"), "JENC1:canvassecretmarker", StandardCharsets.UTF_8);
+        Files.createDirectories(vault.resolve("Ideas"));
 
         NoteDAOFileSystem noteDAO = new NoteDAOFileSystem(vault.toString());
         FolderDAOFileSystem folderDAO = new FolderDAOFileSystem(vault.toString());
@@ -157,7 +170,8 @@ public final class McpServerPluginTest {
                         containsAll(list.body(), "list_notes", "search_notes", "read_note", "create_note",
                                 "update_note", "rename_note", "move_note", "delete_note", "restore_note",
                                 "list_trash", "list_folders", "create_folder", "delete_folder",
-                                "list_tags", "add_tag", "remove_tag", "rename_tag"),
+                                "list_tags", "add_tag", "remove_tag", "rename_tag", "read_canvas", "create_canvas",
+                                "add_to_canvas", "update_canvas_node", "remove_from_canvas"),
                         list.body());
                 // Deleting is exposed, but only the recoverable kind. Anything that destroys
                 // vault content outright stays out, so every destructive call an agent can
@@ -444,9 +458,114 @@ public final class McpServerPluginTest {
                 check("moving into a folder that does not exist is a tool error",
                         badFolder.body().contains("\"isError\":true"), badFolder.body());
                 check("failed writes tell the app nothing", nothingReported(reported), String.valueOf(reported));
-                check("every tool that writes has its report to the app checked",
-                        !writeTools.isEmpty() && writeTools.equals(reportChecked),
-                        "writing: " + writeTools + ", checked: " + reportChecked);
+                System.out.println("\n-- canvases --");
+                HttpResponse<String> readCanvas = call(http, sessionId, 70, "read_canvas", "\"id\":\"Mapa.canvas\"");
+                check("read_canvas gives its cards and connections",
+                        readCanvas.body().contains("\"isError\":false") && readCanvas.body().contains("Idea A")
+                                && readCanvas.body().contains("Existing.md")
+                                && readCanvas.body().contains("\"fromNode\":\"a\""),
+                        readCanvas.body());
+                check("a note is not read as a canvas",
+                        call(http, sessionId, 71, "read_canvas", "\"id\":\"Existing.md\"").body()
+                                .contains("\"isError\":true"), "");
+                HttpResponse<String> secretCanvas = call(http, sessionId, 72, "read_canvas", "\"id\":\"Cifrado.canvas\"");
+                check("an encrypted canvas is refused and nothing of it comes out",
+                        secretCanvas.body().contains("\"isError\":true")
+                                && !secretCanvas.body().contains("canvassecretmarker"), secretCanvas.body());
+
+                HttpResponse<String> plan = call(http, sessionId, 73, "create_canvas", "\"path\":\"Ideas/Plan\","
+                        + "\"nodes\":[{\"text\":\"Uno\",\"ref\":\"u\"},{\"text\":\"Dos\",\"ref\":\"d\"}],"
+                        + "\"edges\":[{\"from\":\"u\",\"to\":\"d\",\"label\":\"sigue\"}]");
+                Path planFile = vault.resolve("Ideas/Plan.canvas");
+                CanvasModel.CanvasDoc planDoc = Files.exists(planFile)
+                        ? CanvasModel.parse(Files.readString(planFile)) : CanvasModel.parse("");
+                check("create_canvas writes a canvas with its cards and their connection",
+                        planDoc.nodes().size() == 2 && planDoc.edges().size() == 1
+                                && planDoc.nodes().stream().map(CanvasModel.CanvasNode::text).toList()
+                                        .equals(List.of("Uno", "Dos"))
+                                && planDoc.edges().get(0).fromNode().equals(planDoc.nodes().get(0).id())
+                                && planDoc.edges().get(0).toNode().equals(planDoc.nodes().get(1).id())
+                                && "sigue".equals(planDoc.edges().get(0).label()),
+                        plan.body());
+                check("cards placed without overlapping",
+                        planDoc.nodes().size() == 2 && planDoc.nodes().get(1).x()
+                                >= planDoc.nodes().get(0).x() + planDoc.nodes().get(0).width(), plan.body());
+                ExternalChanges afterCanvas = next(reported);
+                reportChecked.add("create_canvas");
+                check("create_canvas tells the app which canvas it created",
+                        afterCanvas != null && afterCanvas.created().equals(Set.of("Ideas/Plan.canvas")),
+                        String.valueOf(afterCanvas));
+                check("a canvas that is there is not written over",
+                        call(http, sessionId, 74, "create_canvas", "\"path\":\"Mapa.canvas\"").body()
+                                .contains("\"isError\":true"), "");
+                check("nor in a folder that is not there (it says to create it)",
+                        call(http, sessionId, 82, "create_canvas", "\"path\":\"Nada/Plan\"").body()
+                                .contains("create_folder") && !Files.exists(vault.resolve("Plan.canvas")), "");
+                check("nor one outside the vault",
+                        call(http, sessionId, 75, "create_canvas", "\"path\":\"../Fuera\"").body()
+                                .contains("\"isError\":true") && !Files.exists(vault.getParent().resolve("Fuera.canvas")),
+                        "");
+
+                String mapBefore = Files.readString(vault.resolve("Mapa.canvas"));
+                HttpResponse<String> badEdge = call(http, sessionId, 76, "add_to_canvas", "\"id\":\"Mapa.canvas\","
+                        + "\"nodes\":[{\"text\":\"Suelta\"}],\"edges\":[{\"from\":\"a\",\"to\":\"nadie\"}]");
+                check("a connection to a card that is not there is refused, and nothing is written",
+                        badEdge.body().contains("\"isError\":true") && badEdge.body().contains("nadie")
+                                && Files.readString(vault.resolve("Mapa.canvas")).equals(mapBefore), badEdge.body());
+                HttpResponse<String> added = call(http, sessionId, 77, "add_to_canvas", "\"id\":\"Mapa.canvas\","
+                        + "\"nodes\":[{\"text\":\"Nueva\",\"ref\":\"n\",\"color\":\"4\"},"
+                        + "{\"type\":\"link\",\"url\":\"https://example.org\"}],"
+                        + "\"edges\":[{\"from\":\"a\",\"to\":\"n\",\"toSide\":\"top\"}]");
+                String mapAfter = Files.readString(vault.resolve("Mapa.canvas"));
+                CanvasModel.CanvasDoc map = CanvasModel.parse(mapAfter);
+                CanvasModel.CanvasNode nueva = map.nodes().stream().filter(n -> "Nueva".equals(n.text())).findFirst()
+                        .orElse(null);
+                check("add_to_canvas adds the cards and the connection",
+                        map.nodes().size() == 4 && map.edges().size() == 2 && nueva != null && "4".equals(nueva.color())
+                                && map.edges().stream().anyMatch(e -> e.fromNode().equals("a")
+                                        && e.toNode().equals(nueva.id()) && "top".equals(e.toSide())),
+                        added.body());
+                check("below what the canvas had", nueva != null && nueva.y() >= 300, mapAfter);
+                check("and keeps what Jylos does not know", mapAfter.contains("x-custom"), mapAfter);
+                ExternalChanges afterAdd = next(reported);
+                reportChecked.add("add_to_canvas");
+                check("add_to_canvas tells the app which canvas changed",
+                        afterAdd != null && afterAdd.changed().equals(Set.of("Mapa.canvas")), String.valueOf(afterAdd));
+
+                HttpResponse<String> edited = call(http, sessionId, 78, "update_canvas_node", "\"id\":\"Mapa.canvas\","
+                        + "\"node\":\"a\",\"text\":\"Idea A, revisada\",\"x\":-100");
+                CanvasModel.CanvasNode a = CanvasModel.parse(Files.readString(vault.resolve("Mapa.canvas"))).nodes()
+                        .stream().filter(n -> n.id().equals("a")).findFirst().orElse(null);
+                check("update_canvas_node changes what it is given and nothing else",
+                        a != null && "Idea A, revisada".equals(a.text()) && a.x() == -100 && a.y() == 0
+                                && a.width() == 250, edited.body());
+                ExternalChanges afterEdit = next(reported);
+                reportChecked.add("update_canvas_node");
+                check("update_canvas_node tells the app which canvas changed",
+                        afterEdit != null && afterEdit.changed().equals(Set.of("Mapa.canvas")), String.valueOf(afterEdit));
+
+                String beforeRemove = Files.readString(vault.resolve("Mapa.canvas"));
+                check("removing a card that is not there is refused, and nothing is written",
+                        call(http, sessionId, 79, "remove_from_canvas", "\"id\":\"Mapa.canvas\",\"nodes\":[\"zz\"]")
+                                .body().contains("\"isError\":true")
+                                && Files.readString(vault.resolve("Mapa.canvas")).equals(beforeRemove), "");
+                HttpResponse<String> removed = call(http, sessionId, 80, "remove_from_canvas",
+                        "\"id\":\"Mapa.canvas\",\"nodes\":[\"a\"]");
+                CanvasModel.CanvasDoc afterRemoval = CanvasModel.parse(Files.readString(vault.resolve("Mapa.canvas")));
+                check("remove_from_canvas takes out the card and its connections",
+                        afterRemoval.nodes().size() == 3 && afterRemoval.nodes().stream().noneMatch(n -> n.id().equals("a"))
+                                && afterRemoval.edges().isEmpty(), removed.body());
+                ExternalChanges afterRemove = next(reported);
+                reportChecked.add("remove_from_canvas");
+                check("remove_from_canvas tells the app which canvas changed",
+                        afterRemove != null && afterRemove.changed().equals(Set.of("Mapa.canvas")),
+                        String.valueOf(afterRemove));
+                check("the encrypted canvas cannot be changed either",
+                        call(http, sessionId, 81, "add_to_canvas", "\"id\":\"Cifrado.canvas\",\"nodes\":[{\"text\":\"x\"}]")
+                                .body().contains("\"isError\":true")
+                                && Files.readString(vault.resolve("Cifrado.canvas")).equals("JENC1:canvassecretmarker"),
+                        "");
+
                 System.out.println("\n-- tools other plugins offer --");
                 HttpResponse<String> offered = post(http,
                         "{\"jsonrpc\":\"2.0\",\"id\":60,\"method\":\"tools/list\",\"params\":{}}", sessionId);
@@ -491,6 +610,10 @@ public final class McpServerPluginTest {
                         !gone.body().contains("echo_rows") && !gone.body().contains("echo_later")
                                 && gone.body().contains("\"list_notes\""),
                         gone.body());
+                // Last, once every write tool has been called.
+                check("every tool that writes has its report to the app checked",
+                        !writeTools.isEmpty() && writeTools.equals(reportChecked),
+                        "writing: " + writeTools + ", checked: " + reportChecked);
             } finally {
                 plugin.shutdown();
             }
