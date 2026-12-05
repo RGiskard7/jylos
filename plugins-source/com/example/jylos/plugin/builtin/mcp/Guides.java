@@ -9,7 +9,7 @@ import io.modelcontextprotocol.spec.McpSchema.TextResourceContents;
 
 /**
  * The guides this server offers as resources, for an agent to read before it writes a format
- * the tools handle: today the canvas ({@code jylos://guides/canvas}). Other plugins offer theirs
+ * the tools handle: notes ({@code jylos://guides/notes}) and canvases ({@code jylos://guides/canvas}). Other plugins offer theirs
  * through the app ({@code PluginContext.registerMcpResource}), such as Bases' guide to a base.
  *
  * @author Edu Díaz (RGiskard7)
@@ -18,6 +18,98 @@ import io.modelcontextprotocol.spec.McpSchema.TextResourceContents;
 final class Guides {
 
     static final String CANVAS_URI = "jylos://guides/canvas";
+    static final String NOTES_URI = "jylos://guides/notes";
+
+    /** How a note is written: properties, links, embeds, tags, callouts…, and how the note tools take it. */
+    static final String NOTES = """
+            # Note syntax
+
+            A note is a Markdown file (`.md`): CommonMark with tables, task lists, strikethrough and links
+            written as plain addresses, plus the syntax of Obsidian notes below. A note written this way reads
+            the same in Jylos and in Obsidian.
+
+            ```markdown
+            ---
+            tags: [project, idea]
+            aliases: [The plan]
+            status: draft
+            due: 2024-06-01
+            up: "[[Projects]]"
+            ---
+            # Plan
+
+            Links to [[Other note]], [[Folder/Note|shown text]], a [[Note#Heading]] and a [[Note#^block-1]].
+            An embed shows the other note here: ![[Other note]]; an image, as wide as given: ![[diagram.png|300]].
+
+            A #tag in the text, and a nested one: #project/jylos.
+
+            > [!warning] Before publishing
+            > A callout: `note`, `tip`, `warning`, `danger`, `info`, `question`, `quote`… A `-` after the
+            > type (`[!info]-`) starts it folded.
+
+            ==Highlighted==, ~~struck~~, **bold**, *italic*, `code`. %%A comment, not shown when reading.%%
+
+            - [ ] A task
+            - [x] A task done
+
+            A paragraph that can be linked to by its block id. ^block-1
+
+            | Column | Other |
+            | --- | --- |
+            | a | b |
+
+            Inline math $e^{i\\pi} + 1 = 0$, a footnote[^1].
+
+            [^1]: The footnote's text.
+            ```
+
+            ## Properties
+
+            The YAML between `---` lines at the very top. Jylos reads them as YAML 1.2, as Obsidian does:
+            `yes`, `no` or `10:30` are text; `true`, `12` and `1.5` a boolean and numbers; dates are written
+            `2024-06-01`. A link in a property is written in quotes: `up: "[[Projects]]"`. Some names mean
+            something:
+
+            | Property | Means |
+            | --- | --- |
+            | `tags` | The note's tags, as a list, without `#` |
+            | `aliases` | Other names the note is found and linked by |
+            | `private` | `true` marks an encrypted note (the app encrypts it; do not write it by hand) |
+
+            Other properties are free; bases and Dataview queries read them.
+
+            ## Links
+
+            - `[[Note]]` links by name; `[[Folder/Note]]` by path when two notes share a name. The name is
+              the file's, without `.md`.
+            - `[[Note|text]]` shows `text`; `[[Note#Heading]]` links to a heading, `[[Note#^id]]` to a block
+              marked `^id` at the end of its paragraph or list item, `[[#Heading]]` to a heading of the same
+              note.
+            - `![[…]]` embeds instead of linking: a note, a section, a block, an image (`![[photo.png|300]]`,
+              or `|300x200`) or a base (`![[Books.base]]`, `![[Books.base#View]]`).
+            - Plain Markdown links work too: `[text](Folder/Note.md)`, `[site](https://example.org)`.
+
+            ## Tags
+
+            `#tag` in the text (not inside code or links) or in `tags`. Letters, digits, `_`, `-` and `/`
+            for nesting (`#project/jylos` is under `#project`); a tag needs a character that is not a digit
+            (`#1984` is not a tag).
+
+            ## Blocks
+
+            Code blocks (```` ```language ````) are shown as code. Some languages are drawn instead, by
+            plugins that come on by default: `mermaid` (diagrams), `dataview` (queries) and `base` (views of
+            the vault; see `jylos://guides/bases`). Math is written with KaTeX between `$…$` (inline) or
+            `$$…$$` (a block).
+
+            ## With the tools
+
+            - `read_note` gives the note's text without its properties; the tags come apart.
+            - `update_note` with a text without properties keeps the note's properties as they were. To
+              change them, give the text with its properties block (`---` … `---`) at the top.
+            - `create_note` takes the whole note, properties block included.
+            - Write links by the note's name, as `list_notes` and `search_notes` give it.
+            """;
 
     /** How a canvas is written, and how the canvas tools take it. */
     static final String CANVAS = """
@@ -87,7 +179,11 @@ final class Guides {
     }
 
     static List<SyncResourceSpecification> build() {
-        return List.of(text(CANVAS_URI, "Canvas format",
+        return List.of(text(NOTES_URI, "Note syntax",
+                "How a note is written: properties, links, embeds, tags, callouts, tasks, footnotes, math, and "
+                        + "how the note tools take its properties.",
+                "text/markdown", NOTES),
+                text(CANVAS_URI, "Canvas format",
                 "How a canvas (.canvas, JSON Canvas) is written: cards, connections, colours, and how the canvas "
                         + "tools take them.",
                 "text/markdown", CANVAS));

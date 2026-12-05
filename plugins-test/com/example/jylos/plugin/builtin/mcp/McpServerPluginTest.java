@@ -25,8 +25,11 @@ import java.util.concurrent.TimeoutException;
 
 import com.example.jylos.data.dao.ExternalChanges;
 import com.example.jylos.data.dao.filesystem.FolderDAOFileSystem;
+import com.example.jylos.data.dao.filesystem.FrontmatterHandler;
 import com.example.jylos.data.dao.filesystem.NoteDAOFileSystem;
 import com.example.jylos.data.dao.filesystem.TagDAOFileSystem;
+import com.example.jylos.data.models.Note;
+import com.example.jylos.data.models.Tag;
 import com.example.jylos.event.EventBus;
 import com.example.jylos.event.events.NoteEvents;
 import com.example.jylos.plugin.Plugin;
@@ -37,6 +40,8 @@ import com.example.jylos.service.FolderService;
 import com.example.jylos.service.NoteService;
 import com.example.jylos.service.TagService;
 import com.example.jylos.util.CanvasModel;
+import com.example.jylos.util.MarkdownPreview;
+import com.google.gson.JsonParser;
 
 import javafx.application.Platform;
 
@@ -599,6 +604,30 @@ public final class McpServerPluginTest {
                         canvasGuide.contains("fromNode") && canvasGuide.contains("add_to_canvas")
                                 && !canvasGuide.contains("impostor") && exampleDoc.nodes().size() >= 2
                                 && !exampleDoc.edges().isEmpty(), canvasGuide);
+                String notesGuide = resourceText(http, sessionId, 96, "jylos://guides/notes");
+                String noteExample = between(notesGuide, "```markdown\n", "\n```\n");
+                Note guideNote = FrontmatterHandler.parse(noteExample);
+                String noteHtml = MarkdownPreview.buildPreviewHtml(FrontmatterHandler.bodyOf(noteExample), false, List.of());
+                check("the notes guide is listed", resources.body().contains("\"uri\":\"jylos://guides/notes\""),
+                        resources.body());
+                // Its tags: those of its properties and those written in its text, as the guide says.
+                check("its example's properties read as properties",
+                        guideNote.getTags().stream().map(Tag::getTitle).sorted().toList()
+                                .equals(List.of("idea", "project", "project/jylos", "tag"))
+                                && "draft".equals(guideNote.getCustomProperties().get("status"))
+                                && !noteHtml.contains("status: draft"), noteExample);
+                check("its example's links, embeds and tags are drawn as such",
+                        noteHtml.contains("data-target=\"Other note\"") && noteHtml.contains(">shown text</a>")
+                                && noteHtml.contains("data-subpath=\"Heading\"")
+                                && noteHtml.contains("data-subpath=\"^block-1\"")
+                                && noteHtml.contains("class=\"embed") && noteHtml.contains("width=\"300\"")
+                                && noteHtml.contains("jylos://tag/project/jylos"), noteHtml);
+                check("and its callout, highlight, comment, tasks, block, table and footnote",
+                        noteHtml.contains("data-callout=\"warning\"") && noteHtml.contains("<mark>Highlighted</mark>")
+                                && noteHtml.contains("<del>struck</del>") && !noteHtml.contains("A comment")
+                                && count(noteHtml, "type=\"checkbox\"") == 2
+                                && noteHtml.contains("id=\"blockref-block-1\"") && noteHtml.contains("<table>")
+                                && noteHtml.contains("footnote-ref"), noteHtml);
                 check("another plugin's guide is read from it",
                         readResource(http, sessionId, 92, "jylos://guides/test").contains("from another plugin"), "");
                 check("the tools point to their guide",
@@ -805,6 +834,23 @@ public final class McpServerPluginTest {
                 + "\"params\":{\"uri\":\"" + uri + "\"}}", sessionId).body();
         int at = body.indexOf("\"text\":\"");
         return at < 0 ? body : body.substring(at + 8);
+    }
+
+    /** The text of the resource at {@code uri}, read as JSON (so with its line breaks and quotes). */
+    private static String resourceText(HttpClient http, String sessionId, int id, String uri)
+            throws IOException, InterruptedException {
+        String body = post(http, "{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"method\":\"resources/read\","
+                + "\"params\":{\"uri\":\"" + uri + "\"}}", sessionId).body();
+        int start = body.indexOf('{');
+        if (start < 0) {
+            return body;
+        }
+        try {
+            return JsonParser.parseString(body.substring(start).strip()).getAsJsonObject().getAsJsonObject("result")
+                    .getAsJsonArray("contents").get(0).getAsJsonObject().get("text").getAsString();
+        } catch (RuntimeException e) {
+            return body;
+        }
     }
 
     /** The text between {@code from} and the next {@code to}, or "" when it is not there. */

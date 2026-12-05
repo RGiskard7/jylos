@@ -237,6 +237,7 @@ handle, so a canvas or a base it writes reads as one.
 
 | Resource | What it explains |
 | --- | --- |
+| `jylos://guides/notes` | The syntax of a note: properties (YAML 1.2, the names that mean something), links, embeds, tags, callouts, highlights, comments, tasks, block ids, footnotes, math, and how the note tools take properties (`read_note` gives the text without them; `update_note` without them keeps them) |
 | `jylos://guides/canvas` | The canvas format (JSON Canvas): cards and their types, connections, sides, colours, and how the canvas tools take them |
 | `jylos://guides/bases` | The base format, offered by the Bases plugin while it is on: filters, formulas, properties, views (table, list, cards), sorting, grouping, summaries and the functions of formulas |
 
@@ -244,8 +245,10 @@ The server's instructions and the descriptions of the tools that write those for
 them. A plugin offers its own with `PluginContext.registerMcpResource` (see
 [PLUGINS.md](PLUGINS.md)); as with tools, they come and go while the server runs (the clients are
 told, `notifications/resources/list_changed`), and one never takes the address of one of the
-server's own. The Bases guide is checked by a test: its example runs as a base and every formula
-it cites works.
+server's own. The guides are checked by tests: the notes guide's example is drawn by the reading view as it
+says (links, embeds, tags, callout, tasks…) and its properties read as properties; the canvas
+guide's example reads as a canvas; the Bases guide's example runs as a base and every formula it
+cites works.
 
 ### Tools other plugins offer
 

@@ -244,6 +244,7 @@ manejan las herramientas, para que el lienzo o la base que escriba se lea como t
 
 | Recurso | Qué explica |
 | --- | --- |
+| `jylos://guides/notes` | La sintaxis de una nota: propiedades (YAML 1.2, los nombres que significan algo), enlaces, incrustaciones, etiquetas, callouts, resaltado, comentarios, tareas, ids de bloque, notas al pie, fórmulas, y cómo toman las propiedades las herramientas de notas (`read_note` da el texto sin ellas; `update_note` sin ellas las conserva) |
 | `jylos://guides/canvas` | El formato de los lienzos (JSON Canvas): las tarjetas y sus tipos, las conexiones, los lados, los colores, y cómo los toman las herramientas de lienzos |
 | `jylos://guides/bases` | El formato de las bases, que ofrece el plugin Bases mientras está activo: filtros, fórmulas, propiedades, vistas (tabla, lista, tarjetas), orden, grupos, resúmenes y las funciones de las fórmulas |
 
@@ -251,8 +252,10 @@ Las instrucciones del servidor y las descripciones de las herramientas que escri
 remiten a ellas. Un plugin ofrece las suyas con `PluginContext.registerMcpResource` (ver
 [PLUGINS.md](PLUGINS.md)); como las herramientas, van y vienen mientras el servidor funciona (se
 avisa a los clientes, `notifications/resources/list_changed`), y nunca toman la dirección de una
-del propio servidor. La guía de Bases la comprueba un test: su ejemplo se ejecuta como una base y
-cada fórmula que cita funciona.
+del propio servidor. Las guías las comprueban tests: el ejemplo de la de notas lo dibuja la vista de lectura como
+dice (enlaces, incrustaciones, etiquetas, callout, tareas…) y sus propiedades se leen como
+propiedades; el de la de lienzos se lee como un lienzo; el de la de Bases se ejecuta como una base
+y cada fórmula que cita funciona.
 
 ### Herramientas que ofrecen otros plugins
 

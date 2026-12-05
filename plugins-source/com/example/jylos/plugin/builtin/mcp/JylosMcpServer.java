@@ -113,8 +113,9 @@ final class JylosMcpServer {
                             + "Deleting a note or a folder moves it to the trash and is undoable "
                             + "(list_trash, restore_note); nothing here removes content permanently. "
                             + "Private (encrypted) notes are never readable or editable through these tools. "
-                            + "Before writing a canvas or a base, read its format guide: the resources "
-                            + Guides.CANVAS_URI + " and jylos://guides/bases (when the Bases plugin is on).")
+                            + "Before writing, read the guide to the format: the resources " + Guides.NOTES_URI
+                            + " (notes), " + Guides.CANVAS_URI + " (canvases) and jylos://guides/bases "
+                            + "(bases, when the Bases plugin is on).")
                     .capabilities(McpSchema.ServerCapabilities.builder().tools(true).resources(false, true).build())
                     .tools(ownTools)
                     .resources(ownResources)
