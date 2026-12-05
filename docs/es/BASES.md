@@ -200,7 +200,8 @@ una base) y devuelve las filas de una de sus vistas, cada una con su archivo y l
 las columnas de la vista, como datos y como texto (100 filas como mucho salvo que la llamada
 pida más, hasta 1000; el total se da siempre); `create_base` escribe un archivo `.base` nuevo
 a partir de su YAML cuando se lee como una base, nunca encima de un archivo que ya existe, y
-solo en una bóveda de carpetas. Se atienden con `PluginContext.registerMcpTool`, así que el
+solo en una bóveda de carpetas. Remiten a la guía del formato,
+`jylos://guides/bases`, un recurso MCP que Bases ofrece con `registerMcpResource`. Se atienden con `PluginContext.registerMcpTool`, así que el
 plugin MCP no necesita el código de Bases.
 
 ## Pendiente

@@ -230,6 +230,23 @@ what it changed instead. A tool that fails or is refused publishes nothing. A ru
 fails if a tool the server declares as writing (`readOnlyHint: false`) has no check of what
 it reports, so a new write tool cannot forget it.
 
+### Format guides (resources)
+
+The server also offers resources: guides an agent reads before it writes a format the tools
+handle, so a canvas or a base it writes reads as one.
+
+| Resource | What it explains |
+| --- | --- |
+| `jylos://guides/canvas` | The canvas format (JSON Canvas): cards and their types, connections, sides, colours, and how the canvas tools take them |
+| `jylos://guides/bases` | The base format, offered by the Bases plugin while it is on: filters, formulas, properties, views (table, list, cards), sorting, grouping, summaries and the functions of formulas |
+
+The server's instructions and the descriptions of the tools that write those formats point to
+them. A plugin offers its own with `PluginContext.registerMcpResource` (see
+[PLUGINS.md](PLUGINS.md)); as with tools, they come and go while the server runs (the clients are
+told, `notifications/resources/list_changed`), and one never takes the address of one of the
+server's own. The Bases guide is checked by a test: its example runs as a base and every formula
+it cites works.
+
 ### Tools other plugins offer
 
 A plugin can offer agents tools of its own with `PluginContext.registerMcpTool` (see

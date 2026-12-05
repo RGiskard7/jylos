@@ -160,8 +160,12 @@ public class BasesPlugin implements Plugin {
                         + "view has a type (table, list or cards), a name, filters, order (the columns, such as "
                         + "file.name or a property), sort (property and direction ASC/DESC), groupBy, limit and "
                         + "summaries. The YAML is checked before anything is written, and an existing file is "
-                        + "never written over.",
+                        + "never written over. The whole format: the resource " + BasesGuide.URI + ".",
                 BasesAgentTools.createSchema(), McpToolHints.writes(false, false), agentTools::create);
+        context.registerMcpResource(BasesGuide.URI, "Base format",
+                "How a base (.base, or a base block of a note) is written: filters, formulas, properties, views "
+                        + "(table, list, cards), sorting, grouping, summaries, and the functions of its formulas.",
+                "text/markdown", () -> BasesGuide.TEXT);
         index.warm(); // the first base drawn does not wait for the vault to be read
         context.log("Bases plugin initialized");
     }
@@ -190,6 +194,7 @@ public class BasesPlugin implements Plugin {
             context.unregisterFileViews();
             context.unregisterNewTabActions();
             context.unregisterMcpTools();
+            context.unregisterMcpResources();
             context.unregisterAllCommands();
         }
     }

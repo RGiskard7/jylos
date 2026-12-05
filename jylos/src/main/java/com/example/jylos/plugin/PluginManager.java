@@ -670,6 +670,7 @@ public class PluginManager {
         FileViews.unregisterAll(pluginId);
         NewTabActions.unregisterAll(pluginId);
         McpTools.unregisterAll(pluginId);
+        McpResources.unregisterAll(pluginId);
         PluginContext context = pluginContexts.get(pluginId);
         if (context != null) {
             context.unregisterAllCommands();

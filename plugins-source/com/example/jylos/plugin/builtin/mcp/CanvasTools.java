@@ -119,7 +119,8 @@ final class CanvasTools {
         properties.put("edges", arrayOfObjects(EDGES_HELP));
         Tool tool = Tool.builder("create_canvas", objectSchema(properties, "path"))
                 .description("Creates a canvas (.canvas, the JSON Canvas format Obsidian uses), empty or with "
-                        + "cards and connections. An existing file is never written over.")
+                        + "cards and connections. An existing file is never written over. Format: the resource "
+                        + Guides.CANVAS_URI + ".")
                 .annotations(writes(false, false))
                 .build();
         return SyncToolSpecification.builder()
@@ -188,7 +189,8 @@ final class CanvasTools {
         properties.put("edges", arrayOfObjects(EDGES_HELP));
         Tool tool = Tool.builder("add_to_canvas", objectSchema(properties, "id"))
                 .description("Adds cards and connections to a canvas. Everything else in the file stays as it "
-                        + "was. Returns the ids of the new cards (by their ref).")
+                        + "was. Returns the ids of the new cards (by their ref). Format: the resource "
+                        + Guides.CANVAS_URI + ".")
                 .annotations(writes(false, false))
                 .build();
         return SyncToolSpecification.builder()

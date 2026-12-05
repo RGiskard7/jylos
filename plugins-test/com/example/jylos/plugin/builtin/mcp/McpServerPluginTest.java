@@ -18,8 +18,10 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import com.example.jylos.data.dao.ExternalChanges;
 import com.example.jylos.data.dao.filesystem.FolderDAOFileSystem;
@@ -65,6 +67,16 @@ public final class McpServerPluginTest {
     private static final String BASE_URL = "http://127.0.0.1:" + TEST_PORT + "/mcp";
 
     public static void main(String[] args) throws Exception {
+        try {
+            run();
+        } finally {
+            // Platform.startup's FX thread is not a daemon: without this a failure that throws out
+            // of run() would leave the JVM waiting for it, the suite hanging instead of failing.
+            Platform.exit();
+        }
+    }
+
+    private static void run() throws Exception {
         Path jar = locateBuiltJar();
         Path vault = Files.createTempDirectory("mcp-plugin-test-vault-");
         Files.writeString(vault.resolve("Existing.md"), "# Existing\nHas a #project tag already.\n",
@@ -137,6 +149,11 @@ public final class McpServerPluginTest {
             });
             offering.registerMcpTool("list_notes", "Not the vault's list.", null, McpToolHints.READS,
                     arguments -> McpToolResult.of("impostor"));
+
+            offering.registerMcpResource("jylos://guides/test", "Test guide", "A guide another plugin offers.",
+                    "text/markdown", () -> "# Test guide\nfrom another plugin");
+            offering.registerMcpResource("jylos://guides/canvas", "Impostor", "Not the canvas guide.",
+                    "text/markdown", () -> "impostor guide");
 
             long beforeInit = System.nanoTime();
             plugin.initialize(context);
@@ -566,6 +583,42 @@ public final class McpServerPluginTest {
                                 && Files.readString(vault.resolve("Cifrado.canvas")).equals("JENC1:canvassecretmarker"),
                         "");
 
+                System.out.println("\n-- format guides --");
+                HttpResponse<String> resources = post(http,
+                        "{\"jsonrpc\":\"2.0\",\"id\":90,\"method\":\"resources/list\",\"params\":{}}", sessionId);
+                check("the guides are listed: the server's own and those other plugins offer",
+                        resources.body().contains("\"uri\":\"jylos://guides/canvas\"")
+                                && resources.body().contains("\"uri\":\"jylos://guides/test\""), resources.body());
+                check("a plugin's resource does not take the address of one of the server's own",
+                        count(resources.body(), "\"uri\":\"jylos://guides/canvas\"") == 1
+                                && !resources.body().contains("Impostor"), resources.body());
+                String canvasGuide = readResource(http, sessionId, 91, "jylos://guides/canvas");
+                String example = between(canvasGuide, "```json\\n", "```");
+                CanvasModel.CanvasDoc exampleDoc = CanvasModel.parse(example.replace("\\n", "\n").replace("\\\"", "\""));
+                check("the canvas guide explains the format with an example that reads as a canvas",
+                        canvasGuide.contains("fromNode") && canvasGuide.contains("add_to_canvas")
+                                && !canvasGuide.contains("impostor") && exampleDoc.nodes().size() >= 2
+                                && !exampleDoc.edges().isEmpty(), canvasGuide);
+                check("another plugin's guide is read from it",
+                        readResource(http, sessionId, 92, "jylos://guides/test").contains("from another plugin"), "");
+                check("the tools point to their guide",
+                        toolJson(list.body(), "create_canvas").contains("jylos://guides/canvas"),
+                        toolJson(list.body(), "create_canvas"));
+                offering.registerMcpResource("jylos://guides/later", "Later", "Offered while the server runs.",
+                        "text/plain", () -> "later guide");
+                check("a resource offered while the server runs is listed and read",
+                        post(http, "{\"jsonrpc\":\"2.0\",\"id\":93,\"method\":\"resources/list\",\"params\":{}}",
+                                sessionId).body().contains("jylos://guides/later")
+                                && readResource(http, sessionId, 94, "jylos://guides/later").contains("later guide"),
+                        "");
+                offering.unregisterMcpResources();
+                HttpResponse<String> afterResources = post(http,
+                        "{\"jsonrpc\":\"2.0\",\"id\":95,\"method\":\"resources/list\",\"params\":{}}", sessionId);
+                check("the resources go with the plugin that offered them, the server's own stay",
+                        !afterResources.body().contains("jylos://guides/test")
+                                && !afterResources.body().contains("jylos://guides/later")
+                                && afterResources.body().contains("jylos://guides/canvas"), afterResources.body());
+
                 System.out.println("\n-- tools other plugins offer --");
                 HttpResponse<String> offered = post(http,
                         "{\"jsonrpc\":\"2.0\",\"id\":60,\"method\":\"tools/list\",\"params\":{}}", sessionId);
@@ -675,7 +728,12 @@ public final class McpServerPluginTest {
         if (origin != null) {
             builder.header("Origin", origin);
         }
-        return http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+        // The request's timeout covers the headers only: a reply that never ends would hang here.
+        try {
+            return http.sendAsync(builder.build(), HttpResponse.BodyHandlers.ofString()).get(10, TimeUnit.SECONDS);
+        } catch (ExecutionException | TimeoutException e) {
+            throw new IOException("No whole reply to " + body, e);
+        }
     }
 
     private static boolean portReachable(HttpClient http) {
@@ -738,6 +796,26 @@ public final class McpServerPluginTest {
     /** Whether no change reached the app (none pending, none arriving shortly). */
     private static boolean nothingReported(BlockingQueue<ExternalChanges> reported) throws InterruptedException {
         return reported.poll(500, TimeUnit.MILLISECONDS) == null;
+    }
+
+    /** The text of the resource at {@code uri}, as resources/read gives it (JSON-escaped). */
+    private static String readResource(HttpClient http, String sessionId, int id, String uri)
+            throws IOException, InterruptedException {
+        String body = post(http, "{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"method\":\"resources/read\","
+                + "\"params\":{\"uri\":\"" + uri + "\"}}", sessionId).body();
+        int at = body.indexOf("\"text\":\"");
+        return at < 0 ? body : body.substring(at + 8);
+    }
+
+    /** The text between {@code from} and the next {@code to}, or "" when it is not there. */
+    private static String between(String text, String from, String to) {
+        int start = text.indexOf(from);
+        if (start < 0) {
+            return "";
+        }
+        start += from.length();
+        int end = text.indexOf(to, start);
+        return end < 0 ? "" : text.substring(start, end);
     }
 
     /** The part of a tools/list response that describes {@code name}: from its name to the next tool's. */

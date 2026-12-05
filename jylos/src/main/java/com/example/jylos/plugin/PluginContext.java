@@ -983,6 +983,31 @@ public class PluginContext {
         return McpTools.register(pluginId, name, description, inputSchema, hints, handler);
     }
 
+    /**
+     * Offers agents an MCP resource, which the MCP server (when it is on) lists and serves next to
+     * its own: such as Bases' guide to the format of a base, {@code jylos://guides/bases}. Its
+     * address starts with {@code jylos://} and has no spaces; registering the same address again
+     * replaces it, and one another plugin has is refused. The content is asked for each time an
+     * agent reads it, on the server's thread. The resources go when the plugin is turned off.
+     *
+     * @param uri         its address, such as {@code jylos://guides/bases}
+     * @param name        its name, for the agent
+     * @param description what it is, for the agent
+     * @param mimeType    its type, such as {@code text/markdown}
+     * @param content     its text
+     * @return {@code false} when it was refused (a bad address, one another plugin has, no content)
+     * @since 2.9.0
+     */
+    public boolean registerMcpResource(String uri, String name, String description, String mimeType,
+            Supplier<String> content) {
+        return McpResources.register(pluginId, uri, name, description, mimeType, content);
+    }
+
+    /** Removes this plugin's MCP resources (safe from {@code shutdown()}). */
+    public void unregisterMcpResources() {
+        McpResources.unregisterAll(pluginId);
+    }
+
     /** Removes this plugin's MCP tools (safe from {@code shutdown()}). */
     public void unregisterMcpTools() {
         McpTools.unregisterAll(pluginId);

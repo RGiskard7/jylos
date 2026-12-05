@@ -194,7 +194,8 @@ With the MCP server plugin on, agents get two tools of Bases (see [MCP.md](MCP.m
 one of its views, each with its file and the values of the view's columns, as data and as text
 (at most 100 rows unless the call asks for more, up to 1000; the total is always given);
 `create_base` writes a new `.base` file from its YAML once it reads as a base, never over a
-file that is there, and only in a vault of folders. They are served through
+file that is there, and only in a vault of folders. They point to the guide to the format,
+`jylos://guides/bases`, an MCP resource Bases offers with `registerMcpResource`. They are served through
 `PluginContext.registerMcpTool`, so the MCP plugin does not need Bases' code.
 
 ## Not done yet

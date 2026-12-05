@@ -20,6 +20,7 @@ import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
 
 import io.modelcontextprotocol.server.McpServer;
+import io.modelcontextprotocol.server.McpServerFeatures.SyncResourceSpecification;
 import io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification;
 import io.modelcontextprotocol.server.McpSyncServer;
 import io.modelcontextprotocol.server.transport.DefaultServerTransportSecurityValidator;
@@ -64,6 +65,7 @@ final class JylosMcpServer {
     private Server jettyServer;
     private McpSyncServer mcpServer;
     private PluginTools pluginTools;
+    private PluginResources pluginResources;
     private int boundPort = -1;
 
     /** @param onChange gets what each write tool changed, once it is done */
@@ -104,16 +106,21 @@ final class JylosMcpServer {
                     .build();
 
             List<SyncToolSpecification> ownTools = allTools();
+            List<SyncResourceSpecification> ownResources = Guides.build();
             mcpServer = McpServer.sync(transportProvider)
                     .serverInfo("jylos", pluginVersion())
                     .instructions("Local Jylos vault: notes, folders, tags, canvases and full-text search. "
                             + "Deleting a note or a folder moves it to the trash and is undoable "
                             + "(list_trash, restore_note); nothing here removes content permanently. "
-                            + "Private (encrypted) notes are never readable or editable through these tools.")
-                    .capabilities(McpSchema.ServerCapabilities.builder().tools(true).build())
+                            + "Private (encrypted) notes are never readable or editable through these tools. "
+                            + "Before writing a canvas or a base, read its format guide: the resources "
+                            + Guides.CANVAS_URI + " and jylos://guides/bases (when the Bases plugin is on).")
+                    .capabilities(McpSchema.ServerCapabilities.builder().tools(true).resources(false, true).build())
                     .tools(ownTools)
+                    .resources(ownResources)
                     .build();
             pluginTools = new PluginTools(mcpServer, ownNames(ownTools));
+            pluginResources = new PluginResources(mcpServer, ownUris(ownResources));
 
             Server server = new Server();
             ServerConnector connector = new ServerConnector(server);
@@ -153,6 +160,10 @@ final class JylosMcpServer {
             pluginTools.close();
             pluginTools = null;
         }
+        if (pluginResources != null) {
+            pluginResources.close();
+            pluginResources = null;
+        }
         if (mcpServer != null) {
             try {
                 mcpServer.close();
@@ -179,6 +190,14 @@ final class JylosMcpServer {
     /** The URL clients should be configured with, or {@code null} if not running. */
     String endpointUrl() {
         return isRunning() ? "http://127.0.0.1:" + boundPort + MCP_ENDPOINT : null;
+    }
+
+    private static Set<String> ownUris(List<SyncResourceSpecification> resources) {
+        Set<String> uris = new HashSet<>();
+        for (SyncResourceSpecification resource : resources) {
+            uris.add(resource.resource().uri());
+        }
+        return uris;
     }
 
     private static Set<String> ownNames(List<SyncToolSpecification> tools) {

@@ -237,6 +237,23 @@ del plugin falla si una herramienta que el servidor declara de escritura
 (`readOnlyHint: false`) no tiene comprobado lo que avisa, así que una herramienta nueva no
 puede olvidarlo.
 
+### Guías de formatos (recursos)
+
+El servidor ofrece también recursos: guías que un agente lee antes de escribir un formato que
+manejan las herramientas, para que el lienzo o la base que escriba se lea como tal.
+
+| Recurso | Qué explica |
+| --- | --- |
+| `jylos://guides/canvas` | El formato de los lienzos (JSON Canvas): las tarjetas y sus tipos, las conexiones, los lados, los colores, y cómo los toman las herramientas de lienzos |
+| `jylos://guides/bases` | El formato de las bases, que ofrece el plugin Bases mientras está activo: filtros, fórmulas, propiedades, vistas (tabla, lista, tarjetas), orden, grupos, resúmenes y las funciones de las fórmulas |
+
+Las instrucciones del servidor y las descripciones de las herramientas que escriben esos formatos
+remiten a ellas. Un plugin ofrece las suyas con `PluginContext.registerMcpResource` (ver
+[PLUGINS.md](PLUGINS.md)); como las herramientas, van y vienen mientras el servidor funciona (se
+avisa a los clientes, `notifications/resources/list_changed`), y nunca toman la dirección de una
+del propio servidor. La guía de Bases la comprueba un test: su ejemplo se ejecuta como una base y
+cada fórmula que cita funciona.
+
 ### Herramientas que ofrecen otros plugins
 
 Un plugin puede ofrecer a los agentes herramientas propias con
