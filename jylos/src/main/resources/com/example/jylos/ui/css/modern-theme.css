@@ -3987,6 +3987,13 @@
 .canvas-edge { -fx-stroke: -fx-text-muted; -fx-stroke-width: 2; -fx-cursor: hand; }
 .canvas-edge-selected { -fx-stroke: -fx-accent; -fx-stroke-width: 3.5; }
 .canvas-edge-arrow { -fx-fill: -fx-text-muted; -fx-cursor: hand; }
+.canvas-node-miniature { -fx-background-color: -fx-base-bg; -fx-background-radius: 6; }
+.canvas-mini-card { -fx-fill: -fx-sidebar-bg; -fx-stroke: -fx-fn-border-color; -fx-stroke-width: 2; }
+.canvas-mini-group { -fx-fill: rgba(125, 125, 125, 0.07); -fx-stroke: -fx-text-faint; -fx-stroke-width: 2; }
+.canvas-mini-edge { -fx-fill: transparent; -fx-stroke: -fx-text-muted; -fx-stroke-width: 2; }
+.canvas-mini-arrow { -fx-fill: -fx-text-muted; }
+.canvas-mini-title { -fx-fill: -fx-text-main; -fx-font-size: 16px; }
+.canvas-node-pdf-pages, .canvas-node-missing { -fx-text-fill: -fx-text-muted; -fx-font-size: 0.846em; }
 .canvas-connect-handle {
     -fx-pref-width: 12;
     -fx-pref-height: 12;

@@ -71,6 +71,16 @@ public class JavaFxHtmlView extends StackPane implements HtmlView {
     }
 
     @Override
+    public void loadUrl(String url) {
+        engine.load(url);
+    }
+
+    @Override
+    public String location() {
+        return engine.getLocation();
+    }
+
+    @Override
     public void run(String script) {
         evaluate(script);
     }

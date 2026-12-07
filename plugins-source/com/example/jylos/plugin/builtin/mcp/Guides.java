@@ -148,8 +148,8 @@ final class Guides {
             | type | holds |
             | --- | --- |
             | `text` | `text`: Markdown, with wiki-links (`[[Note]]`), tags and embeds |
-            | `file` | `file`: a path in the vault (`Folder/Note.md`, `image.png`); a note shows its text, an image itself. Optional `subpath`: `#Heading` or `#^block` shows only that part of the note |
-            | `link` | `url`: a web address |
+            | `file` | `file`: a path in the vault (`Folder/Note.md`, `image.png`); a note shows its text, an image itself, a PDF its first page, another canvas a picture of it. Optional `subpath`: `#Heading` or `#^block` shows only that part of the note |
+            | `link` | `url`: a web address; the app loads the page when the user asks |
             | `group` | `label`: a titled box around other cards (cards inside its area belong to it). Optional `background`: an image's path in the vault, and `backgroundStyle`: `cover` (fills and crops, the default), `ratio` (shows it whole) or `repeat` (tiles it) |
 
             ## Connections (`edges`)

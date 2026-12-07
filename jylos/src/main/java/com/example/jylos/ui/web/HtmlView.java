@@ -24,6 +24,12 @@ public interface HtmlView {
     /** Replaces the page with {@code html}. */
     void loadHtml(String html);
 
+    /** Replaces the page with the one at {@code url} (a web address or a {@code file:} one). */
+    void loadUrl(String url);
+
+    /** The address of the page asked for last, or {@code null} before any. */
+    String location();
+
     /** Runs {@code script} in the page; a failure is logged, not thrown. */
     void run(String script);
 

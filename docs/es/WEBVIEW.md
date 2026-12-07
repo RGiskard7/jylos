@@ -86,8 +86,9 @@ traería:
 
 ## Dónde vive el motor
 
-Las dos páginas se muestran a través de una interfaz pequeña, `HtmlView` (`ui/web`): cargar una
-página, ejecutar o evaluar código, dar a la página un objeto Java (que se vuelve a colocar en cada
+Las dos páginas, y la página web de una tarjeta de enlace de un lienzo, se muestran a través de
+una interfaz pequeña, `HtmlView` (`ui/web`): cargar una página (HTML o una dirección), ejecutar o
+evaluar código, dar a la página un objeto Java (que se vuelve a colocar en cada
 carga) y actuar cuando ha cargado. `JavaFxHtmlView` es su implementación sobre el WebView de
 JavaFX y la única clase que conoce el motor; también es el nodo
 que el FXML coloca donde se muestra una página. `WebEngineConfinementGuardTest` mantiene

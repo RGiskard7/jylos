@@ -17,12 +17,15 @@ import java.util.prefs.Preferences;
 
 import javax.imageio.ImageIO;
 
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.example.jylos.tests.FxTestSupport;
+import com.example.jylos.ui.web.HtmlView;
 import com.example.jylos.util.CanvasModel;
 import com.example.jylos.util.CanvasModel.CanvasNode;
 
@@ -38,6 +41,7 @@ import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
+import javafx.scene.image.ImageView;
 import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
@@ -535,6 +539,107 @@ class CanvasViewInteractionTest {
         });
         assertEquals(List.of("cover:cover:300x200:true", "ratio:contain:300x200:true",
                 "repeat:repeat:300x200:true", "plain:none", "missing:none"), seen);
+    }
+
+    @Test
+    void aCardOfAnotherCanvasShowsAPictureOfIt() throws Exception {
+        assumeFx();
+        Path dir = Files.createTempDirectory("canvas-inner");
+        Files.writeString(dir.resolve("Other.canvas"), """
+                {"nodes":[
+                  {"id":"x","type":"text","x":0,"y":0,"width":200,"height":100,"text":"Inner A"},
+                  {"id":"y","type":"text","x":1600,"y":800,"width":200,"height":100,"text":"Inner B"}
+                ],"edges":[{"id":"xy","fromNode":"x","toNode":"y"}]}""");
+        String doc = """
+                {"nodes":[
+                  {"id":"cv","type":"file","x":0,"y":0,"width":400,"height":300,"file":"Other.canvas"}
+                ],"edges":[]}""";
+        List<Object> seen = onFx(() -> {
+            Fixture f = new Fixture(doc, ref -> Files.exists(dir.resolve(ref)) ? dir.resolve(ref) : null);
+            Region card = f.box("cv");
+            Node picture = card.lookup(".canvas-node-miniature");
+            if (picture == null) {
+                return List.of("no picture", f.textOf("cv"));
+            }
+            Bounds inCard = card.sceneToLocal(picture.localToScene(picture.getBoundsInLocal()));
+            return List.of(f.textOf("cv").contains("Inner A") && f.textOf("cv").contains("Inner B"),
+                    picture.lookupAll(".canvas-mini-card").size(), picture.lookupAll(".canvas-mini-edge").size(),
+                    inCard.getMinX() >= -0.5 && inCard.getMaxX() <= card.getWidth() + 0.5
+                            && inCard.getMinY() >= -0.5 && inCard.getMaxY() <= card.getHeight() + 0.5,
+                    inCard.getWidth() > card.getWidth() / 2);
+        });
+        assertEquals(List.of(true, 2, 1, true, true), seen);
+    }
+
+    @Test
+    void aPdfCardShowsItsFirstPageAndHowManyPagesItHas() throws Exception {
+        assumeFx();
+        Path dir = Files.createTempDirectory("canvas-pdf");
+        try (PDDocument pdf = new PDDocument()) {
+            pdf.addPage(new PDPage());
+            pdf.addPage(new PDPage());
+            pdf.addPage(new PDPage());
+            pdf.save(dir.resolve("doc.pdf").toFile());
+        }
+        try (PDDocument pdf = new PDDocument()) {
+            pdf.addPage(new PDPage());
+            pdf.save(dir.resolve("one.pdf").toFile());
+        }
+        String doc = """
+                {"nodes":[{"id":"p","type":"file","x":0,"y":0,"width":300,"height":400,"file":"doc.pdf"},
+                  {"id":"q","type":"file","x":400,"y":0,"width":300,"height":400,"file":"one.pdf"}],"edges":[]}""";
+        Fixture[] holder = new Fixture[1];
+        onFx(() -> {
+            holder[0] = new Fixture(doc, ref -> dir.resolve(ref));
+            return null;
+        });
+        List<Object> seen = List.of();
+        for (int i = 0; i < 50; i++) {
+            seen = onFx(() -> {
+                Node page = holder[0].box("p").lookup(".canvas-node-pdf-page");
+                boolean drawn = page instanceof ImageView view && view.getImage() != null
+                        && view.getImage().getWidth() > 0;
+                String one = holder[0].textOf("q");
+                return List.of(drawn, holder[0].textOf("p").contains("3 pages"),
+                        one.contains("1 page") && !one.contains("1 pages"));
+            });
+            if (Boolean.TRUE.equals(seen.get(0)) && Boolean.TRUE.equals(seen.get(2))) {
+                break;
+            }
+            Thread.sleep(100);
+        }
+        assertEquals(List.of(true, true, true), seen);
+    }
+
+    @Test
+    void aLinkCardLoadsItsPageOnlyWhenAskedAndKeepsItWhenTheCanvasRedraws() throws Exception {
+        assumeFx();
+        Path dir = Files.createTempDirectory("canvas-link");
+        Path page = dir.resolve("page.html");
+        Files.writeString(page, "<html><body>Hello page</body></html>");
+        String url = page.toUri().toString();
+        String doc = """
+                {"nodes":[
+                  {"id":"l","type":"link","x":0,"y":0,"width":400,"height":300,"url":"%s"},
+                  {"id":"t","type":"text","x":600,"y":0,"width":200,"height":100,"text":"T"}
+                ],"edges":[]}""".formatted(url);
+        List<Object> seen = onFx(() -> {
+            Fixture f = new Fixture(doc);
+            boolean before = f.box("l").lookup(".canvas-node-web") != null;
+            Button load = (Button) f.box("l").lookupAll(".button").stream()
+                    .filter(n -> "canvas.link.load".equals(n.getUserData())).findFirst().orElse(null);
+            if (load == null) {
+                return List.of(before, "no load button");
+            }
+            load.fire();
+            Node web = f.box("l").lookup(".canvas-node-web");
+            String location = web instanceof HtmlView view ? view.location() : "no page";
+            f.click("t", false);
+            f.key(KeyCode.DELETE, false);
+            Node after = f.box("l").lookup(".canvas-node-web");
+            return List.of(before, location, after == web && after != null);
+        });
+        assertEquals(List.of(false, url, true), seen);
     }
 
     private final class Fixture {

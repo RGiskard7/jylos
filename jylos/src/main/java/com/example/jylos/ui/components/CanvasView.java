@@ -29,8 +29,11 @@ import org.kordamp.ikonli.javafx.FontIcon;
 
 import com.example.jylos.config.LoggerConfig;
 import com.example.jylos.ui.UiDialogs;
+import com.example.jylos.ui.web.HtmlView;
+import com.example.jylos.ui.web.JavaFxHtmlView;
 import com.example.jylos.util.AttachmentType;
 import com.example.jylos.util.CanvasGeometry;
+import com.example.jylos.util.CanvasMiniature;
 import com.example.jylos.util.CanvasModel;
 import com.example.jylos.util.CanvasModel.CanvasEdge;
 import com.example.jylos.util.CanvasModel.CanvasNode;
@@ -38,6 +41,7 @@ import com.example.jylos.util.SystemBrowser;
 import com.example.jylos.util.Transclusion;
 
 import javafx.application.Platform;
+import javafx.concurrent.Task;
 import javafx.event.ActionEvent;
 import javafx.event.Event;
 import javafx.event.EventHandler;
@@ -96,6 +100,7 @@ import javafx.scene.layout.VBox;
 import javafx.scene.shape.CubicCurve;
 import javafx.scene.shape.Polygon;
 import javafx.scene.shape.Rectangle;
+import javafx.scene.text.Text;
 import javafx.stage.Popup;
 import javafx.scene.transform.Scale;
 import javafx.scene.transform.Translate;
@@ -646,8 +651,14 @@ public final class CanvasView extends BorderPane {
             case "file" -> {
                 box.getStyleClass().add("canvas-node-file");
                 Path path = resolveFile != null && !n.file().isEmpty() ? resolveFile.apply(n.file()) : null;
-                if (path != null && AttachmentType.fromName(path.toString()) == AttachmentType.IMAGE) {
+                AttachmentType kind = path != null ? AttachmentType.fromName(path.toString()) : null;
+                if (kind == AttachmentType.IMAGE) {
                     box.getChildren().add(imageContent(path, n));
+                } else if (kind == AttachmentType.CANVAS || kind == AttachmentType.PDF) {
+                    Label name = new Label(baseName(n.file()));
+                    name.getStyleClass().add("canvas-node-title");
+                    box.getChildren().add(name);
+                    box.getChildren().add(kind == AttachmentType.CANVAS ? canvasPicture(path) : pdfCover(path));
                 } else {
                     String subpath = n.subpath().startsWith("#") ? n.subpath().substring(1) : n.subpath();
                     Label name = new Label(subpath.isBlank() ? baseName(n.file())
@@ -677,10 +688,208 @@ public final class CanvasView extends BorderPane {
                 url.getStyleClass().add("canvas-node-link-url");
                 url.setWrapText(true);
                 box.getChildren().add(url);
+                box.getChildren().add(linkPage(n));
             }
             default -> box.getChildren().add(scrollable(renderMarkdownWithEmbeds(n.text()), false));
         }
         return box;
+    }
+
+    // ── Cards of another canvas, a PDF or a web page ────────────────────────
+
+    /** The first page and page count of PDFs shown lately, by path, date and size. */
+    private static final Map<String, FileViewer.PdfCover> PDF_COVERS = new LinkedHashMap<>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, FileViewer.PdfCover> eldest) {
+            return size() > 16;
+        }
+    };
+
+    /** The pages loaded in link cards, by card id: kept when the canvas redraws. */
+    private final Map<String, LoadedPage> linkPages = new HashMap<>();
+
+    /** A link card's page and the address it loaded. */
+    private record LoadedPage(String url, HtmlView page) {
+    }
+
+    /** A read-only picture of another canvas, fitted to the card. */
+    private Region canvasPicture(Path path) {
+        CanvasMiniature.Layout layout;
+        try {
+            layout = CanvasMiniature.layout(CanvasModel.parse(Files.readString(path)));
+        } catch (Exception e) {
+            logger.fine("Could not read canvas for its picture '" + path + "': " + e.getMessage());
+            layout = CanvasMiniature.layout(CanvasModel.parse(""));
+        }
+        if (!layout.hasCards()) {
+            Label empty = new Label(tr("canvas.empty", "This canvas is empty."));
+            empty.getStyleClass().add("canvas-node-missing");
+            return empty;
+        }
+        Group drawing = new Group();
+        for (CanvasMiniature.Card group : layout.groups()) {
+            drawing.getChildren().add(miniRect(group, "canvas-mini-group"));
+            if (!group.title().isEmpty()) {
+                Text label = miniText(group.title(), group.rect().x() + 4, group.rect().y() - 6);
+                drawing.getChildren().add(label);
+            }
+        }
+        for (CanvasMiniature.Line line : layout.lines()) {
+            CanvasGeometry.Curve c = line.curve();
+            CubicCurve curve = new CubicCurve(c.start().x(), c.start().y(), c.control1().x(), c.control1().y(),
+                    c.control2().x(), c.control2().y(), c.end().x(), c.end().y());
+            curve.getStyleClass().add("canvas-mini-edge");
+            drawing.getChildren().add(curve);
+            if (!line.color().isEmpty()) {
+                curve.setStyle("-fx-stroke: " + line.color() + ";");
+            }
+            for (List<CanvasGeometry.Point> head : line.arrows()) {
+                Polygon arrow = new Polygon();
+                head.forEach(p -> arrow.getPoints().addAll(p.x(), p.y()));
+                arrow.getStyleClass().add("canvas-mini-arrow");
+                if (!line.color().isEmpty()) {
+                    arrow.setStyle("-fx-fill: " + line.color() + ";");
+                }
+                drawing.getChildren().add(arrow);
+            }
+        }
+        for (CanvasMiniature.Card card : layout.cards()) {
+            Rectangle rect = miniRect(card, "canvas-mini-card");
+            Text title = miniText(card.title(), card.rect().x() + 12, card.rect().y() + 28);
+            Rectangle clip = new Rectangle(card.rect().x(), card.rect().y(), card.rect().width(), card.rect().height());
+            Group one = new Group(rect, title);
+            title.setClip(clip);
+            drawing.getChildren().add(one);
+        }
+        CanvasGeometry.Rect bounds = layout.bounds();
+        double pad = 20;
+        double bx = bounds.x() - pad;
+        double by = bounds.y() - pad;
+        double bw = bounds.width() + 2 * pad;
+        double bh = bounds.height() + 2 * pad;
+        Pane picture = new Pane(drawing) {
+            @Override
+            protected void layoutChildren() {
+                double scale = Math.min(getWidth() / bw, getHeight() / bh);
+                if (!(scale > 0)) {
+                    return;
+                }
+                drawing.getTransforms().setAll(new Translate((getWidth() - bw * scale) / 2,
+                        (getHeight() - bh * scale) / 2), new Scale(scale, scale), new Translate(-bx, -by));
+            }
+        };
+        picture.getStyleClass().add("canvas-node-miniature");
+        picture.setMinSize(0, 0);
+        picture.setPrefSize(0, 0);
+        Rectangle clip = new Rectangle();
+        clip.widthProperty().bind(picture.widthProperty());
+        clip.heightProperty().bind(picture.heightProperty());
+        picture.setClip(clip);
+        VBox.setVgrow(picture, Priority.ALWAYS);
+        return picture;
+    }
+
+    private static Rectangle miniRect(CanvasMiniature.Card card, String styleClass) {
+        Rectangle rect = new Rectangle(card.rect().x(), card.rect().y(), card.rect().width(), card.rect().height());
+        rect.setArcWidth(16);
+        rect.setArcHeight(16);
+        rect.getStyleClass().add(styleClass);
+        if (!card.color().isEmpty()) {
+            rect.setStyle("-fx-stroke: " + card.color() + ";");
+        }
+        return rect;
+    }
+
+    private static Text miniText(String text, double x, double y) {
+        Text shown = new Text(x, y, text);
+        shown.getStyleClass().add("canvas-mini-title");
+        return shown;
+    }
+
+    /** A PDF's first page, fitted to the card, and how many pages it has; read in the background. */
+    private Region pdfCover(Path path) {
+        ImageView page = new ImageView();
+        page.getStyleClass().add("canvas-node-pdf-page");
+        page.setPreserveRatio(true);
+        Label pages = new Label();
+        pages.getStyleClass().add("canvas-node-pdf-pages");
+        StackPane frame = new StackPane(page);
+        frame.setMinSize(0, 0);
+        frame.setPrefSize(0, 0);
+        page.fitWidthProperty().bind(frame.widthProperty());
+        page.fitHeightProperty().bind(frame.heightProperty());
+        VBox.setVgrow(frame, Priority.ALWAYS);
+        VBox cover = new VBox(4, frame, pages);
+        VBox.setVgrow(cover, Priority.ALWAYS);
+        String key;
+        try {
+            key = path.toAbsolutePath() + "|" + Files.getLastModifiedTime(path).toMillis() + "|" + Files.size(path);
+        } catch (Exception e) {
+            key = null;
+        }
+        FileViewer.PdfCover known = key == null ? null : PDF_COVERS.get(key);
+        if (known != null) {
+            showCover(page, pages, known);
+            return cover;
+        }
+        String cacheKey = key;
+        Task<FileViewer.PdfCover> task = new Task<>() {
+            @Override
+            protected FileViewer.PdfCover call() throws Exception {
+                return FileViewer.pdfCover(path);
+            }
+        };
+        task.setOnSucceeded(e -> {
+            if (cacheKey != null) {
+                PDF_COVERS.put(cacheKey, task.getValue());
+            }
+            showCover(page, pages, task.getValue());
+        });
+        task.setOnFailed(e -> pages.setText(tr("viewer.pdf_error", "Could not render PDF")));
+        Thread thread = new Thread(task, "canvas-pdf-cover");
+        thread.setDaemon(true);
+        thread.start();
+        return cover;
+    }
+
+    private void showCover(ImageView page, Label pages, FileViewer.PdfCover cover) {
+        page.setImage(cover.firstPage());
+        pages.setText(cover.pages() == 1 ? tr("canvas.pdf_page_one", "1 page")
+                : tr("canvas.pdf_pages", "{0} pages").replace("{0}", Integer.toString(cover.pages())));
+    }
+
+    /**
+     * The web page of a link card: loaded only when asked (opening a canvas contacts no site),
+     * and kept while the canvas redraws.
+     */
+    private Region linkPage(CanvasNode n) {
+        LoadedPage loaded = linkPages.get(n.id());
+        if (loaded != null && n.url().equals(loaded.url())) {
+            return pageFrame(loaded.page());
+        }
+        linkPages.remove(n.id());
+        Button load = new Button(tr("canvas.link.load", "Load page"));
+        load.setUserData("canvas.link.load");
+        load.getStyleClass().add("canvas-link-load");
+        markInteractive(load);
+        StackPane frame = new StackPane(load);
+        VBox.setVgrow(frame, Priority.ALWAYS);
+        load.setOnAction(e -> {
+            HtmlView page = new JavaFxHtmlView();
+            page.node().getStyleClass().add("canvas-node-web");
+            page.loadUrl(n.url());
+            linkPages.put(n.id(), new LoadedPage(n.url(), page));
+            frame.getChildren().setAll(page.node());
+            markInteractive(page.node());
+        });
+        return frame;
+    }
+
+    private Region pageFrame(HtmlView page) {
+        StackPane frame = new StackPane(page.node());
+        VBox.setVgrow(frame, Priority.ALWAYS);
+        markInteractive(page.node());
+        return frame;
     }
 
     /** Wraps node content so a long note/text can be scrolled (wheel) without zooming the canvas. */
@@ -1001,20 +1210,9 @@ public final class CanvasView extends BorderPane {
             return;
         }
         arrow.setVisible(true);
-        double ux = direction.x();
-        double uy = direction.y();
-        final double size = 11;
-        final double half = 5;
-        double bx = tip.x();
-        double by = tip.y();
-        double baseX = bx - ux * size;
-        double baseY = by - uy * size;
-        double px = -uy;
-        double py = ux;
-        arrow.getPoints().setAll(
-                bx, by,
-                baseX + px * half, baseY + py * half,
-                baseX - px * half, baseY - py * half);
+        List<CanvasGeometry.Point> head = CanvasGeometry.arrowHead(tip, direction);
+        arrow.getPoints().setAll(head.get(0).x(), head.get(0).y(), head.get(1).x(), head.get(1).y(),
+                head.get(2).x(), head.get(2).y());
     }
 
     /**
@@ -2590,18 +2788,8 @@ public final class CanvasView extends BorderPane {
     }
 
     private static String hexColor(String color) {
-        if (color == null || color.isBlank()) {
-            return null;
-        }
-        return switch (color) {
-            case "1" -> "#e93147";
-            case "2" -> "#ec7500";
-            case "3" -> "#e0ac00";
-            case "4" -> "#08b94e";
-            case "5" -> "#00bfbc";
-            case "6" -> "#7852ee";
-            default -> color.startsWith("#") ? color : null;
-        };
+        String hex = CanvasMiniature.colorOf(color);
+        return hex.isEmpty() ? null : hex;
     }
 
     private static String baseName(String file) {

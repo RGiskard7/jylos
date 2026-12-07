@@ -67,6 +67,8 @@ public final class FileViewer {
     /** DPI used to rasterise PDF pages — a balance between sharpness and memory. */
     private static final float PDF_RENDER_DPI = 120f;
     private static final float PDF_THUMBNAIL_DPI = 24f;
+    /** DPI of the first page shown on a canvas card. */
+    private static final float PDF_COVER_DPI = 60f;
     private static final double MIN_ZOOM = 0.25;
     private static final double MAX_ZOOM = 5.0;
     private static final double ZOOM_STEP = 1.2;
@@ -88,6 +90,28 @@ public final class FileViewer {
             return pdfViewer(path, bundle);
         }
         return imageViewer(path);
+    }
+
+    /**
+     * The first page of a PDF as a picture, and how many pages it has.
+     *
+     * @param firstPage the first page, rendered small
+     * @param pages the number of pages
+     */
+    public record PdfCover(Image firstPage, int pages) {
+    }
+
+    /** Reads a PDF and renders its first page: slow, so call it off the FX thread. */
+    public static PdfCover pdfCover(Path path) throws Exception {
+        // Read whole, as the viewer does: PDFBox keeps a file it loads open while it lives.
+        try (PDDocument document = PDDocument.load(Files.readAllBytes(path))) {
+            int pages = document.getNumberOfPages();
+            if (pages == 0) {
+                return new PdfCover(null, 0);
+            }
+            BufferedImage first = new PDFRenderer(document).renderImageWithDPI(0, PDF_COVER_DPI, ImageType.RGB);
+            return new PdfCover(toFxImage(first), pages);
+        }
     }
 
     private static String tr(ResourceBundle bundle, String key, String fallback) {

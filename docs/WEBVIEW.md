@@ -81,8 +81,8 @@ bring:
 
 ## Where the engine lives
 
-The two pages are shown through one small interface, `HtmlView` (`ui/web`): load a page, run
-or evaluate script, expose a Java object to the page (set again on every load), and act once it
+The two pages, and the web page of a canvas link card, are shown through one small interface,
+`HtmlView` (`ui/web`): load a page (HTML or an address), run or evaluate script, expose a Java object to the page (set again on every load), and act once it
 has loaded. `JavaFxHtmlView` is its implementation on JavaFX's WebView, and the only class that knows the
 engine; it is also the node FXML places where a page is
 shown. `WebEngineConfinementGuardTest` keeps `javafx.scene.web` and `netscape.javascript` out of

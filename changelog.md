@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- **Lienzos:** las tarjetas de otros archivos muestran lo que contienen, no solo su nombre:
+  - una tarjeta de otro lienzo muestra un dibujo de él, encajado en la tarjeta, con sus grupos, tarjetas, conexiones y colores;
+  - una tarjeta de PDF muestra su primera página y cuántas páginas tiene;
+  - una tarjeta de enlace tiene el botón **Cargar página**, que muestra la página web dentro de la tarjeta. Abrir un lienzo no conecta con ninguna web: la página se carga solo cuando se pide, y sigue cargada mientras se edita el lienzo.
 - **Lienzos:** un lienzo muestra ahora todo lo que dice su archivo (formato JSON Canvas 1.0):
   - cada conexión lleva las flechas que dice: sin flechas, con una al final (como hasta ahora) o con una en cada punta. Antes todas tenían una al final. El menú de una conexión tiene **Dirección**: sin flechas, en un sentido o en los dos sentidos;
   - una tarjeta de nota que apunta a una sección (`#Encabezado`) o a un bloque (`#^id`) muestra solo esa parte, con el nombre de la sección junto al de la nota. Antes mostraba la nota entera;
