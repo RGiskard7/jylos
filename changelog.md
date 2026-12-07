@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **Lienzos en notas:** `![[Tablero.canvas]]` muestra un dibujo del lienzo (sus grupos, tarjetas, conexiones, flechas y colores) a todo el ancho de la nota, en la vista de lectura y en la vista previa en vivo. Antes la vista previa en vivo mostraba el JSON del archivo. Un lienzo vacío, que no existe o privado muestra un aviso, y nada de lo que contiene un lienzo privado.
 - **Lienzos:** las tarjetas de otros archivos muestran lo que contienen, no solo su nombre:
   - una tarjeta de otro lienzo muestra un dibujo de él, encajado en la tarjeta, con sus grupos, tarjetas, conexiones y colores;
   - una tarjeta de PDF muestra su primera página y cuántas páginas tiene;

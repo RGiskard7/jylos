@@ -78,4 +78,38 @@ class TransclusionTest {
         assertTrue(out.contains("alpha"), out);
         assertTrue(out.contains("beta-content"));
     }
+    private static final String BOARD = """
+            {"nodes":[
+              {"id":"a","type":"text","x":0,"y":0,"width":200,"height":100,"text":"Card <one>"},
+              {"id":"b","type":"text","x":400,"y":0,"width":200,"height":100,"text":"Card two"}
+            ],"edges":[{"id":"ab","fromNode":"a","toNode":"b"}]}""";
+
+    @Test
+    void anEmbeddedCanvasIsDrawnAsAPictureNotItsJson() {
+        String out = render("Before\n\n![[Board.canvas]]\n\nAfter", Map.of("Board.canvas", BOARD));
+        assertTrue(out.contains("class=\"embed canvas-embed\""), out);
+        assertTrue(out.contains("<svg") && out.contains("class=\"canvas-mini-card\"")
+                && out.contains("class=\"canvas-mini-edge\""), out);
+        assertTrue(out.contains("Card &lt;one&gt;") && out.contains("Card two"), out);
+        assertTrue(out.contains("data-target=\"Board.canvas\"") && out.contains(">Board</a>"), out);
+        assertFalse(out.contains("\"nodes\"") || out.contains("fromNode"), out);
+        assertTrue(out.contains("Before") && out.contains("After"), out);
+    }
+
+    @Test
+    void anEmbeddedCanvasInsideAnEmbeddedNoteIsDrawnToo() {
+        String out = render("![[Note]]", Map.of("Note", "Intro\n\n![[Board.canvas]]", "Board.canvas", BOARD));
+        assertTrue(out.contains("Intro") && out.contains("class=\"canvas-mini-card\""), out);
+    }
+
+    @Test
+    void anEmptyMissingOrPrivateCanvasShowsANoticeAndNothingOfIt() {
+        String empty = render("![[Empty.canvas]]", Map.of("Empty.canvas", "{\"nodes\":[],\"edges\":[]}"));
+        assertTrue(empty.contains("embed-empty") && empty.contains("empty canvas") && !empty.contains("<svg"), empty);
+        String missing = render("![[Ghost.canvas]]", Map.of());
+        assertTrue(missing.contains("embed-missing") && !missing.contains("<svg"), missing);
+        String secret = render("![[Secret.canvas]]", Map.of("Secret.canvas", "JENC1:topsecretmarker"));
+        assertTrue(secret.contains("embed-private") && !secret.contains("topsecretmarker") && !secret.contains("<svg"),
+                secret);
+    }
 }

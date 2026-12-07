@@ -86,7 +86,8 @@ final class Guides {
               marked `^id` at the end of its paragraph or list item, `[[#Heading]]` to a heading of the same
               note.
             - `![[…]]` embeds instead of linking: a note, a section, a block, an image (`![[photo.png|300]]`,
-              or `|300x200`) or a base (`![[Books.base]]`, `![[Books.base#View]]`).
+              or `|300x200`), a canvas (`![[Board.canvas]]`, drawn as a picture of its cards) or a base
+              (`![[Books.base]]`, `![[Books.base#View]]`).
             - Plain Markdown links work too: `[text](Folder/Note.md)`, `[site](https://example.org)`.
 
             ## Tags

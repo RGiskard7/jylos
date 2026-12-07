@@ -6,6 +6,7 @@ import java.util.BitSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -17,6 +18,7 @@ import com.example.jylos.data.models.Note;
 import com.example.jylos.plugin.FileViewRequest;
 import com.example.jylos.plugin.FileViews;
 import com.example.jylos.plugin.PreviewContext;
+import com.example.jylos.service.EncryptionService;
 
 /**
  * Note transclusion (embeds): expands {@code ![[Note]]} and {@code ![[Note#Heading]]}
@@ -182,6 +184,9 @@ public final class Transclusion {
         String title = WikiLinkResolver.extractTitle(link);
         String display = heading != null && !heading.isEmpty() ? title + " › " + heading : title;
         String extension = AttachmentType.extensionOf(link);
+        if (AttachmentType.fromName(link) == AttachmentType.CANVAS) {
+            return canvas(link, embedding);
+        }
         if (!extension.isEmpty() && FileViews.has(extension)) {
             return fileView(link, extension, heading, display, embedding);
         }
@@ -317,6 +322,35 @@ public final class Transclusion {
         String alt = IMAGE_SIZE.matcher(after).matches() ? "|" + after : after;
         String src = link.replace("%", "%25").replace(" ", "%20");
         return "<img src=\"" + MarkdownProcessor.escapeHtml(src) + "\" alt=\"" + MarkdownProcessor.escapeHtml(alt) + "\">";
+    }
+
+    /**
+     * {@code ![[Board.canvas]]}: a picture of the canvas (its groups, cards and connections), not
+     * its JSON. A private canvas shows nothing of itself.
+     */
+    private static String canvas(String link, Embedding embedding) {
+        String name = link.substring(link.lastIndexOf('/') + 1);
+        String display = name.toLowerCase(Locale.ROOT).endsWith(".canvas")
+                ? name.substring(0, name.length() - ".canvas".length()) : name;
+        String content = embedding.resolver().apply(link);
+        if (content == null) {
+            return notice("embed-missing", display, "file not found");
+        }
+        if (EncryptionService.isEncrypted(content.strip())) {
+            return notice("embed-private", display, "private canvas");
+        }
+        String svg = CanvasMiniature.toSvg(CanvasModel.parse(content));
+        if (svg.isEmpty()) {
+            return notice("embed-empty", display, "empty canvas");
+        }
+        // Full width of the page, no taller than a screenful; its colours follow the page's text.
+        svg = svg.replaceFirst("^<svg ", "<svg style=\"display:block;width:100%;height:auto;max-height:480px\" ");
+        return "<div class=\"embed canvas-embed\">"
+                + "<a class=\"embed-title\" href=\"" + WikiLinkResolver.PROTOCOL + urlEncode(link)
+                + "\" data-target=\"" + MarkdownProcessor.escapeHtml(link) + "\">"
+                + MarkdownProcessor.escapeHtml(display) + "</a>"
+                + "<div class=\"embed-body\">" + svg + "</div>"
+                + "</div>";
     }
 
     /** A file a plugin draws (a base): its view, inside a box the page can tell apart. */
