@@ -356,6 +356,25 @@ public final class CanvasModel {
             }
         }
 
+        /**
+         * Turns the text card {@code id} into a card of the file {@code fileRef}, keeping its id
+         * (so its connections), place, size and colour.
+         *
+         * @return whether a text card with that id was there
+         */
+        public boolean convertToFile(String id, String fileRef) {
+            boolean[] done = {false};
+            forNode(id, n -> {
+                if ("text".equals(str(n, "type"))) {
+                    n.addProperty("type", "file");
+                    n.remove("text");
+                    n.addProperty("file", fileRef);
+                    done[0] = true;
+                }
+            });
+            return done[0];
+        }
+
         /** Updates the {@code text} of a text node. */
         public void setNodeText(String id, String text) {
             if (id == null) {

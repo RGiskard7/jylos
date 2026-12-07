@@ -431,4 +431,23 @@ class CanvasModelTest {
         assertFalse(doc.toJson().contains("subpath") || doc.toJson().contains("background"), doc.toJson());
         assertTrue(doc.toJson().contains("x-mine") && doc.toJson().contains("Plan.md"), doc.toJson());
     }
+    @Test
+    void aTextCardBecomesAFileCardKeepingItsIdPlaceSizeColourAndConnections() {
+        CanvasModel.Document doc = CanvasModel.Document.parse("""
+                {"nodes":[
+                  {"id":"t","type":"text","x":10,"y":20,"width":300,"height":150,"text":"# Idea","color":"2","x-mine":1},
+                  {"id":"o","type":"text","x":500,"y":20,"width":100,"height":100,"text":"Other"}
+                ],"edges":[{"id":"e","fromNode":"o","toNode":"t"}]}""");
+        assertTrue(doc.convertToFile("t", "Ideas/Idea.md"));
+        CanvasNode card = doc.nodes().get(0);
+        assertEquals(List.of("t", "file", "Ideas/Idea.md", "", "2"),
+                List.of(card.id(), card.type(), card.file(), card.text(), card.color()));
+        assertEquals(List.of(10.0, 20.0, 300.0, 150.0), List.of(card.x(), card.y(), card.width(), card.height()));
+        assertEquals("t", doc.edges().get(0).toNode());
+        assertTrue(doc.toJson().contains("x-mine") && !doc.toJson().contains("# Idea"), doc.toJson());
+
+        assertFalse(doc.convertToFile("t", "Other.md"), "a file card is not converted");
+        assertFalse(doc.convertToFile("nobody", "Other.md"));
+        assertEquals("Ideas/Idea.md", doc.nodes().get(0).file());
+    }
 }

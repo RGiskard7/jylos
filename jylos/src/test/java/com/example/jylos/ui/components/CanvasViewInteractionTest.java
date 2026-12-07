@@ -42,6 +42,8 @@ import javafx.scene.control.Labeled;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.image.ImageView;
+import javafx.scene.image.PixelReader;
+import javafx.scene.image.WritableImage;
 import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
@@ -642,6 +644,114 @@ class CanvasViewInteractionTest {
         assertEquals(List.of(false, url, true), seen);
     }
 
+    @Test
+    void onlyATextCardsMenuOffersToConvertItIntoANote() throws Exception {
+        assumeFx();
+        String doc = """
+                {"nodes":[
+                  {"id":"t","type":"text","x":0,"y":0,"width":200,"height":100,"text":"T"},
+                  {"id":"f","type":"file","x":400,"y":0,"width":200,"height":100,"file":"Plan.md"}
+                ],"edges":[]}""";
+        List<Boolean> offered = onFx(() -> {
+            Fixture f = new Fixture(doc);
+            f.show();
+            List<Boolean> out = new ArrayList<>();
+            for (String id : List.of("t", "f")) {
+                f.cardMenu(id);
+                boolean has;
+                try {
+                    f.openMenuItem("canvas.convert_to_note");
+                    has = true;
+                } catch (AssertionError none) {
+                    has = false;
+                }
+                out.add(has);
+            }
+            f.close();
+            return out;
+        });
+        assertEquals(List.of(true, false), offered);
+    }
+
+    @Test
+    void convertingATextCardWritesItsTextToANewNoteAndTheCardShowsThatNote() throws Exception {
+        assumeFx();
+        String doc = """
+                {"nodes":[
+                  {"id":"t","type":"text","x":10,"y":20,"width":200,"height":100,"text":"# My idea\nMore."},
+                  {"id":"o","type":"text","x":400,"y":0,"width":200,"height":100,"text":"O"}
+                ],"edges":[{"id":"e","fromNode":"o","toNode":"t"}]}""";
+        List<Object> seen = onFx(() -> {
+            Fixture f = new Fixture(doc);
+            List<String> created = new ArrayList<>();
+            f.view.setNoteCreator((name, text) -> {
+                created.add(name + "=" + text);
+                return name.equals("Refused") ? null : "Ideas/" + name + ".md";
+            });
+            String proposed = CanvasView.proposedNoteName("# My idea: v2/3\nMore.");
+            boolean refused = f.view.convertToNote("t", "Refused");
+            String stillText = f.node("t").type();
+            boolean done = f.view.convertToNote("t", "My idea");
+            CanvasNode card = f.node("t");
+            return List.of(proposed, refused, stillText, done, created, card.type() + ":" + card.file(),
+                    f.document.edges().get(0).toNode(), card.x() + "," + card.y());
+        });
+        assertEquals(List.of("My idea v2 3", false, "text", true,
+                List.of("Refused=# My idea\nMore.", "My idea=# My idea\nMore."), "file:Ideas/My idea.md", "t", "10.0,20.0"),
+                seen);
+    }
+
+    @Test
+    void theCanvasExportsAsAnImageOfAllItsCardsAtTheScaleAsked() throws Exception {
+        assumeFx();
+        List<Object> seen = onFx(() -> {
+            Fixture f = new Fixture(DOC);
+            WritableImage one = f.view.exportImage(1.0);
+            WritableImage two = f.view.exportImage(2.0);
+            // DOC's cards take 600 x 500; the picture adds 40 around them.
+            PixelReader pixels = one.getPixelReader();
+            int corner = pixels.getArgb(2, 2);
+            int marks = 0;
+            for (int y = 40; y < 140; y++) {
+                for (int x = 40; x < 240; x++) {
+                    if (pixels.getArgb(x, y) != corner) {
+                        marks++;
+                    }
+                }
+            }
+            return List.of((int) one.getWidth(), (int) one.getHeight(), (int) two.getWidth(), (int) two.getHeight(),
+                    marks > 0);
+        });
+        assertEquals(List.of(680, 580, 1360, 1160, true), seen);
+    }
+
+    @Test
+    void jumpingToAGroupBringsItIntoViewFillingIt() throws Exception {
+        assumeFx();
+        String doc = """
+                {"nodes":[
+                  {"id":"a","type":"text","x":0,"y":0,"width":200,"height":100,"text":"A"},
+                  {"id":"far","type":"group","x":3000,"y":2000,"width":400,"height":300,"label":"Far away"}
+                ],"edges":[]}""";
+        List<Object> seen = onFx(() -> {
+            Fixture f = new Fixture(doc);
+            f.show();
+            f.moreMenu();
+            MenuItem jump = f.openMenuItem("canvas.group:far");
+            boolean labelled = "Far away".equals(jump.getText());
+            jump.fire();
+            Bounds group = f.boxInScene("far");
+            Bounds view = f.viewport.localToScene(f.viewport.getLayoutBounds());
+            f.close();
+            boolean centred = Math.abs(group.getCenterX() - view.getCenterX()) < 2
+                    && Math.abs(group.getCenterY() - view.getCenterY()) < 2;
+            boolean fills = group.getWidth() > view.getWidth() * 0.8 || group.getHeight() > view.getHeight() * 0.8;
+            boolean inside = group.getWidth() <= view.getWidth() && group.getHeight() <= view.getHeight();
+            return List.of(labelled, centred, fills, inside);
+        });
+        assertEquals(List.of(true, true, true, true), seen);
+    }
+
     private final class Fixture {
         final CanvasModel.Document document;
         final CanvasView view;
@@ -750,6 +860,20 @@ class CanvasViewInteractionTest {
                 }
             }
             return null;
+        }
+
+        /** Opens the menu of a card, as a right click on it does. */
+        void cardMenu(String id) {
+            Point2D p = sceneOf(id, 0.5, 0.5);
+            Event.fireEvent(box(id), new ContextMenuEvent(ContextMenuEvent.CONTEXT_MENU_REQUESTED,
+                    p.getX(), p.getY(), p.getX(), p.getY(), false, null));
+        }
+
+        /** Opens the toolbar's More menu. */
+        void moreMenu() {
+            Button more = (Button) view.lookup(".canvas-more");
+            assertTrue(more != null, "no More button");
+            more.fire();
         }
 
         /** Opens the menu of an edge, as a right click on its line does. */

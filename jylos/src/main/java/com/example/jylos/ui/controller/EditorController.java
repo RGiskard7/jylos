@@ -869,11 +869,9 @@ public class EditorController implements PreviewEnhancerRegistry {
                 locked.getStyleClass().add("viewer-info");
                 return locked;
             }
-            CanvasModel.Document canvasDoc =
-                    CanvasModel.Document.parse(json);
-            CanvasReferences refs = new CanvasReferences(noteService,
-                    CanvasReferences.vaultRootFor(path, currentNote != null ? currentNote.getId() : ""));
-            final Supplier<List<String>> canvasReferenceSuggestions = memoizedCanvasReferenceSuggestions(refs);
+            CanvasModel.Document canvasDoc = CanvasModel.Document.parse(json);
+            String canvasId = currentNote != null ? currentNote.getId() : "";
+            CanvasReferences refs = new CanvasReferences(noteService, CanvasReferences.vaultRootFor(path, canvasId));
             currentCanvasPath = path;
             currentCanvasView = new CanvasView(
                     canvasDoc,
@@ -882,10 +880,12 @@ public class EditorController implements PreviewEnhancerRegistry {
                     refs::canonical,
                     refs::refOfNote,
                     this::noteTitles,
-                    canvasReferenceSuggestions,
+                    memoizedCanvasReferenceSuggestions(refs),
                     this::persistCurrentCanvas,
                     this::markCanvasModified,
                     this::safeI18n);
+            CanvasNoteSupport.attach(currentCanvasView, path, noteService, refs, canvasId,
+                    this::publishCreated, name -> reportStatus(safeI18n("canvas.convert_to_note_failed")));
             currentCanvasFingerprint = fingerprint(path);
             return currentCanvasView;
         } catch (Exception e) {

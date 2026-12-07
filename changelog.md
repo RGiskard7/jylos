@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- **Lienzos:** tres acciones nuevas:
+  - **Convertir en nota**, en el menú de una tarjeta de texto: crea una nota con su texto junto al lienzo, con el nombre que se elija (se propone su primera línea), y la tarjeta pasa a mostrar esa nota sin moverse ni perder sus conexiones ni su color. Si el nombre ya existe, la nota nueva lleva un número;
+  - **Exportar como imagen**, en el botón **Más** (⋯) de la barra: guarda el lienzo entero como PNG, al doble de su tamaño;
+  - **Saltar a un grupo**, en el mismo botón: lleva el lienzo hasta el grupo elegido y lo encaja en la vista.
 - **Lienzos en notas:** `![[Tablero.canvas]]` muestra un dibujo del lienzo (sus grupos, tarjetas, conexiones, flechas y colores) a todo el ancho de la nota, en la vista de lectura y en la vista previa en vivo. Antes la vista previa en vivo mostraba el JSON del archivo. Un lienzo vacío, que no existe o privado muestra un aviso, y nada de lo que contiene un lienzo privado.
 - **Lienzos:** las tarjetas de otros archivos muestran lo que contienen, no solo su nombre:
   - una tarjeta de otro lienzo muestra un dibujo de él, encajado en la tarjeta, con sus grupos, tarjetas, conexiones y colores;

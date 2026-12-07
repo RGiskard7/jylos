@@ -1,6 +1,8 @@
 package com.example.jylos.ui.components;
 
+import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -17,6 +19,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -24,6 +27,8 @@ import java.util.logging.Logger;
 import java.util.prefs.Preferences;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import javax.imageio.ImageIO;
 
 import org.kordamp.ikonli.javafx.FontIcon;
 
@@ -49,10 +54,13 @@ import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
+import javafx.geometry.Rectangle2D;
 import javafx.geometry.Side;
 import javafx.scene.Cursor;
 import javafx.scene.Group;
 import javafx.scene.Node;
+import javafx.scene.SnapshotParameters;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
@@ -73,6 +81,8 @@ import javafx.scene.control.TextInputControl;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
+import javafx.scene.image.PixelReader;
+import javafx.scene.image.WritableImage;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.ContextMenuEvent;
@@ -97,10 +107,13 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.scene.paint.Paint;
 import javafx.scene.shape.CubicCurve;
 import javafx.scene.shape.Polygon;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Text;
+import javafx.stage.FileChooser;
 import javafx.stage.Popup;
 import javafx.scene.transform.Scale;
 import javafx.scene.transform.Translate;
@@ -366,6 +379,7 @@ public final class CanvasView extends BorderPane {
                 zoomOut,
                 fit,
                 toolbarSeparator(),
+                moreButton(),
                 settingsButton());
         return bar;
     }
@@ -693,6 +707,222 @@ public final class CanvasView extends BorderPane {
             default -> box.getChildren().add(scrollable(renderMarkdownWithEmbeds(n.text()), false));
         }
         return box;
+    }
+
+    // ── Convert to a note, export as an image, jump to a group ──────────────
+
+    /** Creates a note from (name, Markdown): the new note's path for a file card, or null if not. */
+    private BiFunction<String, String, String> noteCreator = (name, text) -> null;
+
+    /**
+     * How "Convert to note" creates the note: given its name and Markdown, it creates it and
+     * returns its path as a file card names it, or {@code null} when it could not.
+     */
+    public void setNoteCreator(BiFunction<String, String, String> creator) {
+        this.noteCreator = creator != null ? creator : (name, text) -> null;
+    }
+
+    /** The name proposed for a note made from a card's text: its first line, without what a name cannot hold. */
+    static String proposedNoteName(String text) {
+        for (String line : (text == null ? "" : text).split("\n")) {
+            String name = line.strip().replaceFirst("^#{1,6}\\s+", "")
+                    .replaceAll("[\\\\/:*?\"<>|#^\\[\\]]", " ").replaceAll("\\s+", " ").strip();
+            if (!name.isEmpty()) {
+                return name.length() > 100 ? name.substring(0, 100).strip() : name;
+            }
+        }
+        return "";
+    }
+
+    /** Asks for a name and turns the text card {@code id} into a new note (Convert to note). */
+    private void askToConvertToNote(String id) {
+        CanvasNode card = document.nodes().stream().filter(n -> n.id().equals(id)).findFirst().orElse(null);
+        if (card == null || !"text".equals(card.type())) {
+            return;
+        }
+        String name = showSingleFieldDialog(tr("canvas.convert_to_note", "Convert to note"),
+                tr("canvas.convert_to_note_name", "Name of the new note:"), proposedNoteName(card.text()), null,
+                tr("canvas.convert_to_note_accept", "Create note"));
+        String clean = proposedNoteName(name);
+        if (!clean.isEmpty()) {
+            convertToNote(id, clean);
+        }
+    }
+
+    /** Turns the text card {@code id} into a new note named {@code name} and points the card to it. */
+    boolean convertToNote(String id, String name) {
+        CanvasNode card = document.nodes().stream().filter(n -> n.id().equals(id)).findFirst().orElse(null);
+        if (card == null || !"text".equals(card.type())) {
+            return false;
+        }
+        String ref = noteCreator.apply(name, card.text());
+        if (ref == null || !document.convertToFile(id, ref)) {
+            return false;
+        }
+        markDirty();
+        rebuild();
+        return true;
+    }
+
+    /** Room around the cards in an exported picture, in canvas units. */
+    private static final double EXPORT_PADDING = 40;
+
+    /** A picture of every card of the canvas, {@code scale} times its size, with room around. */
+    WritableImage exportImage(double scale) {
+        List<CanvasNode> nodes = document.nodes();
+        if (nodes.isEmpty()) {
+            return null;
+        }
+        select(null);
+        double minX = Double.POSITIVE_INFINITY;
+        double minY = Double.POSITIVE_INFINITY;
+        double maxX = Double.NEGATIVE_INFINITY;
+        double maxY = Double.NEGATIVE_INFINITY;
+        for (CanvasNode n : nodes) {
+            Region box = nodeBoxes.get(n.id());
+            double w = box != null ? box.getPrefWidth() : n.width();
+            double h = box != null ? box.getPrefHeight() : n.height();
+            minX = Math.min(minX, n.x());
+            minY = Math.min(minY, n.y());
+            maxX = Math.max(maxX, n.x() + w);
+            maxY = Math.max(maxY, n.y() + h);
+        }
+        double x = minX - EXPORT_PADDING;
+        double y = minY - EXPORT_PADDING;
+        double width = maxX - minX + 2 * EXPORT_PADDING;
+        double height = maxY - minY + 2 * EXPORT_PADDING;
+        world.applyCss();
+        world.layout();
+        SnapshotParameters params = new SnapshotParameters();
+        params.setTransform(new Scale(scale, scale));
+        params.setViewport(new Rectangle2D(x * scale, y * scale, width * scale, height * scale));
+        params.setFill(exportBackground());
+        return world.snapshot(params, new WritableImage((int) Math.round(width * scale),
+                (int) Math.round(height * scale)));
+    }
+
+    /** The canvas's own background colour, so the picture looks like the canvas. */
+    private Paint exportBackground() {
+        Background background = viewport.getBackground();
+        if (background != null && !background.getFills().isEmpty()) {
+            return background.getFills().get(0).getFill();
+        }
+        return Color.WHITE;
+    }
+
+    /** Writes the picture of the canvas to {@code file} as PNG. */
+    void exportTo(Path file, double scale) throws IOException {
+        WritableImage image = exportImage(scale);
+        if (image == null) {
+            throw new IOException("empty canvas");
+        }
+        int w = (int) image.getWidth();
+        int h = (int) image.getHeight();
+        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        PixelReader pixels = image.getPixelReader();
+        for (int py = 0; py < h; py++) {
+            for (int px = 0; px < w; px++) {
+                out.setRGB(px, py, pixels.getArgb(px, py));
+            }
+        }
+        ImageIO.write(out, "png", file.toFile());
+    }
+
+    /** Name the exported picture is offered with, without extension. */
+    private String exportName = "canvas";
+
+    /** The canvas's name, offered as the name of its exported picture. */
+    public void setExportName(String name) {
+        this.exportName = name == null || name.isBlank() ? "canvas" : name;
+    }
+
+    /** Asks where to save the picture of the canvas and saves it there (at twice its size, sharp). */
+    private void askToExportImage() {
+        if (document.nodes().isEmpty()) {
+            tell(Alert.AlertType.INFORMATION, tr("canvas.export_image", "Export as image"),
+                    tr("canvas.export_empty", "The canvas is empty: there is nothing to export."));
+            return;
+        }
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle(tr("canvas.export_image", "Export as image"));
+        chooser.setInitialFileName(exportName + ".png");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("PNG", "*.png"));
+        File file = chooser.showSaveDialog(getScene() != null ? getScene().getWindow() : null);
+        if (file == null) {
+            return;
+        }
+        try {
+            exportTo(file.toPath(), 2.0);
+        } catch (Exception e) {
+            logger.warning("Could not export canvas image: " + e.getMessage());
+            tell(Alert.AlertType.ERROR, tr("canvas.export_image", "Export as image"),
+                    tr("canvas.export_failed", "Could not save the image.") + " " + e.getMessage());
+        }
+    }
+
+    private static void tell(Alert.AlertType type, String title, String text) {
+        Alert alert = new Alert(type);
+        alert.setTitle(title);
+        alert.setHeaderText(null);
+        alert.setContentText(text);
+        UiDialogs.show(alert);
+    }
+
+    /** Brings the card {@code id} into view, as large as fits (Jump to group). */
+    void zoomToNode(String id) {
+        Region box = nodeBoxes.get(id);
+        if (box == null || viewport.getWidth() <= 0 || viewport.getHeight() <= 0) {
+            return;
+        }
+        double margin = 40;
+        double w = box.getPrefWidth();
+        double h = box.getPrefHeight();
+        double s = clamp(Math.min((viewport.getWidth() - margin) / w, (viewport.getHeight() - margin) / h),
+                MIN_SCALE, MAX_SCALE);
+        fitted = true;
+        scaleTransform.setX(s);
+        scaleTransform.setY(s);
+        panTransform.setX((viewport.getWidth() - w * s) / 2.0 - box.getLayoutX() * s);
+        panTransform.setY((viewport.getHeight() - h * s) / 2.0 - box.getLayoutY() * s);
+        refreshEdges();
+    }
+
+    private MenuItem convertToNoteItem(String id) {
+        MenuItem item = new MenuItem(tr("canvas.convert_to_note", "Convert to note") + "…");
+        item.setUserData("canvas.convert_to_note");
+        item.setOnAction(e -> askToConvertToNote(id));
+        return item;
+    }
+
+    /** The toolbar's More button: export as image, jump to a group. */
+    private Button moreButton() {
+        ContextMenu menu = new ContextMenu();
+        Button more = iconButton("fth-more-horizontal", tr("canvas.more", "More"), null);
+        more.getStyleClass().add("canvas-more");
+        more.setContextMenu(menu);
+        more.setOnAction(e -> {
+            menu.getItems().setAll(moreMenuItems());
+            menu.show(more, Side.LEFT, 0, 0);
+        });
+        return more;
+    }
+
+    private List<MenuItem> moreMenuItems() {
+        MenuItem export = new MenuItem(tr("canvas.export_image", "Export as image") + "…");
+        export.setUserData("canvas.export_image");
+        export.setOnAction(e -> askToExportImage());
+        Menu jump = new Menu(tr("canvas.jump_to_group", "Jump to group"));
+        jump.setUserData("canvas.jump_to_group");
+        for (CanvasNode n : document.nodes()) {
+            if ("group".equals(n.type())) {
+                MenuItem group = new MenuItem(n.label().isBlank() ? tr("canvas.group_unnamed", "Group") : n.label());
+                group.setUserData("canvas.group:" + n.id());
+                group.setOnAction(e -> zoomToNode(n.id()));
+                jump.getItems().add(group);
+            }
+        }
+        jump.setDisable(jump.getItems().isEmpty());
+        return List.of(export, jump);
     }
 
     // ── Cards of another canvas, a PDF or a web page ────────────────────────
@@ -1535,6 +1765,7 @@ public final class CanvasView extends BorderPane {
                     c -> { document.setNodeColor(id, c); markDirty(); rebuild(); },
                     () -> { document.removeNode(id); markDirty(); rebuild(); },
                     isGroup ? new MenuItem[] {alignSubmenu(id)}
+                            : "text".equals(node.type()) ? new MenuItem[] {convertToNoteItem(id)}
                             : new MenuItem[0]);
             showMenu(menu, box, e.getScreenX(), e.getScreenY());
             e.consume();
