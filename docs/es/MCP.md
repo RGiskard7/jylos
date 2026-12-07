@@ -198,7 +198,7 @@ llamarla.
 
 | Herramienta | Hace |
 |------|------|
-| `read_canvas` | Las tarjetas de un lienzo (id, tipo, posición, tamaño, texto, archivo, url, etiqueta, color) y las conexiones entre ellas |
+| `read_canvas` | Las tarjetas de un lienzo (id, tipo, posición, tamaño, texto, archivo y su sección, url, etiqueta, fondo, color) y las conexiones entre ellas, con sus flechas |
 | `create_canvas` | Crea un lienzo, vacío o con tarjetas y conexiones, en una carpeta que existe; nunca encima de un archivo que ya está |
 | `add_to_canvas` | Añade tarjetas y conexiones; una tarjeta sin `x`/`y` va en una fila debajo de lo que tiene el lienzo, y una conexión puede nombrar una tarjeta de la misma llamada por su `ref` |
 | `update_canvas_node` | Cambia el texto, la etiqueta, el color, la posición o el tamaño de una tarjeta; lo que no se da queda igual |
@@ -245,7 +245,7 @@ manejan las herramientas, para que el lienzo o la base que escriba se lea como t
 | Recurso | Qué explica |
 | --- | --- |
 | `jylos://guides/notes` | La sintaxis de una nota: propiedades (YAML 1.2, los nombres que significan algo), enlaces, incrustaciones, etiquetas, callouts, resaltado, comentarios, tareas, ids de bloque, notas al pie, fórmulas, y cómo toman las propiedades las herramientas de notas (`read_note` da el texto sin ellas; `update_note` sin ellas las conserva) |
-| `jylos://guides/canvas` | El formato de los lienzos (JSON Canvas): las tarjetas y sus tipos, las conexiones, los lados, los colores, y cómo los toman las herramientas de lienzos |
+| `jylos://guides/canvas` | El formato de los lienzos (JSON Canvas): las tarjetas y sus tipos, la sección de una nota, el fondo de un grupo, las conexiones, los lados, las flechas, los colores, y cómo los toman las herramientas de lienzos |
 | `jylos://guides/bases` | El formato de las bases, que ofrece el plugin Bases mientras está activo: filtros, fórmulas, propiedades, vistas (tabla, lista, tarjetas), orden, grupos, resúmenes y las funciones de las fórmulas |
 
 Las instrucciones del servidor y las descripciones de las herramientas que escriben esos formatos

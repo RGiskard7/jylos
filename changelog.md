@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- **Lienzos:** un lienzo muestra ahora todo lo que dice su archivo (formato JSON Canvas 1.0):
+  - cada conexión lleva las flechas que dice: sin flechas, con una al final (como hasta ahora) o con una en cada punta. Antes todas tenían una al final. El menú de una conexión tiene **Dirección**: sin flechas, en un sentido o en los dos sentidos;
+  - una tarjeta de nota que apunta a una sección (`#Encabezado`) o a un bloque (`#^id`) muestra solo esa parte, con el nombre de la sección junto al de la nota. Antes mostraba la nota entera;
+  - un grupo con imagen de fondo la muestra como dice el archivo: llenando el grupo (`cover`), entera (`ratio`) o en mosaico (`repeat`).
+
+  Con el servidor MCP, `add_to_canvas` y `create_canvas` aceptan la sección de una tarjeta de nota (`subpath`), el fondo de un grupo (`background`, `backgroundStyle`) y las flechas de una conexión (`fromEnd`, `toEnd`); `read_canvas` los devuelve, y la guía de lienzos los explica.
 - **Actualizar desde la app:** el diálogo antes de descargar ya no muestra todas las novedades de la versión, que ocupaban toda la pantalla; enlaza con la página de la versión en GitHub. Su texto se ajusta al ancho del diálogo en lugar de salirse.
 - **Bases:** plugin nuevo, activado de serie. Un bloque ```` ```base ```` con una base en YAML se dibuja en la vista de lectura y en la vista previa en vivo como tablas y listas de las notas de la bóveda. El formato es el de las bases de Obsidian:
   - filtros con `and`, `or` y `not`, para toda la base o para una vista, como `file.hasTag("libro")`, `file.inFolder("Lecturas")`, `estado != "hecho"` o `file.hasLink(this.file)`;

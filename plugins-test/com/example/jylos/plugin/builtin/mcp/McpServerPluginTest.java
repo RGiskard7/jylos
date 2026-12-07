@@ -588,6 +588,33 @@ public final class McpServerPluginTest {
                                 && Files.readString(vault.resolve("Cifrado.canvas")).equals("JENC1:canvassecretmarker"),
                         "");
 
+                String beforeFormat = Files.readString(vault.resolve("Mapa.canvas"));
+                HttpResponse<String> badFormat = call(http, sessionId, 86, "add_to_canvas", "\"id\":\"Mapa.canvas\","
+                        + "\"nodes\":[{\"type\":\"group\",\"label\":\"G\",\"background\":\"x.png\","
+                        + "\"backgroundStyle\":\"stretch\"}],\"edges\":[{\"from\":\"b\",\"to\":\"b\",\"toEnd\":\"diamond\"}]");
+                check("a background style or an end that is not one is refused, and nothing is written",
+                        badFormat.body().contains("\"isError\":true") && badFormat.body().contains("stretch")
+                                && badFormat.body().contains("diamond")
+                                && Files.readString(vault.resolve("Mapa.canvas")).equals(beforeFormat), badFormat.body());
+                HttpResponse<String> formatted = call(http, sessionId, 87, "add_to_canvas", "\"id\":\"Mapa.canvas\","
+                        + "\"nodes\":[{\"type\":\"file\",\"file\":\"Existing.md\",\"subpath\":\"#Intro\",\"ref\":\"s\"},"
+                        + "{\"type\":\"group\",\"label\":\"G\",\"background\":\"img/b.png\",\"backgroundStyle\":\"repeat\"}],"
+                        + "\"edges\":[{\"from\":\"b\",\"to\":\"s\",\"fromEnd\":\"arrow\",\"toEnd\":\"none\"}]");
+                CanvasModel.CanvasDoc formattedDoc = CanvasModel.parse(Files.readString(vault.resolve("Mapa.canvas")));
+                CanvasModel.CanvasNode section = formattedDoc.nodes().stream().filter(n -> "#Intro".equals(n.subpath()))
+                        .findFirst().orElse(null);
+                check("add_to_canvas takes a file card's section, a group's background and an edge's ends",
+                        section != null && "Existing.md".equals(section.file())
+                                && formattedDoc.nodes().stream().anyMatch(n -> "img/b.png".equals(n.background())
+                                        && "repeat".equals(n.backgroundStyle()))
+                                && formattedDoc.edges().stream().anyMatch(e -> e.toNode().equals(section.id())
+                                        && e.arrowAtStart() && !e.arrowAtEnd()), formatted.body());
+                next(reported);
+                String readFormatted = call(http, sessionId, 88, "read_canvas", "\"id\":\"Mapa.canvas\"").body();
+                check("and read_canvas gives them back", readFormatted.contains("#Intro") && readFormatted.contains("img/b.png")
+                        && readFormatted.contains("repeat") && readFormatted.contains("fromEnd")
+                        && readFormatted.contains("toEnd"), readFormatted);
+
                 System.out.println("\n-- format guides --");
                 HttpResponse<String> resources = post(http,
                         "{\"jsonrpc\":\"2.0\",\"id\":90,\"method\":\"resources/list\",\"params\":{}}", sessionId);
@@ -604,6 +631,10 @@ public final class McpServerPluginTest {
                         canvasGuide.contains("fromNode") && canvasGuide.contains("add_to_canvas")
                                 && !canvasGuide.contains("impostor") && exampleDoc.nodes().size() >= 2
                                 && !exampleDoc.edges().isEmpty(), canvasGuide);
+                check("its example shows a section of a note and an edge with two arrows",
+                        exampleDoc.nodes().stream().anyMatch(n -> "#Goals".equals(n.subpath()))
+                                && exampleDoc.edges().stream().anyMatch(e -> e.arrowAtStart() && e.arrowAtEnd())
+                                && canvasGuide.contains("backgroundStyle"), example);
                 String notesGuide = resourceText(http, sessionId, 96, "jylos://guides/notes");
                 String noteExample = between(notesGuide, "```markdown\n", "\n```\n");
                 Note guideNote = FrontmatterHandler.parse(noteExample);

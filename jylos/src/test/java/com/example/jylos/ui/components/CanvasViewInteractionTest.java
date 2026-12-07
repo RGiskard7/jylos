@@ -6,9 +6,16 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static com.example.jylos.tests.FxTestSupport.onFx;
 
+import java.awt.image.BufferedImage;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.prefs.Preferences;
+
+import javax.imageio.ImageIO;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assumptions;
@@ -28,6 +35,8 @@ import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Labeled;
+import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.KeyCode;
@@ -35,9 +44,13 @@ import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.ScrollEvent;
+import javafx.scene.layout.BackgroundImage;
+import javafx.scene.layout.BackgroundRepeat;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.shape.CubicCurve;
+import javafx.scene.shape.Polygon;
+import javafx.scene.text.Text;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 
@@ -367,15 +380,176 @@ class CanvasViewInteractionTest {
 
     // ── Fixture ────────────────────────────────────────────────────────────
 
+    /** a, b and c in a row: "plain" a → b keeps the default ends, "both" b → c has two arrows, "none" a → c none. */
+    private static final String ENDS = """
+            {"nodes":[
+              {"id":"a","type":"text","x":0,"y":0,"width":200,"height":100,"text":"A"},
+              {"id":"b","type":"text","x":400,"y":0,"width":200,"height":100,"text":"B"},
+              {"id":"c","type":"text","x":800,"y":0,"width":200,"height":100,"text":"C"}
+            ],"edges":[
+              {"id":"plain","fromNode":"a","fromSide":"right","toNode":"b","toSide":"left"},
+              {"id":"both","fromNode":"b","fromSide":"right","toNode":"c","toSide":"left","fromEnd":"arrow","toEnd":"arrow"},
+              {"id":"none","fromNode":"a","fromSide":"bottom","toNode":"c","toSide":"bottom","toEnd":"none"}
+            ]}""";
+
+    @Test
+    void eachEdgeShowsTheArrowsItsEndsSay() throws Exception {
+        assumeFx();
+        List<String> arrows = onFx(() -> visibleArrows(new Fixture(ENDS)));
+        assertEquals(List.of("both:end", "both:start", "plain:end"), arrows);
+    }
+
+    @Test
+    void theStartArrowPointsBackIntoTheCardTheEdgeLeaves() throws Exception {
+        assumeFx();
+        List<Double> tips = onFx(() -> {
+            Fixture f = new Fixture(ENDS);
+            List<Double> out = new ArrayList<>();
+            for (Node node : f.view.lookupAll(".canvas-edge-arrow")) {
+                if (node instanceof Polygon arrow
+                        && "both:start".equals(node.getProperties().get(CanvasView.EDGE_ARROW_KEY))) {
+                    // The tip is the first point: on b's right side (600, 50).
+                    out.add(arrow.getPoints().get(0));
+                    out.add(arrow.getPoints().get(1));
+                    // And the base lies to the right of the tip, along the curve.
+                    out.add(arrow.getPoints().get(2) - arrow.getPoints().get(0) > 0 ? 1.0 : -1.0);
+                }
+            }
+            return out;
+        });
+        assertEquals(List.of(600.0, 50.0, 1.0), tips);
+    }
+
+    @Test
+    void theEdgeMenuSetsItsDirection() throws Exception {
+        assumeFx();
+        List<Object> seen = onFx(() -> {
+            Fixture f = new Fixture(ENDS);
+            f.show();
+            List<Object> out = new ArrayList<>();
+            for (String direction : List.of("both", "none", "one")) {
+                f.edgeMenu("plain");
+                f.openMenuItem("canvas.edge.direction." + direction).fire();
+                CanvasModel.CanvasEdge plain = f.document.edges().stream().filter(e -> e.id().equals("plain"))
+                        .findFirst().orElseThrow();
+                out.add(direction + ":" + plain.arrowAtStart() + "," + plain.arrowAtEnd() + ":"
+                        + visibleArrows(f).stream().filter(a -> a.startsWith("plain:")).toList());
+            }
+            f.close();
+            return out;
+        });
+        assertEquals(List.of("both:true,true:[plain:end, plain:start]", "none:false,false:[]",
+                "one:false,true:[plain:end]"), seen);
+    }
+
+    private static List<String> visibleArrows(Fixture f) {
+        return f.view.lookupAll(".canvas-edge-arrow").stream()
+                .filter(Node::isVisible)
+                .map(node -> String.valueOf(node.getProperties().get(CanvasView.EDGE_ARROW_KEY)))
+                .sorted().toList();
+    }
+
+    @Test
+    void aFileCardWithASubpathShowsOnlyThatSection() throws Exception {
+        assumeFx();
+        Path dir = Files.createTempDirectory("canvas-subpath");
+        Files.writeString(dir.resolve("Plan.md"), """
+                # Plan
+
+                Intro text.
+
+                ## First
+
+                Text of the first section.
+
+                ## Second
+
+                Only this section. ^blk
+
+                ### Deeper
+
+                Still inside the second.
+
+                ## Third
+
+                After it.
+                """);
+        String doc = """
+                {"nodes":[
+                  {"id":"sec","type":"file","x":0,"y":0,"width":300,"height":300,"file":"Plan.md","subpath":"#Second"},
+                  {"id":"blk","type":"file","x":400,"y":0,"width":300,"height":300,"file":"Plan.md","subpath":"#^blk"},
+                  {"id":"all","type":"file","x":800,"y":0,"width":300,"height":300,"file":"Plan.md"},
+                  {"id":"gone","type":"file","x":0,"y":400,"width":300,"height":300,"file":"Plan.md","subpath":"#Nowhere"}
+                ],"edges":[]}""";
+        List<String> texts = onFx(() -> {
+            Fixture f = new Fixture(doc, ref -> dir.resolve(ref));
+            return List.of(f.textOf("sec"), f.textOf("blk"), f.textOf("all"), f.textOf("gone"));
+        });
+        String sec = texts.get(0);
+        assertTrue(sec.contains("Only this section") && sec.contains("Still inside the second"), sec);
+        assertFalse(sec.contains("Text of the first section") || sec.contains("After it") || sec.contains("Intro"), sec);
+        String blk = texts.get(1);
+        assertTrue(blk.contains("Only this section"), blk);
+        assertFalse(blk.contains("Still inside") || blk.contains("Text of the first"), blk);
+        String all = texts.get(2);
+        assertTrue(all.contains("Intro") && all.contains("After it"), all);
+        String gone = texts.get(3);
+        assertTrue(gone.contains("Nowhere"), gone);
+        assertFalse(gone.contains("Intro") || gone.contains("Only this section"), gone);
+    }
+
+    @Test
+    void aGroupShowsItsBackgroundImageAsItsStyleSays() throws Exception {
+        assumeFx();
+        Path dir = Files.createTempDirectory("canvas-background");
+        BufferedImage png = new BufferedImage(4, 2, BufferedImage.TYPE_INT_RGB);
+        javax.imageio.ImageIO.write(png, "png", dir.resolve("b.png").toFile());
+        String doc = """
+                {"nodes":[
+                  {"id":"cover","type":"group","x":0,"y":0,"width":300,"height":200,"background":"b.png"},
+                  {"id":"ratio","type":"group","x":400,"y":0,"width":300,"height":200,"background":"b.png","backgroundStyle":"ratio"},
+                  {"id":"repeat","type":"group","x":800,"y":0,"width":300,"height":200,"background":"b.png","backgroundStyle":"repeat"},
+                  {"id":"plain","type":"group","x":0,"y":400,"width":300,"height":200},
+                  {"id":"missing","type":"group","x":400,"y":400,"width":300,"height":200,"background":"nope.png"}
+                ],"edges":[]}""";
+        List<String> seen = onFx(() -> {
+            Fixture f = new Fixture(doc, ref -> {
+                Path p = dir.resolve(ref);
+                return Files.exists(p) ? p : null;
+            });
+            List<String> out = new ArrayList<>();
+            for (String id : List.of("cover", "ratio", "repeat", "plain", "missing")) {
+                Region bg = (Region) f.box(id).lookup(".canvas-group-background");
+                if (bg == null || bg.getBackground() == null || bg.getBackground().getImages().isEmpty()) {
+                    out.add(id + ":none");
+                    continue;
+                }
+                BackgroundImage image = bg.getBackground().getImages().get(0);
+                String how = image.getSize().isCover() ? "cover"
+                        : image.getSize().isContain() ? "contain"
+                        : image.getRepeatX() == BackgroundRepeat.REPEAT ? "repeat" : "other";
+                out.add(id + ":" + how + ":" + Math.round(bg.getWidth()) + "x" + Math.round(bg.getHeight())
+                        + ":" + bg.isMouseTransparent());
+            }
+            return out;
+        });
+        assertEquals(List.of("cover:cover:300x200:true", "ratio:contain:300x200:true",
+                "repeat:repeat:300x200:true", "plain:none", "missing:none"), seen);
+    }
+
     private final class Fixture {
         final CanvasModel.Document document;
         final CanvasView view;
         final Node viewport;
 
         Fixture(String json) {
+            this(json, f -> null);
+        }
+
+        Fixture(String json, Function<String, Path> resolveFile) {
             document = CanvasModel.Document.parse(json);
             CanvasView.usePreferences(prefs);
-            view = new CanvasView(document, f -> { }, f -> null, f -> f, f -> f, List::of, List::of, s -> { },
+            view = new CanvasView(document, f -> { }, resolveFile, f -> f, f -> f, List::of, List::of, s -> { },
                     () -> { }, k -> k);
             StackPane host = new StackPane(view);
             new Scene(host, 1000, 700);
@@ -445,18 +619,58 @@ class CanvasViewInteractionTest {
             stage.close();
         }
 
-        /** The item of the menu that is open now with this key. */
+        /** The item of the menu that is open now with this key (also inside its submenus). */
         MenuItem openMenuItem(String key) {
             for (Window window : Window.getWindows()) {
                 if (window instanceof ContextMenu menu && menu.isShowing()) {
-                    for (MenuItem item : menu.getItems()) {
-                        if (key.equals(item.getUserData())) {
-                            return item;
-                        }
+                    MenuItem found = find(menu.getItems(), key);
+                    if (found != null) {
+                        return found;
                     }
                 }
             }
             throw new AssertionError("no open menu with " + key);
+        }
+
+        private MenuItem find(List<MenuItem> items, String key) {
+            for (MenuItem item : items) {
+                if (key.equals(item.getUserData())) {
+                    return item;
+                }
+                if (item instanceof Menu sub) {
+                    MenuItem found = find(sub.getItems(), key);
+                    if (found != null) {
+                        return found;
+                    }
+                }
+            }
+            return null;
+        }
+
+        /** Opens the menu of an edge, as a right click on its line does. */
+        void edgeMenu(String edgeId) {
+            for (Node node : view.lookupAll(".canvas-edge")) {
+                if (edgeId.equals(node.getProperties().get(CanvasView.EDGE_ID_KEY))) {
+                    Bounds b = node.localToScene(node.getLayoutBounds());
+                    Event.fireEvent(node, new ContextMenuEvent(ContextMenuEvent.CONTEXT_MENU_REQUESTED,
+                            b.getCenterX(), b.getCenterY(), b.getCenterX(), b.getCenterY(), false, null));
+                    return;
+                }
+            }
+            throw new AssertionError("no edge " + edgeId);
+        }
+
+        /** Every text shown inside a card. */
+        String textOf(String id) {
+            StringBuilder out = new StringBuilder();
+            for (Node node : box(id).lookupAll("*")) {
+                if (node instanceof Labeled l && l.getText() != null) {
+                    out.append(l.getText()).append('\n');
+                } else if (node instanceof Text t && t.getText() != null) {
+                    out.append(t.getText()).append('\n');
+                }
+            }
+            return out.toString();
         }
 
         boolean handleVisible(String id, String side) {

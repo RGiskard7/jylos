@@ -58,6 +58,14 @@ public final class CanvasGeometry {
                     a * start.y() + b * control1.y() + c * control2.y() + d * end.y());
         }
 
+        /**
+         * The unit direction an arrowhead at the start points in: back along the curve, into
+         * the card the edge leaves.
+         */
+        public Point startDirection() {
+            return new Curve(end, control2, control1, start).endDirection();
+        }
+
         /** The unit direction the curve arrives at its end with, for the arrowhead. */
         public Point endDirection() {
             double dx = end.x() - control2.x();

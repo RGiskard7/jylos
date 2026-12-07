@@ -125,7 +125,7 @@ final class Guides {
                 {"id": "idea", "type": "text", "x": 0, "y": 0, "width": 300, "height": 150,
                  "text": "## Idea\\nA card holds **Markdown**."},
                 {"id": "note", "type": "file", "x": 400, "y": 0, "width": 400, "height": 300,
-                 "file": "Projects/Plan.md"},
+                 "file": "Projects/Plan.md", "subpath": "#Goals"},
                 {"id": "site", "type": "link", "x": 0, "y": 250, "width": 400, "height": 240,
                  "url": "https://jsoncanvas.org"},
                 {"id": "box", "type": "group", "x": -40, "y": -60, "width": 880, "height": 600,
@@ -134,7 +134,8 @@ final class Guides {
               "edges": [
                 {"id": "e1", "fromNode": "idea", "fromSide": "right", "toNode": "note", "toSide": "left",
                  "label": "details"},
-                {"id": "e2", "fromNode": "idea", "toNode": "site", "color": "#336699"}
+                {"id": "e2", "fromNode": "idea", "toNode": "site", "color": "#336699",
+                 "fromEnd": "arrow"}
               ]
             }
             ```
@@ -147,14 +148,15 @@ final class Guides {
             | type | holds |
             | --- | --- |
             | `text` | `text`: Markdown, with wiki-links (`[[Note]]`), tags and embeds |
-            | `file` | `file`: a path in the vault (`Folder/Note.md`, `image.png`); a note shows its text, an image itself |
+            | `file` | `file`: a path in the vault (`Folder/Note.md`, `image.png`); a note shows its text, an image itself. Optional `subpath`: `#Heading` or `#^block` shows only that part of the note |
             | `link` | `url`: a web address |
-            | `group` | `label`: a titled box around other cards (cards inside its area belong to it) |
+            | `group` | `label`: a titled box around other cards (cards inside its area belong to it). Optional `background`: an image's path in the vault, and `backgroundStyle`: `cover` (fills and crops, the default), `ratio` (shows it whole) or `repeat` (tiles it) |
 
             ## Connections (`edges`)
 
             `id`, `fromNode` and `toNode` (card ids), and optionally `fromSide` / `toSide` (`top`, `right`,
-            `bottom`, `left`; without them the line takes the nearest sides), `label` and `color`.
+            `bottom`, `left`; without them the line takes the nearest sides), `fromEnd` / `toEnd` (`arrow`
+            or `none`; by default no arrow at `fromNode` and an arrow at `toNode`), `label` and `color`.
 
             ## Colours
 
@@ -171,7 +173,7 @@ final class Guides {
             - `update_canvas_node` changes a card's text, label, colour, position or size.
             - `remove_from_canvas` takes cards (with their connections) and connections out.
             - Whatever else the file has, also keys Jylos does not know, is kept. A call with a mistake (a
-              connection to a card that is not there, a colour or side that is not one) writes nothing and
+              connection to a card that is not there, a colour, side or end that is not one) writes nothing and
               says why. Private canvases are neither read nor changed.
             """;
 

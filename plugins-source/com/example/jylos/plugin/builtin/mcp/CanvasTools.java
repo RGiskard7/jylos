@@ -49,6 +49,8 @@ final class CanvasTools {
     private static final String EXTENSION = ".canvas";
     private static final Set<String> TYPES = Set.of("text", "file", "link", "group");
     private static final Set<String> SIDES = Set.of("top", "right", "bottom", "left");
+    private static final Set<String> ENDS = Set.of("none", "arrow");
+    private static final Set<String> BACKGROUND_STYLES = Set.of("cover", "ratio", "repeat");
     /** Obsidian's preset colours ("1" red to "6" purple) or a hex colour. */
     private static final Pattern COLOR = Pattern.compile("[1-6]|#[0-9A-Fa-f]{6}");
     /** Space between cards placed for the agent, and below what the canvas has. */
@@ -65,12 +67,14 @@ final class CanvasTools {
     // ── Schemas ──────────────────────────────────────────────────────────────
 
     private static final String NODES_HELP = "Cards to add. Each: type (text, file, link or group; default text), "
-            + "text (Markdown, for text), file (a vault path, for file), url (for link), label (for group), "
+            + "text (Markdown, for text), file (a vault path, for file) and optional subpath (#Heading or #^block, "
+            + "to show only that part), url (for link), label and optional background (an image's vault path) and "
+            + "backgroundStyle (cover, ratio or repeat) for group, "
             + "color (\"1\"-\"6\" or #rrggbb), optional x, y, width, height (placed below what the canvas has "
             + "when x and y are not given), and ref, a name to connect it in edges of the same call.";
     private static final String EDGES_HELP = "Connections to add. Each: from and to (a card id of the canvas or "
-            + "the ref of a card of this call), optional fromSide and toSide (top, right, bottom, left), label, "
-            + "color.";
+            + "the ref of a card of this call), optional fromSide and toSide (top, right, bottom, left), fromEnd and "
+            + "toEnd (arrow or none; by default no arrow at from and an arrow at to), label, color.";
 
     private static Map<String, Object> arrayOfObjects(String description) {
         return Map.of("type", "array", "description", description, "items", Map.of("type", "object"));
@@ -420,6 +424,14 @@ final class CanvasTools {
             if (!color.isEmpty() && !COLOR.matcher(color).matches()) {
                 problems.add("The colour " + color + " is not one: use \"1\"-\"6\" or #rrggbb.");
             }
+            String style = text(node.get("backgroundStyle"), "");
+            if (!style.isEmpty() && !BACKGROUND_STYLES.contains(style)) {
+                problems.add("The background style " + style + " is not cover, ratio or repeat.");
+            }
+            String background = text(node.get("background"), "");
+            if (!background.isEmpty() && refuseUnsafeId(background, "background") != null) {
+                problems.add("A group's background is a path inside the vault.");
+            }
             String ref = text(node.get("ref"), "");
             if (!ref.isEmpty() && !refs.add(ref)) {
                 problems.add("The ref " + ref + " is given to two cards.");
@@ -437,6 +449,12 @@ final class CanvasTools {
                 String value = text(edge.get(side), "");
                 if (!value.isEmpty() && !SIDES.contains(value)) {
                     problems.add("The side " + value + " is not top, right, bottom or left.");
+                }
+            }
+            for (String end : List.of("fromEnd", "toEnd")) {
+                String value = text(edge.get(end), "");
+                if (!value.isEmpty() && !ENDS.contains(value)) {
+                    problems.add("The end " + value + " is not arrow or none.");
                 }
             }
             String color = text(edge.get("color"), "");
@@ -480,6 +498,13 @@ final class CanvasTools {
             if (!color.isEmpty()) {
                 doc.setNodeColor(id, color);
             }
+            String subpath = text(node.get("subpath"), "");
+            if (type.equals("file") && !subpath.isEmpty()) {
+                doc.setNodeSubpath(id, subpath.startsWith("#") ? subpath : "#" + subpath);
+            }
+            if (type.equals("group")) {
+                doc.setGroupBackground(id, text(node.get("background"), ""), text(node.get("backgroundStyle"), ""));
+            }
             String ref = text(node.get("ref"), "");
             if (!ref.isEmpty()) {
                 ids.put(ref, id);
@@ -498,6 +523,11 @@ final class CanvasTools {
             String color = text(edge.get("color"), "");
             if (!color.isEmpty()) {
                 doc.setEdgeColor(id, color);
+            }
+            String fromEnd = text(edge.get("fromEnd"), "");
+            String toEnd = text(edge.get("toEnd"), "");
+            if (!fromEnd.isEmpty() || !toEnd.isEmpty()) {
+                doc.setEdgeEnds(id, "arrow".equals(fromEnd), !"none".equals(toEnd));
             }
         }
         return new Added(nodes.size(), edges.size(), ids);
@@ -533,8 +563,11 @@ final class CanvasTools {
             card.put("height", node.height());
             putIfSet(card, "text", node.text());
             putIfSet(card, "file", node.file());
+            putIfSet(card, "subpath", node.subpath());
             putIfSet(card, "url", node.url());
             putIfSet(card, "label", node.label());
+            putIfSet(card, "background", node.background());
+            putIfSet(card, "backgroundStyle", node.backgroundStyle());
             putIfSet(card, "color", node.color());
             nodes.add(card);
         }
@@ -546,6 +579,8 @@ final class CanvasTools {
             link.put("toNode", edge.toNode());
             putIfSet(link, "fromSide", edge.fromSide());
             putIfSet(link, "toSide", edge.toSide());
+            putIfSet(link, "fromEnd", edge.fromEnd());
+            putIfSet(link, "toEnd", edge.toEnd());
             putIfSet(link, "label", edge.label());
             putIfSet(link, "color", edge.color());
             edges.add(link);
@@ -573,7 +608,9 @@ final class CanvasTools {
                     .append(oneLine(what)).append('\n');
         }
         for (CanvasModel.CanvasEdge edge : doc.edges()) {
-            out.append("- [").append(edge.id()).append("] ").append(edge.fromNode()).append(" -> ")
+            // The line shows its arrows: -> (the default), <->, <-- or -- (none).
+            out.append("- [").append(edge.id()).append("] ").append(edge.fromNode())
+                    .append(edge.arrowAtStart() ? " <-" : " -").append(edge.arrowAtEnd() ? "> " : "- ")
                     .append(edge.toNode());
             if (edge.label() != null && !edge.label().isEmpty()) {
                 out.append(" (").append(edge.label()).append(')');

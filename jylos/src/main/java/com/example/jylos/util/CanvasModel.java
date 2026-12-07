@@ -62,9 +62,15 @@ public final class CanvasModel {
      * @param url URL for link nodes
      * @param label optional display label
      * @param color optional Obsidian color token
+     * @param subpath for a file node, the part of the file it shows ({@code #Heading} or
+     *        {@code #^block}), or empty for the whole file
+     * @param background for a group, the vault path of its background image, or empty
+     * @param backgroundStyle for a group, how its background fills it: {@code cover} (the
+     *        default), {@code ratio} or {@code repeat}
      */
     public record CanvasNode(String id, String type, double x, double y, double width, double height,
-            String text, String file, String url, String label, String color) {
+            String text, String file, String url, String label, String color,
+            String subpath, String background, String backgroundStyle) {
     }
 
     /**
@@ -77,9 +83,21 @@ public final class CanvasModel {
      * @param toSide optional target side
      * @param label optional edge label
      * @param color optional Obsidian color token
+     * @param fromEnd how the edge ends at its source: {@code arrow}, or {@code none} (the default)
+     * @param toEnd how the edge ends at its target: {@code none}, or {@code arrow} (the default)
      */
     public record CanvasEdge(String id, String fromNode, String toNode,
-            String fromSide, String toSide, String label, String color) {
+            String fromSide, String toSide, String label, String color, String fromEnd, String toEnd) {
+
+        /** Whether an arrowhead is drawn where the edge leaves its source. */
+        public boolean arrowAtStart() {
+            return "arrow".equals(fromEnd);
+        }
+
+        /** Whether an arrowhead is drawn where the edge reaches its target. */
+        public boolean arrowAtEnd() {
+            return !"none".equals(toEnd);
+        }
     }
 
     /**
@@ -255,6 +273,32 @@ public final class CanvasModel {
             }
         }
 
+        /**
+         * Sets whether an edge has an arrowhead at its source and at its target, writing only
+         * what differs from the default (no arrow at the source, an arrow at the target).
+         */
+        public void setEdgeEnds(String id, boolean arrowAtStart, boolean arrowAtEnd) {
+            if (id == null || !root.get("edges").isJsonArray()) {
+                return;
+            }
+            for (JsonElement el : root.getAsJsonArray("edges")) {
+                if (el.isJsonObject() && id.equals(str(el.getAsJsonObject(), "id"))) {
+                    JsonObject edge = el.getAsJsonObject();
+                    if (arrowAtStart) {
+                        edge.addProperty("fromEnd", "arrow");
+                    } else {
+                        edge.remove("fromEnd");
+                    }
+                    if (arrowAtEnd) {
+                        edge.remove("toEnd");
+                    } else {
+                        edge.addProperty("toEnd", "none");
+                    }
+                    return;
+                }
+            }
+        }
+
         private static void applyColorProperty(JsonObject o, String color) {
             if (color == null || color.isBlank()) {
                 o.remove("color");
@@ -285,6 +329,31 @@ public final class CanvasModel {
                     n.addProperty("label", label);
                 }
             });
+        }
+
+        /** Sets (or clears, when blank) the part of its file a file node shows: {@code #Heading} or {@code #^block}. */
+        public void setNodeSubpath(String id, String subpath) {
+            forNode(id, n -> setOrRemove(n, "subpath", subpath));
+        }
+
+        /**
+         * Sets a group's background image and how it fills the group ({@code cover},
+         * {@code ratio} or {@code repeat}; blank for the default); a blank path clears both.
+         */
+        public void setGroupBackground(String id, String path, String style) {
+            forNode(id, n -> {
+                boolean none = path == null || path.isBlank();
+                setOrRemove(n, "background", path);
+                setOrRemove(n, "backgroundStyle", none ? null : style);
+            });
+        }
+
+        private static void setOrRemove(JsonObject o, String key, String value) {
+            if (value == null || value.isBlank()) {
+                o.remove(key);
+            } else {
+                o.addProperty(key, value);
+            }
         }
 
         /** Updates the {@code text} of a text node. */
@@ -456,7 +525,8 @@ public final class CanvasModel {
                     num(n, "x"), num(n, "y"),
                     num(n, "width"), num(n, "height"),
                     str(n, "text"), str(n, "file"), str(n, "url"),
-                    str(n, "label"), str(n, "color")));
+                    str(n, "label"), str(n, "color"),
+                    str(n, "subpath"), str(n, "background"), str(n, "backgroundStyle")));
         }
     }
 
@@ -477,7 +547,8 @@ public final class CanvasModel {
             out.add(new CanvasEdge(
                     str(e, "id"), from, to,
                     str(e, "fromSide"), str(e, "toSide"),
-                    str(e, "label"), str(e, "color")));
+                    str(e, "label"), str(e, "color"),
+                    str(e, "fromEnd"), str(e, "toEnd")));
         }
     }
 

@@ -35,6 +35,7 @@ import com.example.jylos.util.CanvasModel;
 import com.example.jylos.util.CanvasModel.CanvasEdge;
 import com.example.jylos.util.CanvasModel.CanvasNode;
 import com.example.jylos.util.SystemBrowser;
+import com.example.jylos.util.Transclusion;
 
 import javafx.application.Platform;
 import javafx.event.ActionEvent;
@@ -80,6 +81,11 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.input.ScrollEvent;
 import javafx.scene.input.TransferMode;
 import javafx.scene.input.ZoomEvent;
+import javafx.scene.layout.Background;
+import javafx.scene.layout.BackgroundImage;
+import javafx.scene.layout.BackgroundPosition;
+import javafx.scene.layout.BackgroundRepeat;
+import javafx.scene.layout.BackgroundSize;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
@@ -120,6 +126,10 @@ public final class CanvasView extends BorderPane {
     private static final String INTERACTIVE_CONTENT_KEY = "canvasInteractiveContent";
     /** Property of each card's box holding its node id. */
     static final String NODE_ID_KEY = "canvasNodeId";
+    /** Property of an edge's line with the edge id. */
+    static final String EDGE_ID_KEY = "canvasEdgeId";
+    /** Property of an arrowhead: the edge id and which end, as {@code id:start} or {@code id:end}. */
+    static final String EDGE_ARROW_KEY = "canvasEdgeArrow";
     /** Property of each connection point: "card id:side". */
     static final String CONNECT_HANDLE_KEY = "canvasConnectHandle";
     /** Property of each resize grip: the side or corner it drags ("left", "top-right", ...). */
@@ -214,7 +224,7 @@ public final class CanvasView extends BorderPane {
     private Supplier<List<String>> autocompleteSuggestions = List::of;
     private String autocompletePrefix = "[[";
 
-    private record EdgeLine(CanvasEdge edge, CubicCurve line, Polygon arrow) {
+    private record EdgeLine(CanvasEdge edge, CubicCurve line, Polygon startArrow, Polygon endArrow) {
     }
 
     private record ConnectHandle(String nodeId, String side, Region handle) {
@@ -517,12 +527,12 @@ public final class CanvasView extends BorderPane {
             CubicCurve line = new CubicCurve();
             line.setFill(null);
             line.getStyleClass().add("canvas-edge");
-            Polygon arrow = new Polygon();
-            arrow.getStyleClass().add("canvas-edge-arrow");
+            line.getProperties().put(EDGE_ID_KEY, e.id());
+            Polygon startArrow = edgeArrow(e, "start");
+            Polygon endArrow = edgeArrow(e, "end");
             String color = hexColor(e.color());
             if (color != null) {
                 line.setStyle("-fx-stroke: " + color + ";");
-                arrow.setStyle("-fx-fill: " + color + ";");
             }
             final String edgeId = e.id();
             EventHandler<MouseEvent> pick = ev -> {
@@ -534,18 +544,19 @@ public final class CanvasView extends BorderPane {
                 ev.consume();
             };
             line.setOnMouseClicked(pick);
-            arrow.setOnMouseClicked(pick);
+            startArrow.setOnMouseClicked(pick);
+            endArrow.setOnMouseClicked(pick);
             line.setOnContextMenuRequested(ev -> {
                 selectEdge(edgeId);
                 showMenu(elementMenu(
                         c -> { document.setEdgeColor(edgeId, c); markDirty(); rebuild(); },
                         () -> { document.removeEdge(edgeId); markDirty(); rebuild(); },
-                        edgeLabelMenuItem(edgeId)),
+                        edgeLabelMenuItem(edgeId), edgeDirectionMenu(edgeId)),
                         line, ev.getScreenX(), ev.getScreenY());
                 ev.consume();
             });
-            edgeLines.add(new EdgeLine(e, line, arrow));
-            world.getChildren().addAll(line, arrow);
+            edgeLines.add(new EdgeLine(e, line, startArrow, endArrow));
+            world.getChildren().addAll(line, startArrow, endArrow);
             if (!e.label().isEmpty()) {
                 world.getChildren().add(edgeLabel(e));
             }
@@ -577,12 +588,51 @@ public final class CanvasView extends BorderPane {
         box.setPickOnBounds(true);
         applyColor(box, n.color());
         place(box, n);
+        Region background = groupBackground(n);
+        if (background != null) {
+            box.getChildren().add(background);
+            box.layoutBoundsProperty().addListener((obs, old, bounds) ->
+                    background.resizeRelocate(0, 0, bounds.getWidth(), bounds.getHeight()));
+            background.resizeRelocate(0, 0, box.getPrefWidth(), box.getPrefHeight());
+        }
         if (!n.label().isEmpty()) {
             Label label = new Label(n.label());
             label.getStyleClass().add("canvas-group-label");
             box.getChildren().add(label);
         }
         return box;
+    }
+
+    /**
+     * The image behind a group, as its {@code backgroundStyle} says: {@code cover} (the
+     * default) fills the group and crops, {@code ratio} fits it whole, {@code repeat} tiles it.
+     * Null when the group has none or its image is not in the vault.
+     */
+    private Region groupBackground(CanvasNode n) {
+        if (n.background().isBlank() || resolveFile == null) {
+            return null;
+        }
+        Path path = resolveFile.apply(n.background());
+        if (path == null || AttachmentType.fromName(path.toString()) != AttachmentType.IMAGE) {
+            return null;
+        }
+        Image image = new Image(path.toUri().toString(), true);
+        BackgroundImage fill = switch (n.backgroundStyle()) {
+            case "ratio" -> new BackgroundImage(image, BackgroundRepeat.NO_REPEAT, BackgroundRepeat.NO_REPEAT,
+                    BackgroundPosition.CENTER,
+                    new BackgroundSize(BackgroundSize.AUTO, BackgroundSize.AUTO, true, true, true, false));
+            case "repeat" -> new BackgroundImage(image, BackgroundRepeat.REPEAT, BackgroundRepeat.REPEAT,
+                    BackgroundPosition.DEFAULT, BackgroundSize.DEFAULT);
+            default -> new BackgroundImage(image, BackgroundRepeat.NO_REPEAT, BackgroundRepeat.NO_REPEAT,
+                    BackgroundPosition.CENTER,
+                    new BackgroundSize(BackgroundSize.AUTO, BackgroundSize.AUTO, true, true, false, true));
+        };
+        Region background = new Region();
+        background.getStyleClass().add("canvas-group-background");
+        background.setBackground(new Background(fill));
+        background.setManaged(false);
+        background.setMouseTransparent(true);
+        return background;
     }
 
     private Region contentNode(CanvasNode n) {
@@ -599,11 +649,23 @@ public final class CanvasView extends BorderPane {
                 if (path != null && AttachmentType.fromName(path.toString()) == AttachmentType.IMAGE) {
                     box.getChildren().add(imageContent(path, n));
                 } else {
-                    Label name = new Label(baseName(n.file()));
+                    String subpath = n.subpath().startsWith("#") ? n.subpath().substring(1) : n.subpath();
+                    Label name = new Label(subpath.isBlank() ? baseName(n.file())
+                            : baseName(n.file()) + " › " + subpath);
                     name.getStyleClass().add("canvas-node-title");
                     name.setWrapText(true);
                     box.getChildren().add(name);
                     String body = path != null ? noteBodyPreview(path) : "";
+                    if (!body.isEmpty() && !subpath.isBlank()) {
+                        // Only the part the card points to: a section, or a block (^id).
+                        String section = Transclusion.extractSection(body, subpath);
+                        if (section == null) {
+                            Label missing = new Label(tr("canvas.section_missing", "Section not found"));
+                            missing.getStyleClass().add("canvas-node-missing");
+                            box.getChildren().add(missing);
+                        }
+                        body = section == null ? "" : section.strip();
+                    }
                     if (!body.isEmpty()) {
                         box.getChildren().add(scrollable(renderMarkdownWithEmbeds(body), true));
                     }
@@ -808,11 +870,32 @@ public final class CanvasView extends BorderPane {
             showMenu(elementMenu(
                     c -> { document.setEdgeColor(e.id(), c); markDirty(); rebuild(); },
                     () -> { document.removeEdge(e.id()); markDirty(); rebuild(); },
-                    edgeLabelMenuItem(e.id())),
+                    edgeLabelMenuItem(e.id()), edgeDirectionMenu(e.id())),
                     label, event.getScreenX(), event.getScreenY());
             event.consume();
         });
         return label;
+    }
+
+    /** The edge's direction: no arrows, an arrow at its target, or arrows at both ends. */
+    private Menu edgeDirectionMenu(String edgeId) {
+        Menu menu = new Menu(tr("canvas.edge.direction", "Direction"));
+        String[][] choices = {
+            {"none", tr("canvas.edge.direction.none", "No arrows")},
+            {"one", tr("canvas.edge.direction.one", "One way")},
+            {"both", tr("canvas.edge.direction.both", "Both ways")},
+        };
+        for (String[] choice : choices) {
+            MenuItem item = new MenuItem(choice[1]);
+            item.setUserData("canvas.edge.direction." + choice[0]);
+            item.setOnAction(e -> {
+                document.setEdgeEnds(edgeId, "both".equals(choice[0]), !"none".equals(choice[0]));
+                markDirty();
+                rebuild();
+            });
+            menu.getItems().add(item);
+        }
+        return menu;
     }
 
     private MenuItem edgeLabelMenuItem(String edgeId) {
@@ -849,7 +932,8 @@ public final class CanvasView extends BorderPane {
             CanvasGeometry.Curve curve = curveOf(el.edge());
             if (curve == null) {
                 el.line().setVisible(false);
-                el.arrow().setVisible(false);
+                el.startArrow().setVisible(false);
+                el.endArrow().setVisible(false);
                 continue;
             }
             CubicCurve line = el.line();
@@ -862,7 +946,8 @@ public final class CanvasView extends BorderPane {
             line.setControlY2(curve.control2().y());
             line.setEndX(curve.end().x());
             line.setEndY(curve.end().y());
-            updateArrow(el.arrow(), curve);
+            updateArrow(el.startArrow(), el.edge().arrowAtStart(), curve.start(), curve.startDirection());
+            updateArrow(el.endArrow(), el.edge().arrowAtEnd(), curve.end(), curve.endDirection());
         }
         refreshConnectHandles();
         // Edge labels sit on the middle of their curve.
@@ -893,10 +978,25 @@ public final class CanvasView extends BorderPane {
                 new CanvasGeometry.Point(b[0], b[1]), edge.toSide());
     }
 
-    /** Lays out the arrowhead triangle at the end of the curve, along the direction it arrives in. */
-    private static void updateArrow(Polygon arrow, CanvasGeometry.Curve curve) {
-        CanvasGeometry.Point direction = curve.endDirection();
-        if (direction.x() == 0 && direction.y() == 0) {
+    /** An arrowhead of an edge, at its {@code start} or {@code end}, in the edge's colour. */
+    private static Polygon edgeArrow(CanvasEdge edge, String end) {
+        Polygon arrow = new Polygon();
+        arrow.getStyleClass().add("canvas-edge-arrow");
+        arrow.getProperties().put(EDGE_ARROW_KEY, edge.id() + ":" + end);
+        String color = hexColor(edge.color());
+        if (color != null) {
+            arrow.setStyle("-fx-fill: " + color + ";");
+        }
+        return arrow;
+    }
+
+    /**
+     * Lays out an arrowhead triangle with its tip at {@code tip}, pointing along
+     * {@code direction}; hidden when the edge has no arrow at that end.
+     */
+    private static void updateArrow(Polygon arrow, boolean shown, CanvasGeometry.Point tip,
+            CanvasGeometry.Point direction) {
+        if (!shown || (direction.x() == 0 && direction.y() == 0)) {
             arrow.setVisible(false);
             return;
         }
@@ -905,8 +1005,8 @@ public final class CanvasView extends BorderPane {
         double uy = direction.y();
         final double size = 11;
         final double half = 5;
-        double bx = curve.end().x();
-        double by = curve.end().y();
+        double bx = tip.x();
+        double by = tip.y();
         double baseX = bx - ux * size;
         double baseY = by - uy * size;
         double px = -uy;

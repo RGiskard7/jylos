@@ -195,7 +195,7 @@ calling it.
 
 | Tool | Does |
 |------|------|
-| `read_canvas` | A canvas's cards (id, type, position, size, text, file, url, label, colour) and the connections between them |
+| `read_canvas` | A canvas's cards (id, type, position, size, text, file and its section, url, label, background, colour) and the connections between them, with their arrows |
 | `create_canvas` | Creates a canvas, empty or with cards and connections, in a folder that exists; never over a file that is there |
 | `add_to_canvas` | Adds cards and connections; a card without `x`/`y` goes in a row below what the canvas has, and a connection can name a card of the same call by its `ref` |
 | `update_canvas_node` | Changes a card's text, label, colour, position or size; what is not given stays |
@@ -238,7 +238,7 @@ handle, so a canvas or a base it writes reads as one.
 | Resource | What it explains |
 | --- | --- |
 | `jylos://guides/notes` | The syntax of a note: properties (YAML 1.2, the names that mean something), links, embeds, tags, callouts, highlights, comments, tasks, block ids, footnotes, math, and how the note tools take properties (`read_note` gives the text without them; `update_note` without them keeps them) |
-| `jylos://guides/canvas` | The canvas format (JSON Canvas): cards and their types, connections, sides, colours, and how the canvas tools take them |
+| `jylos://guides/canvas` | The canvas format (JSON Canvas): cards and their types, a note's section, a group's background, connections, sides, arrows, colours, and how the canvas tools take them |
 | `jylos://guides/bases` | The base format, offered by the Bases plugin while it is on: filters, formulas, properties, views (table, list, cards), sorting, grouping, summaries and the functions of formulas |
 
 The server's instructions and the descriptions of the tools that write those formats point to

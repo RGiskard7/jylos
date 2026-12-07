@@ -226,7 +226,7 @@ public final class Transclusion {
      * everything until the next heading of the same or higher level), or {@code null}
      * if no such heading exists.
      */
-    static String extractSection(String content, String heading) {
+    public static String extractSection(String content, String heading) {
         if (heading != null && heading.strip().startsWith("^")) {
             return extractBlock(content, heading.strip().substring(1));
         }
