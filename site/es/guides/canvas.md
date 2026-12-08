@@ -22,7 +22,12 @@ El editor Canvas abre y edita ficheros `.canvas` compatibles con Obsidian sobre 
 - **Deshacer y rehacer:** Cmd/Ctrl+Z y Cmd/Ctrl+Mayús+Z.
 - **Borrar:** Supr o Retroceso borra la selección.
 - **Convertir en nota:** el menú de una tarjeta de texto tiene **Convertir en nota**. Crea una nota con su texto junto al lienzo, con el nombre que elijas (propone la primera línea), y la tarjeta pasa a mostrar esa nota sin moverse ni perder sus conexiones.
-- **Exportar como imagen:** el botón **Más** (⋯) de la barra guarda el lienzo entero como PNG, al doble de su tamaño.
+- **Exportar como imagen:** el botón **Más** (⋯) de la barra guarda el lienzo como PNG. Antes pregunta:
+  - **Todo el lienzo** o **Lo que se ve**;
+  - el **tamaño**, de 1× a 4× (por defecto 2×). Para todo el lienzo, 1× es su tamaño al 100 %; para lo que se ve, 1× es como se ve en pantalla;
+  - **Ocultar el texto**: cada línea de texto se convierte en una barra de su largo, y las páginas web y las de PDF no salen. Sirve para enseñar la forma de un lienzo sin lo que dice.
+
+  El diálogo dice cuántos píxeles tendrá la imagen. Si pasaría de 16384 píxeles por lado o de 32 megapíxeles, se hace más pequeña y lo avisa. Los botones **Cargar página** y los puntos de conexión no salen en la imagen.
 - **Saltar a un grupo:** en el mismo botón **Más**, elige un grupo y el lienzo se mueve hasta él y lo encaja en la vista.
 
 ## Seguridad

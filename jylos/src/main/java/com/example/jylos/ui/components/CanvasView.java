@@ -769,11 +769,22 @@ public final class CanvasView extends BorderPane {
 
     /** A picture of every card of the canvas, {@code scale} times its size, with room around. */
     WritableImage exportImage(double scale) {
+        return exportImage(new CanvasExport.Options(true, scale, false));
+    }
+
+    /**
+     * The part of the canvas to export, in canvas units: every card with room around, or what
+     * is in view; null when it has no cards.
+     */
+    Rectangle2D exportArea(boolean wholeCanvas) {
         List<CanvasNode> nodes = document.nodes();
         if (nodes.isEmpty()) {
             return null;
         }
-        select(null);
+        if (!wholeCanvas && viewport.getWidth() > 0 && viewport.getHeight() > 0) {
+            Bounds seen = world.sceneToLocal(viewport.localToScene(viewport.getLayoutBounds()));
+            return new Rectangle2D(seen.getMinX(), seen.getMinY(), seen.getWidth(), seen.getHeight());
+        }
         double minX = Double.POSITIVE_INFINITY;
         double minY = Double.POSITIVE_INFINITY;
         double maxX = Double.NEGATIVE_INFINITY;
@@ -787,18 +798,67 @@ public final class CanvasView extends BorderPane {
             maxX = Math.max(maxX, n.x() + w);
             maxY = Math.max(maxY, n.y() + h);
         }
-        double x = minX - EXPORT_PADDING;
-        double y = minY - EXPORT_PADDING;
-        double width = maxX - minX + 2 * EXPORT_PADDING;
-        double height = maxY - minY + 2 * EXPORT_PADDING;
+        return new Rectangle2D(minX - EXPORT_PADDING, minY - EXPORT_PADDING,
+                maxX - minX + 2 * EXPORT_PADDING, maxY - minY + 2 * EXPORT_PADDING);
+    }
+
+    /** How large the picture {@code options} ask for comes out. */
+    CanvasExport.Size exportSize(CanvasExport.Options options) {
+        Rectangle2D area = exportArea(options.wholeCanvas());
+        if (area == null) {
+            return new CanvasExport.Size(0, 0, false);
+        }
+        double asked = askedScale(options);
+        double scale = CanvasExport.fitScale(area.getWidth(), area.getHeight(), asked);
+        return new CanvasExport.Size((int) Math.round(area.getWidth() * scale),
+                (int) Math.round(area.getHeight() * scale), scale < asked);
+    }
+
+    /**
+     * Pixels per canvas unit {@code options} ask for: the whole canvas at 1x is its size at 100%;
+     * what is in view at 1x is as large as it is seen on screen.
+     */
+    private double askedScale(CanvasExport.Options options) {
+        double zoom = scaleTransform.getX();
+        return options.wholeCanvas() || zoom <= 0 ? options.scale() : options.scale() * zoom;
+    }
+
+    /**
+     * A picture of the canvas as {@code options} say, never larger than the app can hold; the
+     * Load page buttons and the connection points are left out, and the text too when asked.
+     */
+    WritableImage exportImage(CanvasExport.Options options) {
+        Rectangle2D area = exportArea(options.wholeCanvas());
+        if (area == null) {
+            return null;
+        }
+        select(null);
+        double scale = CanvasExport.fitScale(area.getWidth(), area.getHeight(), askedScale(options));
         world.applyCss();
         world.layout();
-        SnapshotParameters params = new SnapshotParameters();
-        params.setTransform(new Scale(scale, scale));
-        params.setViewport(new Rectangle2D(x * scale, y * scale, width * scale, height * scale));
-        params.setFill(exportBackground());
-        return world.snapshot(params, new WritableImage((int) Math.round(width * scale),
-                (int) Math.round(height * scale)));
+        // What is there to be clicked, not part of the canvas: Load page, connection points.
+        List<Node> controls = new ArrayList<>();
+        for (String kind : List.of(".canvas-link-load", ".canvas-connect-handle")) {
+            for (Node control : world.lookupAll(kind)) {
+                if (control.isVisible()) {
+                    control.setVisible(false);
+                    controls.add(control);
+                }
+            }
+        }
+        Runnable showText = options.hideText() ? CanvasExport.hideText(world) : () -> { };
+        try {
+            SnapshotParameters params = new SnapshotParameters();
+            params.setTransform(new Scale(scale, scale));
+            params.setViewport(new Rectangle2D(area.getMinX() * scale, area.getMinY() * scale,
+                    area.getWidth() * scale, area.getHeight() * scale));
+            params.setFill(exportBackground());
+            return world.snapshot(params, new WritableImage((int) Math.round(area.getWidth() * scale),
+                    (int) Math.round(area.getHeight() * scale)));
+        } finally {
+            showText.run();
+            controls.forEach(control -> control.setVisible(true));
+        }
     }
 
     /** The canvas's own background colour, so the picture looks like the canvas. */
@@ -812,7 +872,12 @@ public final class CanvasView extends BorderPane {
 
     /** Writes the picture of the canvas to {@code file} as PNG. */
     void exportTo(Path file, double scale) throws IOException {
-        WritableImage image = exportImage(scale);
+        exportTo(file, new CanvasExport.Options(true, scale, false));
+    }
+
+    /** Writes the picture {@code options} ask for to {@code file} as PNG. */
+    void exportTo(Path file, CanvasExport.Options options) throws IOException {
+        WritableImage image = exportImage(options);
         if (image == null) {
             throw new IOException("empty canvas");
         }
@@ -836,11 +901,15 @@ public final class CanvasView extends BorderPane {
         this.exportName = name == null || name.isBlank() ? "canvas" : name;
     }
 
-    /** Asks where to save the picture of the canvas and saves it there (at twice its size, sharp). */
+    /** Asks what to export and where, and saves the picture there. */
     private void askToExportImage() {
         if (document.nodes().isEmpty()) {
             tell(Alert.AlertType.INFORMATION, tr("canvas.export_image", "Export as image"),
                     tr("canvas.export_empty", "The canvas is empty: there is nothing to export."));
+            return;
+        }
+        Optional<CanvasExport.Options> options = UiDialogs.show(CanvasExport.dialog(this::exportSize, this::tr));
+        if (options.isEmpty()) {
             return;
         }
         FileChooser chooser = new FileChooser();
@@ -852,7 +921,7 @@ public final class CanvasView extends BorderPane {
             return;
         }
         try {
-            exportTo(file.toPath(), 2.0);
+            exportTo(file.toPath(), options.get());
         } catch (Exception e) {
             logger.warning("Could not export canvas image: " + e.getMessage());
             tell(Alert.AlertType.ERROR, tr("canvas.export_image", "Export as image"),

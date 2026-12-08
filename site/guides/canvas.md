@@ -22,7 +22,12 @@ The Canvas editor opens and edits Obsidian-compatible `.canvas` files on an infi
 - **Undo and redo:** Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z.
 - **Delete:** Delete or Backspace deletes the selection.
 - **Convert to note:** a text card's menu has **Convert to note**. It creates a note with the card's text next to the canvas, under the name you choose (its first line is proposed), and the card then shows that note, keeping its place and connections.
-- **Export as image:** the **More** button (⋯) in the toolbar saves the whole canvas as a PNG, at twice its size.
+- **Export as image:** the **More** button (⋯) in the toolbar saves the canvas as a PNG. First it asks:
+  - **The whole canvas** or **What is in view**;
+  - the **size**, from 1× to 4× (2× by default). For the whole canvas, 1× is its size at 100%; for what is in view, 1× is as it is seen on screen;
+  - **Hide the text**: each line of text becomes a bar of its length, and web pages and PDF pages are left out. Useful to show the shape of a canvas without what it says.
+
+  The dialog says how many pixels the picture will have. If it would go past 16384 pixels a side or 32 megapixels, it is made smaller and the dialog says so. The **Load page** buttons and the connection points are not in the picture.
 - **Jump to group:** from the same **More** button, pick a group and the canvas moves to it and fits it in view.
 
 ## Safety

@@ -33,6 +33,7 @@ import javafx.event.Event;
 import javafx.event.EventType;
 import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
@@ -723,6 +724,123 @@ class CanvasViewInteractionTest {
                     marks > 0);
         });
         assertEquals(List.of(680, 580, 1360, 1160, true), seen);
+    }
+
+    @Test
+    void onlyWhatIsInViewCanBeExported() throws Exception {
+        assumeFx();
+        List<Object> seen = onFx(() -> {
+            Fixture f = new Fixture(DOC);
+            f.view.zoomToNode("a");
+            Rectangle2D area = f.view.exportArea(false);
+            WritableImage image = f.view.exportImage(new CanvasExport.Options(false, 1.0, false));
+            WritableImage twice = f.view.exportImage(new CanvasExport.Options(false, 2.0, false));
+            Bounds shown = f.viewport.getLayoutBounds();
+            return List.of(Math.round(area.getMinX() + area.getWidth() / 2), Math.round(area.getMinY() + area.getHeight() / 2),
+                    area.getWidth() > 200 && area.getWidth() < 680,
+                    List.of((int) image.getWidth(), (int) image.getHeight()),
+                    List.of((int) Math.round(shown.getWidth()), (int) Math.round(shown.getHeight())),
+                    List.of((int) twice.getWidth(), (int) twice.getHeight()),
+                    f.view.exportArea(true));
+        });
+        // Card a (0,0 200x100) fills the view, centred; at 1x the picture is as large as the view
+        // on screen, at 2x twice; the whole canvas is its cards plus 40 around.
+        assertEquals(List.of(100L, 50L, true), seen.subList(0, 3));
+        assertEquals(seen.get(4), seen.get(3));
+        @SuppressWarnings("unchecked")
+        List<Integer> one = (List<Integer>) seen.get(3);
+        assertEquals(List.of(one.get(0) * 2, one.get(1) * 2), seen.get(5));
+        assertEquals(new Rectangle2D(-40, -40, 680, 580), seen.get(6));
+    }
+
+    @Test
+    void aPictureTooLargeIsMadeSmallerNotRefused() throws Exception {
+        assumeFx();
+        List<Integer> seen = onFx(() -> {
+            Fixture f = new Fixture("""
+                    {"nodes":[{"id":"w","type":"text","x":0,"y":0,"width":20000,"height":100,"text":"Wide"}],"edges":[]}""");
+            WritableImage image = f.view.exportImage(new CanvasExport.Options(true, 2.0, false));
+            CanvasExport.Size said = f.view.exportSize(new CanvasExport.Options(true, 2.0, false));
+            CanvasExport.Size small = new Fixture(DOC).view.exportSize(new CanvasExport.Options(true, 2.0, false));
+            return List.of((int) image.getWidth(), (int) image.getHeight(), said.width(), said.height(),
+                    said.reduced() ? 1 : 0, small.width(), small.height(), small.reduced() ? 1 : 0);
+        });
+        // 20080 x 180 at twice its size would be 40160 pixels wide; the dialog is told so.
+        int height = (int) Math.round(180 * CanvasExport.MAX_SIDE / 20080.0);
+        assertEquals(List.of(CanvasExport.MAX_SIDE, height, CanvasExport.MAX_SIDE, height, 1, 1360, 1160, 0), seen);
+    }
+
+    @Test
+    void withTheTextHiddenTwoTextsOfTheSameShapeGiveTheSamePicture() throws Exception {
+        assumeFx();
+        List<Object> seen = onFx(() -> {
+            CanvasExport.Options hidden = new CanvasExport.Options(true, 1.0, true);
+            CanvasExport.Options shown = new CanvasExport.Options(true, 1.0, false);
+            Fixture one = new Fixture(card("1234 5678"));
+            Fixture two = new Fixture(card("8765 4321"));
+            Fixture none = new Fixture(card(""));
+            WritableImage before = one.view.exportImage(shown);
+            boolean privateSame = samePixels(one.view.exportImage(hidden), two.view.exportImage(hidden));
+            boolean shownSame = samePixels(before, two.view.exportImage(shown));
+            boolean barsDrawn = !samePixels(one.view.exportImage(hidden), none.view.exportImage(hidden));
+            boolean restored = samePixels(before, one.view.exportImage(shown));
+            return List.of(privateSame, shownSame, barsDrawn, restored);
+        });
+        assertEquals(List.of(true, false, true, true), seen);
+    }
+
+    @Test
+    void theLoadPageButtonOfALinkCardIsNotInThePicture() throws Exception {
+        assumeFx();
+        List<Object> seen = onFx(() -> {
+            Fixture f = new Fixture("""
+                    {"nodes":[{"id":"l","type":"link","x":0,"y":0,"width":300,"height":200,"url":"https://example.org"}],"edges":[]}""");
+            Node load = f.view.lookup(".canvas-link-load");
+            load.setVisible(false);
+            WritableImage without = f.view.exportImage(1.0);
+            load.setVisible(true);
+            WritableImage image = f.view.exportImage(1.0);
+            return List.of(samePixels(without, image), load.isVisible());
+        });
+        assertEquals(List.of(true, true), seen);
+    }
+
+    @Test
+    void theConnectionPointsOfTheCardUnderThePointerAreNotInThePicture() throws Exception {
+        assumeFx();
+        List<Object> seen = onFx(() -> {
+            Fixture f = new Fixture(DOC);
+            // The tests load no style sheet: painted, as the app paints them.
+            f.view.lookupAll(".canvas-connect-handle").forEach(h -> h.setStyle("-fx-background-color: red;"));
+            WritableImage clean = f.view.exportImage(1.0);
+            Bounds a = f.box("a").localToScene(f.box("a").getLayoutBounds());
+            f.moveTo(new Point2D(a.getCenterX(), a.getCenterY()));
+            boolean shown = f.handleVisible("a", "top");
+            WritableImage image = f.view.exportImage(1.0);
+            return List.of(shown, samePixels(clean, image), f.handleVisible("a", "top"));
+        });
+        assertEquals(List.of(true, true, true), seen);
+    }
+
+    private static String card(String text) {
+        return "{\"nodes\":[{\"id\":\"t\",\"type\":\"text\",\"x\":0,\"y\":0,\"width\":300,\"height\":120,"
+                + "\"text\":\"" + text + "\"}],\"edges\":[]}";
+    }
+
+    private static boolean samePixels(WritableImage a, WritableImage b) {
+        if ((int) a.getWidth() != (int) b.getWidth() || (int) a.getHeight() != (int) b.getHeight()) {
+            return false;
+        }
+        PixelReader pa = a.getPixelReader();
+        PixelReader pb = b.getPixelReader();
+        for (int y = 0; y < (int) a.getHeight(); y++) {
+            for (int x = 0; x < (int) a.getWidth(); x++) {
+                if (pa.getArgb(x, y) != pb.getArgb(x, y)) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     @Test
