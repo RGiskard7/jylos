@@ -450,4 +450,33 @@ class CanvasModelTest {
         assertFalse(doc.convertToFile("nobody", "Other.md"));
         assertEquals("Ideas/Idea.md", doc.nodes().get(0).file());
     }
+
+    @Test
+    void aCanvasLinksToTheNotesOfItsCardsAndTheFilesOfItsCardsAndGroupBackgrounds() {
+        String json = """
+                {"nodes":[
+                  {"id":"n","type":"file","x":0,"y":0,"width":10,"height":10,"file":"Plans/Plan.md","subpath":"#Second"},
+                  {"id":"p","type":"file","x":0,"y":0,"width":10,"height":10,"file":"doc.pdf"},
+                  {"id":"o","type":"file","x":0,"y":0,"width":10,"height":10,"file":"Other.canvas"},
+                  {"id":"t","type":"text","x":0,"y":0,"width":10,"height":10,
+                   "text":"See [[Idea]] and [[Folder/Note#H|this]], ![[photo.png]] and `[[not a link]]`"},
+                  {"id":"g","type":"group","x":0,"y":0,"width":10,"height":10,"background":"img/back.jpg"},
+                  {"id":"l","type":"link","x":0,"y":0,"width":10,"height":10,"url":"https://example.com"},
+                  {"id":"e","type":"file","x":0,"y":0,"width":10,"height":10,"file":""}
+                ],"edges":[]}""";
+
+        CanvasModel.Links links = CanvasModel.linksOf(json);
+
+        assertEquals(List.of("Plans/Plan.md#Second", "Idea", "Folder/Note"), links.notes());
+        assertEquals(List.of("doc.pdf", "Other.canvas", "photo.png", "img/back.jpg"), links.files());
+    }
+
+    @Test
+    void aCanvasThatIsEmptyOrNotACanvasLinksToNothing() {
+        for (String json : new String[] {null, "", "not json", "[]", "{\"nodes\":[]}"}) {
+            CanvasModel.Links links = CanvasModel.linksOf(json);
+            assertEquals(List.of(), links.notes(), String.valueOf(json));
+            assertEquals(List.of(), links.files(), String.valueOf(json));
+        }
+    }
 }

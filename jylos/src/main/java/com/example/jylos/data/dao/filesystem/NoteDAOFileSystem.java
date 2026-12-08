@@ -449,6 +449,9 @@ public class NoteDAOFileSystem implements NoteDAO {
             Note text = createMetadataNote(id, path);
             text.setTitle(filename);
             rememberStamp(id, path);
+            if (isCanvasFile(filename)) {
+                applyCanvasLinks(id, path, text);
+            }
             return text;
         }
         String title = filename.endsWith(".md") ? filename.substring(0, filename.length() - 3) : filename;
@@ -495,9 +498,32 @@ public class NoteDAOFileSystem implements NoteDAO {
         }
     }
 
+    /**
+     * Gives a listed canvas the links its cards make (see
+     * {@link NoteMetadataCache.Metadata#ofCanvas}), from the metadata cache when the file is as
+     * it was read, as a note's; a canvas that cannot be read is listed without them.
+     */
+    private void applyCanvasLinks(String id, Path path, Note canvas) {
+        try {
+            BasicFileAttributes attrs = Files.readAttributes(path, BasicFileAttributes.class);
+            NoteMetadataCache.Metadata metadata = metadataOf(id, path, attrs, NoteMetadataCache.Metadata::ofCanvas);
+            canvas.setLinkTargets(metadata.links());
+            canvas.setFileLinkTargets(metadata.fileLinks());
+            canvas.setMetadataComplete(true);
+        } catch (IOException | RuntimeException e) {
+            logger.log(Level.FINE, "Could not read the links of canvas " + path, e);
+        }
+    }
+
     /** What the note of {@code path} says: from the cache, or read from the file and cached. */
     private NoteMetadataCache.Metadata metadataOf(String id, Path path, BasicFileAttributes attrs)
             throws IOException {
+        return metadataOf(id, path, attrs, NoteMetadataCache.Metadata::of);
+    }
+
+    /** As {@link #metadataOf(String, Path, BasicFileAttributes)}, the text read by {@code reader}. */
+    private NoteMetadataCache.Metadata metadataOf(String id, Path path, BasicFileAttributes attrs,
+            Function<String, NoteMetadataCache.Metadata> reader) throws IOException {
         long modified = attrs.lastModifiedTime().toMillis();
         long size = attrs.size();
         Optional<NoteMetadataCache.Metadata> cached = metadataCache().get(id, modified, size);
@@ -513,7 +539,7 @@ public class NoteDAOFileSystem implements NoteDAO {
         }
         // Read after the stat: if the file changes meanwhile, the entry does not match it and
         // the note is read again next time.
-        NoteMetadataCache.Metadata read = NoteMetadataCache.Metadata.of(readText(path));
+        NoteMetadataCache.Metadata read = reader.apply(readText(path));
         metadataCache().put(id, modified, size, read);
         return read;
     }

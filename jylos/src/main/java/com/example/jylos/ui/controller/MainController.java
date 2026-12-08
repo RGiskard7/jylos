@@ -307,6 +307,8 @@ public class MainController {
     private final AtomicLong quickSwitcherLoadVersion = new AtomicLong(0);
     private final AtomicLong backendSessionGeneration = new AtomicLong(0);
     private final VaultWatchSupport vaultWatch = new VaultWatchSupport();
+    /** Links follow the files and folders renamed or moved in the app; null without a folder vault. */
+    private LinkUpdateSupport linkUpdates;
     private final StartupSupport startupSupport = new StartupSupport();
     private volatile List<Note> quickSwitcherNotesCache = List.of();
     private volatile long activeBackendSessionGeneration = 0L;
@@ -447,6 +449,8 @@ public class MainController {
                     Path.of(AppDataDirectory.getBaseDirectory(), "history")));
             vaultSettings = factory.getVaultSettingsStore();
             folderService = new FolderService(folderDAO, noteDAO, factory.getFolderColorStore(), vaultSettings);
+            linkUpdates = LinkUpdateSupport.start(noteService, folderService, vaultSettings, EventBus.getInstance(),
+                    this::getString, this::updateStatus, this::getMainWindow);
             tagService = new TagService(tagDAO, noteDAO);
             noteOperations = new NoteOperations(noteService, folderService);
             eventBus = EventBus.getInstance();
@@ -757,6 +761,7 @@ public class MainController {
     }
 
     private void disposeCurrentBackendSession() {
+        LinkUpdateSupport.stop(linkUpdates);
         vaultWatch.endSession(noteDAO);
         if (noteDAO != null) {
             noteDAO.setOnContentLoaded(null);

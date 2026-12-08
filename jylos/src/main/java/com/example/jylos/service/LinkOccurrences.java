@@ -7,10 +7,12 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.example.jylos.util.CanvasModel;
 import com.example.jylos.util.WikiLinkResolver;
 
 /**
@@ -58,6 +60,29 @@ public final class LinkOccurrences {
         LineIndex lines = new LineIndex(markdown);
         for (WikiLinkResolver.LinkMatch match : WikiLinkResolver.findLinks(markdown)) {
             out.add(lines.occurrence(match.start(), match.end(), match.path()));
+        }
+        return out;
+    }
+
+    /**
+     * Every note link of the canvas {@code json}, card by card: a card that shows a note is one,
+     * its line the note's path with the section it shows; the links of a text card are on the
+     * lines of its text. Each card's lines are numbered after the previous card's, so two cards
+     * never share a line.
+     */
+    public static List<Occurrence> canvasLinks(String json) {
+        List<Occurrence> out = new ArrayList<>();
+        int row = 0;
+        for (CanvasModel.CanvasNode card : CanvasModel.parse(json).nodes()) {
+            if ("file".equals(card.type()) && card.file().toLowerCase(Locale.ROOT).endsWith(".md")) {
+                String shown = card.file() + card.subpath();
+                out.add(new Occurrence(row++, 0, shown.length(), shown, shown));
+            } else if ("text".equals(card.type())) {
+                for (Occurrence o : links(card.text())) {
+                    out.add(new Occurrence(row + o.line(), o.start(), o.end(), o.lineText(), o.target()));
+                }
+                row += card.text().split("\n", -1).length;
+            }
         }
         return out;
     }

@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- **Renombrar y mover actualiza los enlaces:** al renombrar o mover una nota, un archivo o una carpeta desde Jylos, un aviso dice en cuántos archivos hay enlaces que llevaban a él y ofrece **Actualizar** o **No actualizar**, con **Recordar la respuesta**. Al actualizar cambian:
+  - los `[[enlaces]]`, las incrustaciones `![[…]]` y los enlaces Markdown de todas las notas, también los de las propiedades;
+  - en los lienzos, las tarjetas de archivo, el fondo de los grupos y los enlaces de las tarjetas de texto.
+
+  Cada enlace conserva su forma: nombre, ruta o ruta relativa, con `.md` solo si lo llevaba, y con su sección, su texto y su `!`. Solo cambian los enlaces que dejarían de llegar a su archivo; los de dentro de código no se tocan. El ajuste está en **Preferencias › Bóveda › Al renombrar o mover un archivo** (*Preguntar cada vez*, *Siempre* o *Nunca*). Solo en bóvedas de carpeta; los cambios hechos fuera de Jylos y los de `rename_note` y `move_note` del servidor MCP no actualizan los enlaces.
+- **Lienzos en los enlaces entrantes y el grafo:** un lienzo con una tarjeta de una nota, o con una tarjeta de texto que la enlaza, aparece en sus enlaces entrantes, con una línea por tarjeta, y en el grafo unido a ella. Antes los lienzos no contaban como origen de ningún enlace.
+- **Corregido:** después de renombrar una carpeta, la lista de todas las notas de la bóveda seguía con su nombre anterior, y sus notas faltaban hasta volver a cargarla. Mover una carpeta ya lo hacía bien.
+
 - **Lienzos:** tres acciones nuevas:
   - **Convertir en nota**, en el menú de una tarjeta de texto: crea una nota con su texto junto al lienzo, con el nombre que se elija (se propone su primera línea), y la tarjeta pasa a mostrar esa nota sin moverse ni perder sus conexiones ni su color. Si el nombre ya existe, la nota nueva lleva un número;
   - **Exportar como imagen**, en el botón **Más** (⋯) de la barra: guarda el lienzo entero como PNG, al doble de su tamaño;

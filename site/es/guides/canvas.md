@@ -8,6 +8,7 @@ El editor Canvas abre y edita ficheros `.canvas` compatibles con Obsidian sobre 
 - Conectar y borrar aristas, con puntas de flecha.
 - Crear nuevos canvas.
 - Seleccionar varias tarjetas y moverlas, borrarlas, copiarlas y pegarlas juntas.
+- Ver el lienzo en los enlaces entrantes de las notas que muestran sus tarjetas, y en el grafo. Si renombras o mueves una de esas notas, o la imagen de fondo de un grupo, Jylos puede actualizar el lienzo: ver [Renombrar y mover](/es/guides/wiki-links#renombrar-y-mover).
 
 ## Controles
 

@@ -8,6 +8,7 @@ The Canvas editor opens and edits Obsidian-compatible `.canvas` files on an infi
 - Connect and delete edges, with arrowheads.
 - Create new canvases.
 - Select several cards and move, delete, copy and paste them together.
+- See the canvas among the incoming links of the notes its cards show, and in the graph. If you rename or move one of those notes, or a group's background image, Jylos can update the canvas: see [Renaming and moving](/guides/wiki-links#renaming-and-moving).
 
 ## Controls
 

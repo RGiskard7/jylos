@@ -21,6 +21,7 @@ import com.example.jylos.service.LinkIndex;
 import com.example.jylos.service.NoteService;
 import com.example.jylos.service.TagService;
 import com.example.jylos.util.AttachmentType;
+import com.example.jylos.util.CanvasModel;
 import com.example.jylos.util.WikiLinkResolver;
 
 /**
@@ -139,10 +140,15 @@ public class GraphBuilder {
         } catch (Exception e) {
             logger.fine("Graph: could not read full content for " + id + ": " + e.getMessage());
         }
-        if (targets == null) {
-            targets = WikiLinkResolver.extractRawLinks(content);
+        CachedLinks links;
+        if (AttachmentType.fromName(id) == AttachmentType.CANVAS) {
+            // A canvas links through its cards (its JSON is not Markdown).
+            CanvasModel.Links canvas = CanvasModel.linksOf(content);
+            links = new CachedLinks(modified, canvas.notes(), canvas.files());
+        } else {
+            links = new CachedLinks(modified, targets != null ? targets : WikiLinkResolver.extractRawLinks(content),
+                    WikiLinkResolver.extractFileLinks(content));
         }
-        CachedLinks links = new CachedLinks(modified, targets, WikiLinkResolver.extractFileLinks(content));
         linkCache.put(id, links);
         return links;
     }

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
@@ -79,6 +80,27 @@ class VaultSettingsSupportTest {
                 .withNewNotes(new NewNotes(NewNoteLocation.FOLDER, "Entrada"))
                 .withTemplater(new Templater(true, false, List.of(new FolderTemplate("crea", "Plantillas/diaria.md"))))
                 .withObsidianImportAsked(true), saved);
+    }
+
+    /** Whether links follow a renamed or moved file: shown and saved. */
+    @Test
+    void whetherLinksFollowARenamedFileIsShownAndSaved() throws Exception {
+        Assumptions.assumeTrue(FxTestSupport.isFxRuntimeAvailable());
+        List<Object> seen = onFx(() -> {
+            VaultSettingsSupport section = new VaultSettingsSupport(CURRENT.withLinkUpdate(VaultSettings.LinkUpdate.ALWAYS),
+                    List.of("Plantillas"), List.of("Inicio.md"), ES::getString, Locale.forLanguageTag("es"),
+                    () -> ZonedDateTime.now());
+            Parent page = page(section);
+            ComboBox<String> links = choice(page, "pref.vault.link_update");
+            List<Object> out = new ArrayList<>();
+            out.add(links.getItems());
+            out.add(links.getSelectionModel().getSelectedIndex());
+            links.getSelectionModel().select(2);
+            out.add(section.edited().linkUpdate());
+            return out;
+        });
+
+        assertEquals(List.of(List.of("Preguntar cada vez", "Siempre", "Nunca"), 1, VaultSettings.LinkUpdate.NEVER), seen);
     }
 
     /** What opens with the vault: the home page (a note or a canvas) and the two choices, shown and saved. */

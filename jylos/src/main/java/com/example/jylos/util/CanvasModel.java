@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -111,6 +112,48 @@ public final class CanvasModel {
         parseNodes(obj, nodes);
         parseEdges(obj, edges);
         return new CanvasDoc(nodes, edges);
+    }
+
+    /**
+     * What a canvas links to, as a note's links are kept: {@code notes}, the notes its cards
+     * show (their path, with the section they show) and the {@code [[links]]} of its text
+     * cards; {@code files}, the other files its cards show (PDF, image, canvas…), the files
+     * its text cards link to or embed, and its groups' background images. Each as written,
+     * in the order of the cards.
+     */
+    public record Links(List<String> notes, List<String> files) {
+    }
+
+    /** The links of the canvas {@code json} (see {@link Links}); none for an invalid one. */
+    public static Links linksOf(String json) {
+        List<String> notes = new ArrayList<>();
+        List<String> files = new ArrayList<>();
+        for (CanvasNode node : parse(json).nodes()) {
+            switch (node.type()) {
+                case "file" -> {
+                    if (node.file().isBlank()) {
+                        break;
+                    }
+                    if (node.file().toLowerCase(Locale.ROOT).endsWith(".md")) {
+                        notes.add(node.file() + node.subpath());
+                    } else {
+                        files.add(node.file());
+                    }
+                }
+                case "text" -> {
+                    notes.addAll(WikiLinkResolver.extractRawLinks(node.text()));
+                    files.addAll(WikiLinkResolver.extractFileLinks(node.text()));
+                }
+                case "group" -> {
+                    if (!node.background().isBlank()) {
+                        files.add(node.background());
+                    }
+                }
+                default -> {
+                }
+            }
+        }
+        return new Links(List.copyOf(notes), List.copyOf(files));
     }
 
     /** Parses {@code json} to a root object, or an empty object for null/blank/invalid input. */
@@ -332,6 +375,11 @@ public final class CanvasModel {
         }
 
         /** Sets (or clears, when blank) the part of its file a file node shows: {@code #Heading} or {@code #^block}. */
+        /** Points the file card {@code id} to {@code file} (a vault path), keeping what it shows of it. */
+        public void setNodeFile(String id, String file) {
+            forNode(id, n -> n.addProperty("file", file == null ? "" : file));
+        }
+
         public void setNodeSubpath(String id, String subpath) {
             forNode(id, n -> setOrRemove(n, "subpath", subpath));
         }

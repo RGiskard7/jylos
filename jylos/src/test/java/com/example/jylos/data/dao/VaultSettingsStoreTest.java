@@ -84,6 +84,18 @@ class VaultSettingsStoreTest {
                 new VaultSettingsStore(file).get().startup());
     }
 
+    /** Whether links follow a renamed file: asked by default, and an older file reads so. */
+    @Test
+    void whetherLinksFollowARenamedFileIsKeptAndAskedByDefault(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("settings.json");
+        Files.writeString(file, "{\"templates\": {\"folder\": \"Modelos\"}}", StandardCharsets.UTF_8);
+        assertEquals(VaultSettings.LinkUpdate.ASK, new VaultSettingsStore(file).get().linkUpdate());
+
+        new VaultSettingsStore(file).set(VaultSettings.defaults().withLinkUpdate(VaultSettings.LinkUpdate.NEVER));
+
+        assertEquals(VaultSettings.LinkUpdate.NEVER, new VaultSettingsStore(file).get().linkUpdate());
+    }
+
     @Test
     void anUnreadableFileIsIgnoredAndReplacedOnTheNextChange(@TempDir Path dir) throws Exception {
         Path file = dir.resolve("settings.json");

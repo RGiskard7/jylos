@@ -32,19 +32,22 @@ public final class LinkIndex {
 
     /** An index with no notes: every link is unresolved. */
     public static final LinkIndex EMPTY = new LinkIndex(new LinkResolver(List.of(), Map.of()), Map.of(), Map.of(),
-            List.of());
+            List.of(), Map.of());
 
     private final LinkResolver resolver;
     private final Map<String, String> pathById;
     private final Map<String, String> idByPath;
     private final List<LinkSuggestion> suggestions;
+    /** Alias to the path of its note. */
+    private final Map<String, String> aliases;
 
     private LinkIndex(LinkResolver resolver, Map<String, String> pathById, Map<String, String> idByPath,
-            List<LinkSuggestion> suggestions) {
+            List<LinkSuggestion> suggestions, Map<String, String> aliases) {
         this.resolver = resolver;
         this.pathById = pathById;
         this.idByPath = idByPath;
         this.suggestions = suggestions;
+        this.aliases = aliases;
     }
 
     /**
@@ -78,7 +81,7 @@ public final class LinkIndex {
             aliasesByPath.put(path, noteAliases);
         }
         return new LinkIndex(new LinkResolver(entries, aliases), Map.copyOf(pathById), Map.copyOf(idByPath),
-                suggestionsFor(aliasesByPath));
+                suggestionsFor(aliasesByPath), Map.copyOf(aliases));
     }
 
     /**
@@ -153,6 +156,14 @@ public final class LinkIndex {
     /** Every note as [[ suggests it while a link is typed (see {@link LinkSuggestion}). */
     public List<LinkSuggestion> suggestions() {
         return suggestions;
+    }
+
+    /**
+     * This vault as it is now, after the files of {@code moves} (old path to new path) moved
+     * there: where links pointed before and point now (see {@link LinkUpdates}).
+     */
+    public LinkUpdates.Vault afterMoves(Map<String, String> moves) {
+        return LinkUpdates.Vault.of(pathById.values(), aliases, moves);
     }
 
     /** The vault path of a note, or null when it is not indexed. */

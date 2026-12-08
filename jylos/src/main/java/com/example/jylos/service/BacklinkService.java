@@ -19,6 +19,7 @@ import com.example.jylos.data.models.Note;
 import com.example.jylos.event.EventBus;
 import com.example.jylos.event.events.NoteEvents;
 import com.example.jylos.util.AttachmentType;
+import com.example.jylos.util.CanvasModel;
 import com.example.jylos.util.WikiLinkResolver;
 
 /**
@@ -162,7 +163,7 @@ public class BacklinkService {
                             o.target()));
                 }
             }
-            LinkOccurrences.links(full.getContent()).stream()
+            linksIn(full).stream()
                     .filter(o -> links.resolveId(o.target(), full.getId()).filter(target.getId()::equals).isPresent())
                     .forEach(points::add);
             if (!points.isEmpty()) {
@@ -220,7 +221,7 @@ public class BacklinkService {
         Map<String, int[]> counts = new LinkedHashMap<>();
         Map<String, String> names = new HashMap<>();
         Map<String, String> ids = new HashMap<>();
-        for (LinkOccurrences.Occurrence o : LinkOccurrences.links(full.getContent())) {
+        for (LinkOccurrences.Occurrence o : linksIn(full)) {
             Optional<String> id = links.resolveId(o.target(), full.getId());
             String key = id.map(i -> "id:" + i).orElse("name:" + o.target().toLowerCase(Locale.ROOT));
             counts.computeIfAbsent(key, k -> new int[1])[0]++;
@@ -341,7 +342,10 @@ public class BacklinkService {
         // pre-index links), derive them in-memory from its content — still no file read.
         List<String> links = note.getLinkTargets();
         if (links == null) {
-            links = WikiLinkResolver.extractRawLinks(note.getContent() == null ? "" : note.getContent());
+            String content = note.getContent() == null ? "" : note.getContent();
+            // A canvas links through its cards (its JSON is not Markdown).
+            links = AttachmentType.fromName(id) == AttachmentType.CANVAS ? CanvasModel.linksOf(content).notes()
+                    : WikiLinkResolver.extractRawLinks(content);
         }
         forward.put(id, new CachedLinks(modified, List.copyOf(links)));
         forwardRevision.incrementAndGet();
@@ -374,6 +378,13 @@ public class BacklinkService {
         }
         removeFromIndex(note.getId());
         ensureIndexed(note);
+    }
+
+    /** The note links of a note's text, or of a canvas's cards. */
+    private static List<LinkOccurrences.Occurrence> linksIn(Note full) {
+        return AttachmentType.fromName(full.getId()) == AttachmentType.CANVAS
+                ? LinkOccurrences.canvasLinks(full.getContent())
+                : LinkOccurrences.links(full.getContent());
     }
 
     private static String safeTitle(Note note) {
