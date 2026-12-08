@@ -339,7 +339,8 @@ public final class Transclusion {
         if (EncryptionService.isEncrypted(content.strip())) {
             return notice("embed-private", display, "private canvas");
         }
-        String svg = CanvasMiniature.toSvg(CanvasModel.parse(content));
+        PreviewContext shownIn = embedding.shownIn();
+        String svg = CanvasMiniature.toSvg(CanvasModel.parse(content), shownIn != null && shownIn.darkTheme());
         if (svg.isEmpty()) {
             return notice("embed-empty", display, "empty canvas");
         }

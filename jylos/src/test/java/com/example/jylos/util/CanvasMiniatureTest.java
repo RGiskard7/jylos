@@ -9,6 +9,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
+import org.jsoup.nodes.Element;
 import org.junit.jupiter.api.Test;
 
 import com.example.jylos.util.CanvasGeometry.Rect;
@@ -77,6 +80,88 @@ class CanvasMiniatureTest {
         assertTrue(svg.contains("Idea &lt;b&gt;") && !svg.contains("<b>"), svg);
         assertTrue(svg.contains("Plan › Goals") && svg.contains("https://example.org"), svg);
         assertTrue(svg.contains("#e93147") && svg.contains("#336699"), svg);
+    }
+
+    /**
+     * A group's background image goes behind it, filling it as its {@code backgroundStyle}
+     * says: {@code cover} (also when it says nothing) fills it and crops, {@code ratio} fits
+     * it whole, {@code repeat} tiles it at its own size. The page puts the image in later.
+     */
+    @Test
+    void aGroupWithABackgroundHasItsImageBehindItFillingItAsItSays() {
+        String svg = CanvasMiniature.toSvg(CanvasModel.parse("""
+                {"nodes":[
+                  {"id":"a","type":"group","x":0,"y":0,"width":300,"height":200,"background":"Imgs/a b.png"},
+                  {"id":"b","type":"group","x":400,"y":0,"width":300,"height":200,"background":"b.jpg","backgroundStyle":"ratio"},
+                  {"id":"c","type":"group","x":0,"y":300,"width":300,"height":200,"background":"c.png","backgroundStyle":"repeat"},
+                  {"id":"d","type":"group","x":400,"y":300,"width":300,"height":200,"background":"d.png","backgroundStyle":"cover"},
+                  {"id":"e","type":"group","x":800,"y":0,"width":100,"height":100,"label":"plain"},
+                  {"id":"t","type":"text","x":20,"y":20,"width":100,"height":50,"text":"in a"}
+                ],"edges":[]}"""));
+        Document page = Jsoup.parseBodyFragment(svg);
+
+        List<String> backgrounds = page.select("foreignObject.canvas-mini-background").stream()
+                .map(box -> {
+                    Element image = box.selectFirst("[data-canvas-background]");
+                    String style = image == null ? "" : image.attr("style");
+                    return box.attr("x") + "," + box.attr("y") + " " + box.attr("width") + "x" + box.attr("height")
+                            + " " + (image == null ? "-" : image.attr("data-canvas-background"))
+                            + " " + property(style, "background-size") + " " + property(style, "background-repeat");
+                })
+                .toList();
+
+        assertEquals(List.of("0,0 300x200 Imgs/a b.png cover no-repeat",
+                "400,0 300x200 b.jpg contain no-repeat",
+                "0,300 300x200 c.png auto repeat",
+                "400,300 300x200 d.png cover no-repeat"), backgrounds);
+        // Behind its group's frame and before every card, so the cards stay on top.
+        assertTrue(svg.indexOf("canvas-mini-background") < svg.indexOf("canvas-mini-group"), svg);
+        assertTrue(svg.lastIndexOf("canvas-mini-background") < svg.indexOf("canvas-mini-card"), svg);
+    }
+
+    /**
+     * The cards are solid, as on the canvas, so their text reads over a group's picture: under
+     * each one goes a box of the page's paper, light or dark as the page is.
+     */
+    @Test
+    void eachCardIsSolidInThePagesOwnPaper() {
+        for (boolean dark : new boolean[] {false, true}) {
+            String svg = CanvasMiniature.toSvg(CanvasModel.parse(DOC), dark);
+            Document page = Jsoup.parseBodyFragment(svg);
+
+            List<String> bases = page.select("rect.canvas-mini-card-base").stream()
+                    .map(r -> r.attr("x") + "," + r.attr("y") + " " + r.attr("fill") + " "
+                            + (r.hasAttr("fill-opacity") ? r.attr("fill-opacity") : "1"))
+                    .toList();
+            String paper = dark ? "#26272d" : "#ffffff";
+            assertEquals(List.of("0,0 " + paper + " 1", "400,0 " + paper + " 1", "0,200 " + paper + " 1",
+                    "400,200 " + paper + " 1"), bases, "dark=" + dark);
+            // Each base right under its card's frame.
+            List<Element> rects = page.select("rect.canvas-mini-card-base, rect.canvas-mini-card");
+            for (int i = 0; i < rects.size(); i += 2) {
+                assertEquals("canvas-mini-card-base", rects.get(i).className(), svg);
+                assertEquals("canvas-mini-card", rects.get(i + 1).className(), svg);
+                assertEquals(rects.get(i).attr("x") + rects.get(i).attr("y"),
+                        rects.get(i + 1).attr("x") + rects.get(i + 1).attr("y"), svg);
+            }
+        }
+        assertEquals(CanvasMiniature.toSvg(CanvasModel.parse(DOC), false), CanvasMiniature.toSvg(CanvasModel.parse(DOC)));
+    }
+
+    @Test
+    void aBackgroundPathCannotBreakOutOfThePicture() {
+        String svg = CanvasMiniature.toSvg(CanvasModel.parse("""
+                {"nodes":[{"id":"a","type":"group","x":0,"y":0,"width":300,"height":200,
+                  "background":"x\\"><script>alert(1)</script>.png"}],"edges":[]}"""));
+
+        assertFalse(svg.contains("<script>"), svg);
+        assertEquals("x\"><script>alert(1)</script>.png",
+                Jsoup.parseBodyFragment(svg).selectFirst("[data-canvas-background]").attr("data-canvas-background"));
+    }
+
+    private static String property(String style, String name) {
+        Matcher m = Pattern.compile("(?:^|;)\\s*" + Pattern.quote(name) + "\\s*:\\s*([^;]+)").matcher(style);
+        return m.find() ? m.group(1).strip() : "?";
     }
 
     @Test

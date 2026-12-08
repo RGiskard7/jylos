@@ -1041,13 +1041,25 @@ public class MarkdownPreview {
     }
 
     /**
+     * Puts the local images of a piece of a page in it, as the reading view does: each
+     * {@code <img src="relative">} becomes a base64 {@code data:} URI resolved against
+     * {@code baseDir} (or found by {@code locator}), and so does the background of each group
+     * of an embedded canvas ({@code data-canvas-background}, a path from the vault's root).
+     * Nothing outside {@code containmentRoot} is read. Live Preview draws its embeds with it.
+     */
+    public static String inlineLocalImages(String bodyHtml, Path baseDir, Path containmentRoot,
+            Function<String, Optional<Path>> locator) {
+        return embedLocalImages(bodyHtml, baseDir, containmentRoot, locator);
+    }
+
+    /**
      * Rewrites local {@code <img src="relative">} references to base64 {@code data:}
      * URIs resolved against {@code baseDir}. Remote ({@code http(s)}), {@code data:}
      * and {@code file:} sources are left untouched.
      */
     private static String embedLocalImages(String bodyHtml, Path baseDir,
             Path containmentRoot, Function<String, Optional<Path>> locator) {
-        if (bodyHtml == null || !bodyHtml.contains("<img")) {
+        if (bodyHtml == null || (!bodyHtml.contains("<img") && !bodyHtml.contains(CANVAS_BACKGROUND))) {
             return bodyHtml;
         }
         try {
@@ -1076,11 +1088,39 @@ public class MarkdownPreview {
                     logger.fine("Could not inline image '" + src + "': " + perImage.getMessage());
                 }
             }
+            changed |= inlineCanvasBackgrounds(doc, containmentRoot != null ? containmentRoot : baseDir,
+                    containmentRoot, locator);
             return changed ? doc.body().html() : bodyHtml;
         } catch (Exception e) {
             logger.warning("Image inlining failed: " + e.getMessage());
             return bodyHtml;
         }
+    }
+
+    /** Marks the background of a group of an embedded canvas, by its path in the vault. */
+    private static final String CANVAS_BACKGROUND = "data-canvas-background";
+
+    /**
+     * The background images of the groups of embedded canvases: each path starts at the
+     * vault's root, as the canvas file writes it (or is found by its name), and only an image
+     * is read. One that cannot be read is left out, and the group keeps its plain fill.
+     */
+    private static boolean inlineCanvasBackgrounds(Document doc, Path vaultRoot, Path containmentRoot,
+            Function<String, Optional<Path>> locator) {
+        boolean changed = false;
+        for (Element box : doc.select("[" + CANVAS_BACKGROUND + "]")) {
+            String path = box.attr(CANVAS_BACKGROUND).trim();
+            if (AttachmentType.fromName(path) != AttachmentType.IMAGE) {
+                continue;
+            }
+            String resolved = resolveImageSource(path.replace("%", "%25"), vaultRoot, containmentRoot, locator);
+            if (resolved.isEmpty() || !resolved.startsWith("data:")) {
+                continue;
+            }
+            box.attr("style", box.attr("style") + ";background-image:url('" + resolved + "')");
+            changed = true;
+        }
+        return changed;
     }
 
     /** {@code ![text|300](x.png)}, {@code ![text|300x100](x.png)}: Obsidian's size after the text. */

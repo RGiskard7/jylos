@@ -21,6 +21,9 @@ public final class CanvasMiniature {
 
     /** Room around the cards, in canvas units. */
     private static final double PADDING = 20;
+    /** The paper of a card in a light page and in a dark one. */
+    private static final String LIGHT_PAPER = "#ffffff";
+    private static final String DARK_PAPER = "#26272d";
     /** Font size of a card's title, in canvas units. */
     private static final double TITLE_SIZE = 16;
 
@@ -120,11 +123,24 @@ public final class CanvasMiniature {
         return new Layout(bounds, groups, cards, lines);
     }
 
-    /** The picture of {@code doc} as SVG, or an empty string when it has no cards. */
+    /** The picture of {@code doc} as SVG for a light page, or an empty string when it has no cards. */
     public static String toSvg(CanvasDoc doc) {
+        return toSvg(doc, false);
+    }
+
+    /**
+     * The picture of {@code doc} as SVG, or an empty string when it has no cards.
+     *
+     * @param dark whether the page it goes in is dark, for the paper of its cards
+     */
+    public static String toSvg(CanvasDoc doc, boolean dark) {
         Layout layout = layout(doc);
         if (!layout.hasCards()) {
             return "";
+        }
+        Map<String, CanvasNode> nodes = new HashMap<>();
+        for (CanvasNode node : doc.nodes()) {
+            nodes.put(node.id(), node);
         }
         Rect b = layout.bounds();
         StringBuilder svg = new StringBuilder("<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"canvas-mini\" viewBox=\"")
@@ -133,6 +149,10 @@ public final class CanvasMiniature {
                 .append("\" preserveAspectRatio=\"xMidYMid meet\" font-family=\"sans-serif\">");
         for (Card group : layout.groups()) {
             Rect r = group.rect();
+            CanvasNode node = nodes.get(group.id());
+            if (node != null && !node.background().isBlank()) {
+                svg.append(background(r, node.background(), node.backgroundStyle()));
+            }
             String stroke = group.color().isEmpty() ? "currentColor" : group.color();
             svg.append("<rect class=\"canvas-mini-group\"").append(box(r))
                     .append(" rx=\"12\" fill=\"").append(stroke).append("\" fill-opacity=\"0.06\" stroke=\"")
@@ -159,9 +179,13 @@ public final class CanvasMiniature {
                 svg.append("\" fill=\"").append(stroke).append("\"/>");
             }
         }
+        String paper = dark ? DARK_PAPER : LIGHT_PAPER;
         for (Card card : layout.cards()) {
             Rect r = card.rect();
             String stroke = card.color().isEmpty() ? "currentColor" : card.color();
+            // Solid, as on the canvas: its text reads over a group's picture.
+            svg.append("<rect class=\"canvas-mini-card-base\"").append(box(r)).append(" rx=\"8\" fill=\"")
+                    .append(paper).append("\"/>");
             svg.append("<rect class=\"canvas-mini-card\"").append(box(r))
                     .append(" rx=\"8\" fill=\"").append(card.color().isEmpty() ? "currentColor" : card.color())
                     .append("\" fill-opacity=\"0.08\" stroke=\"").append(stroke)
@@ -174,6 +198,23 @@ public final class CanvasMiniature {
             }
         }
         return svg.append("</svg>").toString();
+    }
+
+    /**
+     * A group's background image, behind it: {@code cover} (the default) fills the group and
+     * crops, {@code ratio} fits it whole, {@code repeat} tiles it at its own size. It names the
+     * image by its path in the vault ({@code data-canvas-background}); the page that shows the
+     * picture reads the image and puts it in.
+     */
+    private static String background(Rect r, String path, String style) {
+        String fill = switch (style == null ? "" : style) {
+            case "ratio" -> "background-position:center;background-repeat:no-repeat;background-size:contain";
+            case "repeat" -> "background-position:0 0;background-repeat:repeat;background-size:auto";
+            default -> "background-position:center;background-repeat:no-repeat;background-size:cover";
+        };
+        return "<foreignObject class=\"canvas-mini-background\"" + box(r) + ">"
+                + "<div xmlns=\"http://www.w3.org/1999/xhtml\" data-canvas-background=\"" + escape(path)
+                + "\" style=\"width:100%;height:100%;border-radius:12px;" + fill + "\"></div></foreignObject>";
     }
 
     /**

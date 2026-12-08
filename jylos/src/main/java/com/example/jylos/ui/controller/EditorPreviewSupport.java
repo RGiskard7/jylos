@@ -280,7 +280,11 @@ public final class EditorPreviewSupport {
         LinkIndex links = notes != null ? notes.linkIndex() : LinkIndex.EMPTY;
         Transclusion.Result embed = Transclusion.protect("![[" + link + "]]", l -> embedContent(l, source),
                 candidate -> links.exists(candidate, sourceId), new PreviewContext(source, lastDarkTheme));
-        return Transclusion.restore(MarkdownProcessor.markdownToHtml(embed.markdown()), embed.embeds()).strip();
+        String html = Transclusion.restore(MarkdownProcessor.markdownToHtml(embed.markdown()), embed.embeds());
+        // Its images (and the backgrounds of a canvas's groups) are put in the page, as the
+        // reading view does: the editor's page cannot read the vault's files.
+        return MarkdownPreview.inlineLocalImages(html, baseDir(source), imageContainmentRoot(),
+                imageLocator(notes, sourceId)).strip();
     }
 
     /** The Markdown of an embedded note: its link as written, resolved by path from {@code source}. */
