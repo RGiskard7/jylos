@@ -12,7 +12,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.TreeSet;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -49,6 +48,7 @@ import com.example.jylos.util.AttachmentType;
 import com.example.jylos.util.CanvasModel;
 import com.example.jylos.util.MarkdownPreview;
 import com.example.jylos.util.SystemBrowser;
+import com.example.jylos.workspace.CanvasViewStore;
 
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectProperty;
@@ -181,6 +181,8 @@ public class EditorController implements PreviewEnhancerRegistry {
     private boolean propertiesInserted;
     private CanvasView currentCanvasView;
     private Path currentCanvasPath;
+    /** Where each canvas was being looked at, to open it there again; {@code null} keeps nothing. */
+    private CanvasViewStore canvasViews;
     private DocumentFingerprint currentCanvasFingerprint;
     private AttachmentType currentAttachmentType = AttachmentType.MARKDOWN;
 
@@ -608,6 +610,11 @@ public class EditorController implements PreviewEnhancerRegistry {
         titleRow.setPathRevealAction(action);
     }
 
+    /** Where each canvas was being looked at: a canvas opens there, and keeps it as it is moved. */
+    public void setCanvasViewStore(CanvasViewStore store) {
+        this.canvasViews = store;
+    }
+
     /** The format bar under the editor, shown or folded (Preferences, its arrow, the palette). */
     FormatToolbarSupport formatToolbar() {
         return formatToolbar;
@@ -880,12 +887,14 @@ public class EditorController implements PreviewEnhancerRegistry {
                     refs::canonical,
                     refs::refOfNote,
                     this::noteTitles,
-                    memoizedCanvasReferenceSuggestions(refs),
+                    refs.memoizedSuggestions(this::noteTitles),
                     this::persistCurrentCanvas,
                     this::markCanvasModified,
                     this::safeI18n);
             CanvasNoteSupport.attach(currentCanvasView, path, noteService, refs, canvasId,
                     this::publishCreated, name -> reportStatus(safeI18n("canvas.convert_to_note_failed")));
+            CanvasView view = currentCanvasView;
+            CanvasViewSupport.keep(canvasViews, view, () -> currentCanvasView == view ? currentCanvasPath : path);
             currentCanvasFingerprint = fingerprint(path);
             return currentCanvasView;
         } catch (Exception e) {
@@ -911,19 +920,6 @@ public class EditorController implements PreviewEnhancerRegistry {
             }
         }
         return Files.readString(path);
-    }
-
-    private Supplier<List<String>> memoizedCanvasReferenceSuggestions(CanvasReferences refs) {
-        AtomicReference<List<String>> cache = new AtomicReference<>();
-        return () -> {
-            List<String> cached = cache.get();
-            if (cached != null) {
-                return cached;
-            }
-            List<String> loaded = refs.suggestions(noteTitles());
-            cache.compareAndSet(null, loaded);
-            return cache.get();
-        };
     }
 
     /** Persists the current canvas through the same note update path used for title renames. */

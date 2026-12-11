@@ -44,7 +44,9 @@ import com.example.jylos.util.CanvasModel.CanvasEdge;
 import com.example.jylos.util.CanvasModel.CanvasNode;
 import com.example.jylos.util.SystemBrowser;
 import com.example.jylos.util.Transclusion;
+import com.example.jylos.workspace.CanvasViewStore.View;
 
+import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.concurrent.Task;
 import javafx.event.ActionEvent;
@@ -117,6 +119,7 @@ import javafx.stage.FileChooser;
 import javafx.stage.Popup;
 import javafx.scene.transform.Scale;
 import javafx.scene.transform.Translate;
+import javafx.util.Duration;
 
 /**
  * Viewer/editor for an Obsidian-compatible JSON Canvas ({@code .canvas}). Lays the
@@ -202,6 +205,13 @@ public final class CanvasView extends BorderPane {
     private double pressY;
     private double dragAnchorY;
     private boolean fitted = false;
+    /** The view to open in instead of the whole canvas fitted, until the canvas is laid out. */
+    private View pendingView;
+    /** Whether the canvas is being placed where it opens (not moved by the user). */
+    private boolean placing;
+    /** Told where the canvas is looked at once the user stops moving it. */
+    private Consumer<View> onViewChanged;
+    private final PauseTransition viewSettles = new PauseTransition(Duration.millis(300));
     private boolean dirty = false;
     private final List<String> historySnapshots = new ArrayList<>();
     private String lastSavedSnapshot;
@@ -278,6 +288,14 @@ public final class CanvasView extends BorderPane {
         viewport.setClip(buildClip());
         viewport.widthProperty().addListener((o, a, b) -> fitToContentOnce());
         viewport.heightProperty().addListener((o, a, b) -> fitToContentOnce());
+        panTransform.xProperty().addListener((o, a, b) -> viewMoved());
+        panTransform.yProperty().addListener((o, a, b) -> viewMoved());
+        scaleTransform.xProperty().addListener((o, a, b) -> viewMoved());
+        viewSettles.setOnFinished(e -> {
+            if (onViewChanged != null) {
+                onViewChanged.accept(currentView());
+            }
+        });
         initResizeHandles();
         buildWorld();
         installPanZoom();
@@ -935,6 +953,61 @@ public final class CanvasView extends BorderPane {
         alert.setHeaderText(null);
         alert.setContentText(text);
         UiDialogs.show(alert);
+    }
+
+    /**
+     * Shows the canvas as {@code view}: at once if it is open, or where it opens instead of the
+     * whole canvas fitted. The zoom is brought within the canvas's; a view that cannot be shown
+     * is ignored. Not a change to tell ({@link #setOnViewChanged}): it is where it was left.
+     */
+    public void showView(View view) {
+        if (view == null || !view.isShowable()) {
+            return;
+        }
+        View within = new View(view.x(), view.y(), clamp(view.zoom(), MIN_SCALE, MAX_SCALE));
+        if (viewport.getWidth() <= 0 || viewport.getHeight() <= 0) {
+            pendingView = within;
+            return;
+        }
+        placing = true;
+        try {
+            pendingView = null;
+            fitted = true;
+            apply(within);
+        } finally {
+            placing = false;
+        }
+    }
+
+    /** Where the canvas is looked at: the point at the centre of the view, and the zoom. */
+    public View currentView() {
+        if (pendingView != null) {
+            return pendingView;
+        }
+        double[] centre = viewCenterWorld();
+        return new View(centre[0], centre[1], scaleTransform.getX());
+    }
+
+    /**
+     * Tells {@code listener} where the canvas is looked at each time the user stops moving or
+     * zooming it, once for a whole move; {@code null} for no one.
+     */
+    public void setOnViewChanged(Consumer<View> listener) {
+        this.onViewChanged = listener;
+    }
+
+    private void viewMoved() {
+        if (!placing && fitted && onViewChanged != null) {
+            viewSettles.playFromStart();
+        }
+    }
+
+    private void apply(View view) {
+        double s = view.zoom();
+        scaleTransform.setX(s);
+        scaleTransform.setY(s);
+        panTransform.setX(viewport.getWidth() / 2 - view.x() * s);
+        panTransform.setY(viewport.getHeight() / 2 - view.y() * s);
     }
 
     /** Brings the card {@code id} into view, as large as fits (Jump to group). */
@@ -2931,9 +3004,23 @@ public final class CanvasView extends BorderPane {
         panTransform.setY(screenY - wy * newScale);
     }
 
+    /** Places the canvas the first time it has a size: where it was left, or fitted. */
     private void fitToContentOnce() {
-        if (!fitted) {
-            fit();
+        if (fitted || viewport.getWidth() <= 0 || viewport.getHeight() <= 0) {
+            return;
+        }
+        placing = true;
+        try {
+            if (pendingView != null) {
+                View view = pendingView;
+                pendingView = null;
+                fitted = true;
+                apply(view);
+            } else {
+                fit();
+            }
+        } finally {
+            placing = false;
         }
     }
 

@@ -8,6 +8,7 @@
 
   Cada enlace conserva su forma: nombre, ruta o ruta relativa, con `.md` solo si lo llevaba, y con su sección, su texto y su `!`. Solo cambian los enlaces que dejarían de llegar a su archivo; los de dentro de código no se tocan. El ajuste está en **Preferencias › Bóveda › Al renombrar o mover un archivo** (*Preguntar cada vez*, *Siempre* o *Nunca*). Solo en bóvedas de carpeta; los cambios hechos fuera de Jylos y los de `rename_note` y `move_note` del servidor MCP no actualizan los enlaces.
 - **Lienzos en los enlaces entrantes y el grafo:** un lienzo con una tarjeta de una nota, o con una tarjeta de texto que la enlaza, aparece en sus enlaces entrantes, con una línea por tarjeta, y en el grafo unido a ella. Antes los lienzos no contaban como origen de ningún enlace.
+- **Lienzos:** un lienzo se abre donde se dejó, con el mismo zoom: al volver a él después de abrir otro lienzo y también al volver a abrir la app. Antes volvía a encajar todas sus tarjetas en la vista. Se guarda en los datos de Jylos de este ordenador, no en el archivo `.canvas`, y sigue al lienzo si se renombra o se mueve, él o su carpeta, desde Jylos.
 - **Corregido:** en la vista previa en vivo, las imágenes de una nota incrustada (`![[Otra nota]]`) no se veían; ahora se ven, ajustadas al ancho, como en la vista de lectura.
 - **Corregido:** después de renombrar una carpeta, la lista de todas las notas de la bóveda seguía con su nombre anterior, y sus notas faltaban hasta volver a cargarla. Mover una carpeta ya lo hacía bien.
 

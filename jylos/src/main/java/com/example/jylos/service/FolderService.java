@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
@@ -46,8 +47,8 @@ public class FolderService {
     private final FolderColorStore colors;
     /** The vault's settings, which name folders by path; {@code null} where they are not kept. */
     private final VaultSettingsStore settings;
-    /** Hears where a folder renamed or moved was and is; {@code null} for nobody. */
-    private volatile BiConsumer<String, String> folderMoved;
+    /** Hear where a folder renamed or moved was and is. */
+    private final List<BiConsumer<String, String>> folderMoved = new CopyOnWriteArrayList<>();
 
     /**
      * Creates a new FolderService with the required DAOs.
@@ -430,15 +431,20 @@ public class FolderService {
 
     /**
      * Tells {@code listener} where each folder renamed or moved here was and where it is now,
-     * by its path in the vault ({@code Notas}, {@code Archivo/Notas}); {@code null} for none.
+     * by its path in the vault ({@code Notas}, {@code Archivo/Notas}), until the returned
+     * action is run.
      */
-    public void setFolderMovedListener(BiConsumer<String, String> listener) {
-        this.folderMoved = listener;
+    public Runnable addFolderMovedListener(BiConsumer<String, String> listener) {
+        if (listener == null) {
+            return () -> { };
+        }
+        folderMoved.add(listener);
+        return () -> folderMoved.remove(listener);
     }
 
     /** The path of the folder {@code folderId} in the vault, when someone follows folders. */
     private String pathOf(String folderId) {
-        return settings != null || folderMoved != null
+        return settings != null || !folderMoved.isEmpty()
                 ? FolderPaths.of(folderDAO, noteDAO.storageRoot().isPresent(), folderId) : "";
     }
 
@@ -457,8 +463,7 @@ public class FolderService {
         if (settings != null) {
             settings.movePath(previousPath, now);
         }
-        BiConsumer<String, String> listener = folderMoved;
-        if (listener != null) {
+        for (BiConsumer<String, String> listener : folderMoved) {
             listener.accept(previousPath, now);
         }
     }

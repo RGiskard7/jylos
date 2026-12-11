@@ -139,14 +139,10 @@ final class LinkUpdateSupport {
                 support.noteMoved(event.getPreviousNoteId(), note.getId());
             }
         });
-        if (folders != null) {
-            folders.setFolderMovedListener(support::folderMoved);
-        }
+        Runnable unfollow = folders != null ? folders.addFolderMovedListener(support::folderMoved) : () -> { };
         support.stopping = () -> {
             saved.cancel();
-            if (folders != null) {
-                folders.setFolderMovedListener(null);
-            }
+            unfollow.run();
             worker.shutdownNow();
         };
         return support;

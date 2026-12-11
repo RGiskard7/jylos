@@ -111,7 +111,7 @@ class LinkUpdateSupportTest {
     void aRenamedFolderTakesTheLinksToTheNotesInIt() throws Exception {
         FolderService folders = new FolderService(new FolderDAOFileSystem(vault.toString()),
                 new NoteDAOFileSystem(vault.toString()), null, null);
-        folders.setFolderMovedListener(support::folderMoved);
+        folders.addFolderMovedListener(support::folderMoved);
         folders.renameFolder(new FolderDAOFileSystem(vault.toString()).getFolderById("Notes"), "Apuntes");
         notes = new NoteService(new NoteDAOFileSystem(vault.toString()), new FolderDAOFileSystem(vault.toString()));
         support = new LinkUpdateSupport(new LinkUpdateService(notes), notes, settings::get, settings::set,

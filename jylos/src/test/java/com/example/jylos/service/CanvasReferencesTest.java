@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.function.Supplier;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -63,6 +64,26 @@ class CanvasReferencesTest {
         assertTrue(suggestions.contains("Mapas/foto.png"), suggestions.toString());
         assertTrue(suggestions.stream().noneMatch(s -> s.contains("borrada")), "not the trash: " + suggestions);
         assertTrue(suggestions.stream().noneMatch(s -> s.endsWith(".md")), "notes come as titles: " + suggestions);
+    }
+
+    @Test
+    void theSuggestionsOfAnOpenCanvasAreLookedUpOnceAndThenKept(@TempDir Path vault) throws Exception {
+        CanvasReferences refs = references(vault);
+        Files.write(vault.resolve("Mapas/foto.png"), new byte[] {1});
+        int[] asked = {0};
+        Supplier<List<String>> suggestions = refs.memoizedSuggestions(() -> {
+            asked[0]++;
+            return List.of("Reunión");
+        });
+
+        List<String> first = suggestions.get();
+        Files.write(vault.resolve("Mapas/otra.png"), new byte[] {1});
+        List<String> second = suggestions.get();
+
+        assertEquals(refs.suggestions(List.of("Reunión")).size() - 1, first.size(), "without the new image");
+        assertEquals(List.of(true, true, false, 1), List.of(first.contains("Reunión"),
+                first.contains("Mapas/foto.png"), second.contains("Mapas/otra.png"), asked[0]));
+        assertEquals(first, second);
     }
 
     @Test

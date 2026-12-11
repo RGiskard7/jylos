@@ -309,6 +309,8 @@ public class MainController {
     private final VaultWatchSupport vaultWatch = new VaultWatchSupport();
     /** Links follow the files and folders renamed or moved in the app; null without a folder vault. */
     private LinkUpdateSupport linkUpdates;
+    /** Where each canvas was being looked at, kept between runs, following renamed canvases. */
+    private final CanvasViewSupport canvasViews = new CanvasViewSupport();
     private final StartupSupport startupSupport = new StartupSupport();
     private volatile List<Note> quickSwitcherNotesCache = List.of();
     private volatile long activeBackendSessionGeneration = 0L;
@@ -451,6 +453,7 @@ public class MainController {
             folderService = new FolderService(folderDAO, noteDAO, factory.getFolderColorStore(), vaultSettings);
             linkUpdates = LinkUpdateSupport.start(noteService, folderService, vaultSettings, EventBus.getInstance(),
                     this::getString, this::updateStatus, this::getMainWindow);
+            canvasViews.follow(noteService, folderService, EventBus.getInstance());
             tagService = new TagService(tagDAO, noteDAO);
             noteOperations = new NoteOperations(noteService, folderService);
             eventBus = EventBus.getInstance();
@@ -551,6 +554,7 @@ public class MainController {
                     // written in, and scrolls to its heading or block when it names one.
                     this::openLink, this::loadNotesForTag, editorHooks);
             editorController.viewModeProperty().addListener((obs, old, mode) -> refreshEditorIndicators());
+            editorController.setCanvasViewStore(canvasViews.store());
             if (editorTabs == null) {
                 editorController.initializeTagsBarCollapsed();
                 editorTabs = new EditorTabs(
@@ -762,6 +766,7 @@ public class MainController {
 
     private void disposeCurrentBackendSession() {
         LinkUpdateSupport.stop(linkUpdates);
+        canvasViews.stop();
         vaultWatch.endSession(noteDAO);
         if (noteDAO != null) {
             noteDAO.setOnContentLoaded(null);
@@ -1308,23 +1313,12 @@ public class MainController {
      */
     private void setupSplitPanePersistence() {
         Platform.runLater(() -> {
-            persistDivider(mainSplitPane, UiPreferencesStore.SPLIT_MAIN_KEY,
+            UiLayout.persistDivider(prefs, mainSplitPane, UiPreferencesStore.SPLIT_MAIN_KEY,
                     UiPreferencesStore.DEFAULT_SPLIT_MAIN);
-            persistDivider(contentSplitPane, UiPreferencesStore.SPLIT_CONTENT_KEY,
+            UiLayout.persistDivider(prefs, contentSplitPane, UiPreferencesStore.SPLIT_CONTENT_KEY,
                     UiPreferencesStore.DEFAULT_SPLIT_CONTENT);
             uiLayout.showNavigationPanels();
         });
-    }
-
-    /** Restores a divider position from preferences and registers a listener to persist future drag changes. */
-    private void persistDivider(SplitPane splitPane, String key, double defaultPos) {
-        if (splitPane == null || splitPane.getDividers().isEmpty()) {
-            return;
-        }
-        double saved = prefs.getDouble(key, defaultPos);
-        splitPane.setDividerPositions(saved);
-        splitPane.getDividers().get(0).positionProperty().addListener(
-                (obs, oldV, newV) -> prefs.putDouble(key, newV.doubleValue()));
     }
 
     private void bindToolbarSearchFieldDebounced() {

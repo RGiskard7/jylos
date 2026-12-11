@@ -62,7 +62,7 @@ class VaultSettingsFollowFoldersTest {
         FolderDAOFileSystem folderDAO = new FolderDAOFileSystem(vault.toString());
         FolderService folders = new FolderService(folderDAO, new NoteDAOFileSystem(vault.toString()), null, null);
         List<String> heard = new ArrayList<>();
-        folders.setFolderMovedListener((from, to) -> heard.add(from + " -> " + to));
+        folders.addFolderMovedListener((from, to) -> heard.add(from + " -> " + to));
 
         folders.renameFolder(folderDAO.getFolderById("Notas"), "Apuntes");
         folders.moveFolderToFolder(folderDAO.getFolderById("Apuntes"), folderDAO.getFolderById("Archivo"));

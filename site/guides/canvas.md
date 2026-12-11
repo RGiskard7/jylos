@@ -14,6 +14,7 @@ The Canvas editor opens and edits Obsidian-compatible `.canvas` files on an infi
 
 - **Pan:** mouse wheel or two fingers on the trackpad (horizontally with Shift). Also by dragging the background with the middle button, or with the left one while holding Space.
 - **Zoom:** Cmd/Ctrl + wheel, pinch on the trackpad, or the toolbar buttons.
+- **Where it was left:** a canvas opens where it was last looked at, with the same zoom, also after restarting the app; one opened for the first time fits all its cards in view. This is kept on this computer, not in the `.canvas` file.
 - **Select:** click a card; Shift+click or Cmd/Ctrl+click adds or removes cards; dragging on the background draws a box that selects the cards it touches; Cmd/Ctrl+A selects them all.
 - **Move:** drag a selected card and the whole selection moves. Cards snap to the grid and line up with the edges and centres of the others; both are switched on or off from the settings button in the toolbar and are remembered.
 - **Copy, cut and paste:** Cmd/Ctrl+C, X and V, with the edges between the copied cards. They can be pasted into another canvas.
