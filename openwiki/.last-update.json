@@ -1,7 +1,7 @@
 {
-  "updatedAt": "2026-12-01T14:54:00.000Z",
+  "updatedAt": "2026-12-11T23:23:00.000Z",
   "command": "update",
-  "gitHead": "180cdeeb63b1edfce465871d41b70651eb401ca4",
+  "gitHead": "b98c657e75bebc924eecf9fcfdf3411ecec014f9",
   "model": "deepseek/deepseek-v4-flash",
   "noop": true,
   "reason": "Only .github/workflows/openwiki-update.yml changed, which is CI/ops configuration not documented in the wiki. All existing wiki pages remain accurate."
