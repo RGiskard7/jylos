@@ -22,6 +22,7 @@ El editor Canvas abre y edita ficheros `.canvas` compatibles con Obsidian sobre 
 - **Redimensionar:** arrastra cualquier lado o esquina de la tarjeta seleccionada.
 - **Deshacer y rehacer:** Cmd/Ctrl+Z y Cmd/Ctrl+Mayús+Z.
 - **Borrar:** Supr o Retroceso borra la selección.
+- **Traer al frente y enviar al fondo:** el menú de una tarjeta la pone encima o debajo de las que se le superponen. Los grupos se dibujan siempre debajo de las demás tarjetas, así que un grupo pasa encima o debajo de los otros grupos. El orden se guarda en el archivo `.canvas`, en el orden de sus tarjetas.
 - **Convertir en nota:** el menú de una tarjeta de texto tiene **Convertir en nota**. Crea una nota con su texto junto al lienzo, con el nombre que elijas (propone la primera línea), y la tarjeta pasa a mostrar esa nota sin moverse ni perder sus conexiones.
 - **Exportar como imagen:** el botón **Más** (⋯) de la barra guarda el lienzo como PNG. Antes pregunta:
   - **Todo el lienzo** o **Lo que se ve**;

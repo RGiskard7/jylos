@@ -464,6 +464,43 @@ public final class CanvasModel {
             root.add("edges", filtered(root.getAsJsonArray("edges"), o -> !id.equals(str(o, "id"))));
         }
 
+        /**
+         * Puts the cards {@code ids} over the others: last in the file, in the order they had.
+         * Each card moves whole; whether anything changed.
+         */
+        public boolean bringToFront(Collection<String> ids) {
+            return restack(ids, true);
+        }
+
+        /**
+         * Puts the cards {@code ids} under the others: first in the file, in the order they had.
+         * Each card moves whole; whether anything changed.
+         */
+        public boolean sendToBack(Collection<String> ids) {
+            return restack(ids, false);
+        }
+
+        private boolean restack(Collection<String> ids, boolean toFront) {
+            if (ids == null || ids.isEmpty() || !root.has("nodes") || !root.get("nodes").isJsonArray()) {
+                return false;
+            }
+            JsonArray nodes = root.getAsJsonArray("nodes");
+            JsonArray moving = new JsonArray();
+            JsonArray staying = new JsonArray();
+            for (JsonElement el : nodes) {
+                boolean picked = el.isJsonObject() && ids.contains(str(el.getAsJsonObject(), "id"));
+                (picked ? moving : staying).add(el);
+            }
+            JsonArray restacked = new JsonArray();
+            restacked.addAll(toFront ? staying : moving);
+            restacked.addAll(toFront ? moving : staying);
+            if (restacked.equals(nodes)) {
+                return false;
+            }
+            root.add("nodes", restacked);
+            return true;
+        }
+
         /** Removes a node and every edge attached to it. */
         public void removeNode(String id) {
             if (id == null) {

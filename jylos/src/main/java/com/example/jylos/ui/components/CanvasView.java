@@ -20,6 +20,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiFunction;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -803,6 +804,16 @@ public final class CanvasView extends BorderPane {
             Bounds seen = world.sceneToLocal(viewport.localToScene(viewport.getLayoutBounds()));
             return new Rectangle2D(seen.getMinX(), seen.getMinY(), seen.getWidth(), seen.getHeight());
         }
+        Rectangle2D cards = cardsArea(nodes);
+        return new Rectangle2D(cards.getMinX() - EXPORT_PADDING, cards.getMinY() - EXPORT_PADDING,
+                cards.getWidth() + 2 * EXPORT_PADDING, cards.getHeight() + 2 * EXPORT_PADDING);
+    }
+
+    /**
+     * The smallest rectangle holding every card of {@code nodes} (not empty), in canvas
+     * coordinates, which may be negative.
+     */
+    private Rectangle2D cardsArea(List<CanvasNode> nodes) {
         double minX = Double.POSITIVE_INFINITY;
         double minY = Double.POSITIVE_INFINITY;
         double maxX = Double.NEGATIVE_INFINITY;
@@ -816,8 +827,7 @@ public final class CanvasView extends BorderPane {
             maxX = Math.max(maxX, n.x() + w);
             maxY = Math.max(maxY, n.y() + h);
         }
-        return new Rectangle2D(minX - EXPORT_PADDING, minY - EXPORT_PADDING,
-                maxX - minX + 2 * EXPORT_PADDING, maxY - minY + 2 * EXPORT_PADDING);
+        return new Rectangle2D(minX, minY, maxX - minX, maxY - minY);
     }
 
     /** How large the picture {@code options} ask for comes out. */
@@ -1027,6 +1037,42 @@ public final class CanvasView extends BorderPane {
         panTransform.setX((viewport.getWidth() - w * s) / 2.0 - box.getLayoutX() * s);
         panTransform.setY((viewport.getHeight() - h * s) / 2.0 - box.getLayoutY() * s);
         refreshEdges();
+    }
+
+    /** Puts the card over the others; off when it already is over those of its layer. */
+    private MenuItem toFrontItem(String id) {
+        List<String> layer = sameLayer(id);
+        return restackItem("canvas.bring_to_front", "Bring to front", layer.get(layer.size() - 1).equals(id),
+                () -> document.bringToFront(List.of(id)));
+    }
+
+    /** Puts the card under the others; off when it already is under those of its layer. */
+    private MenuItem toBackItem(String id) {
+        return restackItem("canvas.send_to_back", "Send to back", sameLayer(id).get(0).equals(id),
+                () -> document.sendToBack(List.of(id)));
+    }
+
+    /**
+     * The cards drawn in the same layer as {@code id}, bottom first: the groups, which are all
+     * drawn under the other cards, or the other cards.
+     */
+    private List<String> sameLayer(String id) {
+        List<CanvasNode> nodes = document.nodes();
+        boolean group = nodes.stream().anyMatch(n -> n.id().equals(id) && "group".equals(n.type()));
+        return nodes.stream().filter(n -> "group".equals(n.type()) == group).map(CanvasNode::id).toList();
+    }
+
+    private MenuItem restackItem(String key, String fallback, boolean already, BooleanSupplier restack) {
+        MenuItem item = new MenuItem(tr(key, fallback));
+        item.setUserData(key);
+        item.setDisable(already);
+        item.setOnAction(e -> {
+            if (restack.getAsBoolean()) {
+                markDirty();
+                rebuild();
+            }
+        });
+        return item;
     }
 
     private MenuItem convertToNoteItem(String id) {
@@ -1906,9 +1952,12 @@ public final class CanvasView extends BorderPane {
             ContextMenu menu = elementMenu(
                     c -> { document.setNodeColor(id, c); markDirty(); rebuild(); },
                     () -> { document.removeNode(id); markDirty(); rebuild(); },
-                    isGroup ? new MenuItem[] {alignSubmenu(id)}
-                            : "text".equals(node.type()) ? new MenuItem[] {convertToNoteItem(id)}
-                            : new MenuItem[0]);
+                    isGroup ? new MenuItem[] {alignSubmenu(id), new SeparatorMenuItem(), toFrontItem(id),
+                        toBackItem(id)}
+                            : "text".equals(node.type())
+                                    ? new MenuItem[] {convertToNoteItem(id), new SeparatorMenuItem(), toFrontItem(id),
+                                        toBackItem(id)}
+                                    : new MenuItem[] {toFrontItem(id), toBackItem(id)});
             showMenu(menu, box, e.getScreenX(), e.getScreenY());
             e.consume();
         });
@@ -3030,12 +3079,19 @@ public final class CanvasView extends BorderPane {
         fit();
     }
 
-    /** Centres and scales the canvas to fit the viewport. */
+    /**
+     * Centres and scales the canvas to fit the viewport: every card, also those at negative
+     * coordinates (the world pane's own bounds start at 0,0 and leave them out).
+     */
     private void fit() {
         if (viewport.getWidth() <= 0 || viewport.getHeight() <= 0) {
             return;
         }
-        Bounds b = world.getLayoutBounds();
+        List<CanvasNode> nodes = document.nodes();
+        if (nodes.isEmpty()) {
+            return;
+        }
+        Rectangle2D b = cardsArea(nodes);
         if (b.getWidth() <= 0 || b.getHeight() <= 0) {
             return;
         }

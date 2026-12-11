@@ -22,6 +22,7 @@ The Canvas editor opens and edits Obsidian-compatible `.canvas` files on an infi
 - **Resize:** drag any side or corner of the selected card.
 - **Undo and redo:** Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z.
 - **Delete:** Delete or Backspace deletes the selection.
+- **Bring to front and send to back:** a card's menu puts it over or under the cards it overlaps. Groups are always drawn under the other cards, so a group goes over or under the other groups. The order is kept in the `.canvas` file, the order of its cards.
 - **Convert to note:** a text card's menu has **Convert to note**. It creates a note with the card's text next to the canvas, under the name you choose (its first line is proposed), and the card then shows that note, keeping its place and connections.
 - **Export as image:** the **More** button (⋯) in the toolbar saves the canvas as a PNG. First it asks:
   - **The whole canvas** or **What is in view**;

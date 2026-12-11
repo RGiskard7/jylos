@@ -479,4 +479,54 @@ class CanvasModelTest {
             assertEquals(List.of(), links.files(), String.valueOf(json));
         }
     }
+
+    /** a, b, c, d in this order (each with a field of its own), and an edge a -> d. */
+    private static final String STACK = """
+            {"nodes":[
+              {"id":"a","type":"text","x":0,"y":0,"width":10,"height":10,"text":"A","color":"1"},
+              {"id":"b","type":"text","x":0,"y":0,"width":10,"height":10,"text":"B"},
+              {"id":"c","type":"group","x":0,"y":0,"width":10,"height":10,"label":"C","extra":{"k":1}},
+              {"id":"d","type":"file","x":0,"y":0,"width":10,"height":10,"file":"D.md"}
+            ],"edges":[{"id":"ad","fromNode":"a","toNode":"d"}]}""";
+
+    private static List<String> order(CanvasModel.Document doc) {
+        return doc.nodes().stream().map(CanvasNode::id).toList();
+    }
+
+    @Test
+    void bringingCardsToTheFrontPutsThemLastInTheFileInTheirOrder() {
+        CanvasModel.Document doc = CanvasModel.Document.parse(STACK);
+        String before = doc.toJson();
+
+        boolean moved = doc.bringToFront(List.of("c", "a"));
+
+        assertEquals(List.of(true, List.of("b", "d", "a", "c")), List.of(moved, order(doc)));
+        // Each card moves whole, with every field, and the edges stay as they were.
+        assertEquals(CanvasModel.Document.parse(before).toJson().length(), doc.toJson().length());
+        assertTrue(doc.toJson().replaceAll("\\s", "").contains("\"label\":\"C\",\"extra\":{\"k\":1}"),
+                doc.toJson());
+        assertEquals(List.of("ad"), doc.edges().stream().map(CanvasModel.CanvasEdge::id).toList());
+    }
+
+    @Test
+    void sendingCardsToTheBackPutsThemFirstInTheFileInTheirOrder() {
+        CanvasModel.Document doc = CanvasModel.Document.parse(STACK);
+
+        boolean moved = doc.sendToBack(List.of("d", "b"));
+
+        assertEquals(List.of(true, List.of("b", "d", "a", "c")), List.of(moved, order(doc)));
+    }
+
+    @Test
+    void cardsAlreadyThereOrUnknownChangeNothing() {
+        CanvasModel.Document doc = CanvasModel.Document.parse(STACK);
+        String before = doc.toJson();
+
+        List<Boolean> moved = List.of(doc.bringToFront(List.of("d")), doc.sendToBack(List.of("a")),
+                doc.bringToFront(List.of("c", "d")), doc.sendToBack(List.of("a", "b")),
+                doc.bringToFront(List.of("zz")), doc.sendToBack(List.of()));
+
+        assertEquals(List.of(false, false, false, false, false, false), moved);
+        assertEquals(before, doc.toJson());
+    }
 }

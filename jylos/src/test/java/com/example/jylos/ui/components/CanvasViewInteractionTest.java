@@ -293,6 +293,77 @@ class CanvasViewInteractionTest {
         assertEquals(List.of(true, true), seen);
     }
 
+    @Test
+    void aCardsMenuBringsItToTheFrontOrSendsItToTheBackAndItCanBeUndone() throws Exception {
+        assumeFx();
+        String doc = """
+                {"nodes":[
+                  {"id":"g1","type":"group","x":-50,"y":-50,"width":400,"height":300,"label":"G1"},
+                  {"id":"g2","type":"group","x":-40,"y":-40,"width":400,"height":300,"label":"G2"},
+                  {"id":"a","type":"text","x":0,"y":0,"width":200,"height":100,"text":"A"},
+                  {"id":"b","type":"text","x":100,"y":50,"width":200,"height":100,"text":"B"}
+                ],"edges":[]}""";
+        List<Object> seen = onFx(() -> {
+            Fixture f = new Fixture(doc);
+            f.show();
+            List<Object> out = new ArrayList<>();
+            f.cardMenu("a");
+            out.add(f.openMenuItem("canvas.bring_to_front").isDisable() + "/"
+                    + f.openMenuItem("canvas.send_to_back").isDisable());
+            f.openMenuItem("canvas.bring_to_front").fire();
+            out.add(f.ids());
+            out.add(f.drawnAbove("a", "b"));
+            out.add(f.view.hasUnsavedChanges());
+            f.cardMenu("a");
+            out.add(f.openMenuItem("canvas.bring_to_front").isDisable() + "/"
+                    + f.openMenuItem("canvas.send_to_back").isDisable());
+            f.closeMenus();
+            f.key(KeyCode.Z, true);
+            out.add(f.ids());
+            out.add(f.drawnAbove("a", "b"));
+            f.cardMenu("g2");
+            f.openMenuItem("canvas.send_to_back").fire();
+            out.add(f.ids());
+            out.add(f.drawnAbove("g1", "g2"));
+            f.close();
+            return out;
+        });
+        assertEquals(List.of("false/true", List.of("g1", "g2", "b", "a"), true, true, "true/false",
+                List.of("g1", "g2", "a", "b"), false, List.of("g2", "g1", "a", "b"), true), seen);
+    }
+
+    @Test
+    void fittingBringsInTheCardsAtNegativeCoordinatesTooCentred() throws Exception {
+        assumeFx();
+        // As a canvas made elsewhere often is: a group starting left of and above the origin.
+        // Taller than wide for the view, so it fits by its height and centring sideways matters.
+        String doc = """
+                {"nodes":[
+                  {"id":"g","type":"group","x":-40,"y":-60,"width":1000,"height":1400,"label":"Proyecto"},
+                  {"id":"a","type":"text","x":0,"y":0,"width":380,"height":220,"text":"A"},
+                  {"id":"b","type":"text","x":560,"y":40,"width":360,"height":200,"text":"B"}
+                ],"edges":[]}""";
+        List<Object> seen = onFx(() -> {
+            Fixture f = new Fixture(doc);
+            f.show();
+            List<Object> out = new ArrayList<>(inViewAndCentred(f));
+            f.scroll(0, -400, false);
+            f.shiftOnly(KeyCode.DIGIT1, "!");
+            out.addAll(inViewAndCentred(f));
+            f.close();
+            return out;
+        });
+        assertEquals(List.of(true, true, true, true), seen, "[all in view, centred] on opening and after Shift+1");
+    }
+
+    /** Whether every card is in view, and the group as far from the left side as from the right. */
+    private static List<Boolean> inViewAndCentred(Fixture f) {
+        Bounds seenArea = f.viewport.localToScene(f.viewport.getLayoutBounds());
+        Bounds group = f.boxInScene("g");
+        return List.of(f.ids().stream().map(f::boxInScene).allMatch(seenArea::contains),
+                Math.abs((group.getMinX() - seenArea.getMinX()) - (seenArea.getMaxX() - group.getMaxX())) < 1);
+    }
+
     private static View rounded(View view) {
         return new View(Math.round(view.x() * 100) / 100.0, Math.round(view.y() * 100) / 100.0,
                 Math.round(view.zoom() * 1000) / 1000.0);
@@ -1052,6 +1123,20 @@ class CanvasViewInteractionTest {
         }
 
         /** Opens the menu of a card, as a right click on it does. */
+        /** Whether card {@code top} is drawn over card {@code under}. */
+        boolean drawnAbove(String top, String under) {
+            List<Node> drawn = box(top).getParent().getChildrenUnmodifiable();
+            return drawn.indexOf(box(top)) > drawn.indexOf(box(under));
+        }
+
+        void closeMenus() {
+            for (Window window : List.copyOf(Window.getWindows())) {
+                if (window instanceof ContextMenu menu) {
+                    menu.hide();
+                }
+            }
+        }
+
         void cardMenu(String id) {
             Point2D p = sceneOf(id, 0.5, 0.5);
             Event.fireEvent(box(id), new ContextMenuEvent(ContextMenuEvent.CONTEXT_MENU_REQUESTED,
