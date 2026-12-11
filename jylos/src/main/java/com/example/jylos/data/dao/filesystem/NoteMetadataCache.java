@@ -18,6 +18,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import com.example.jylos.config.LoggerConfig;
+import com.example.jylos.util.CanvasModel;
 import com.example.jylos.util.WikiLinkResolver;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
@@ -69,6 +70,12 @@ public final class NoteMetadataCache {
             return new Metadata(parts.yaml(), parts.body(), parts.inlineTags(),
                     FrontmatterHandler.linksOf(fileText),
                     List.copyOf(WikiLinkResolver.extractFileLinks(FrontmatterHandler.bodyOf(fileText))));
+        }
+
+        /** What the vault keeps of a canvas, from its JSON: only its links (see {@link CanvasModel#linksOf}). */
+        public static Metadata ofCanvas(String json) {
+            CanvasModel.Links links = CanvasModel.linksOf(json);
+            return new Metadata("", "", List.of(), links.notes(), links.files());
         }
 
         /** What {@link FrontmatterHandler#parseLightweight(FrontmatterHandler.Lightweight)} builds the listed note from. */

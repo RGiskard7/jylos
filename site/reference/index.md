@@ -20,6 +20,7 @@ The in-depth technical documentation lives in the repository's `docs/` folder. T
 | [GIT](https://github.com/RGiskard7/jylos/blob/main/docs/GIT.md) | Vault Git integration and sync panel |
 | [GRAPH](https://github.com/RGiskard7/jylos/blob/main/docs/GRAPH.md) | Knowledge graph and Knowledge Insights |
 | [DATAVIEW](https://github.com/RGiskard7/jylos/blob/main/docs/DATAVIEW.md) | Dataview plugin: query language, metadata sources, indexing |
+| [BASES](https://github.com/RGiskard7/jylos/blob/main/docs/BASES.md) | Bases plugin: base YAML, formula language, views, summaries |
 | [MCP](https://github.com/RGiskard7/jylos/blob/main/docs/MCP.md) | MCP server plugin: exposed tools, transport, dependency bundling |
 | [SEARCH](https://github.com/RGiskard7/jylos/blob/main/docs/SEARCH.md) | Advanced search syntax and architecture |
 | [WORKSPACES](https://github.com/RGiskard7/jylos/blob/main/docs/WORKSPACES.md) | Saved workspace behaviour and persistence |

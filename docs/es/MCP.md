@@ -194,6 +194,22 @@ llamarla.
 | `remove_tag` | Quita una etiqueta de una nota |
 | `rename_tag` | Renombra una etiqueta en toda la bóveda |
 
+**Lienzos** (`.canvas`, el formato abierto JSON Canvas)
+
+| Herramienta | Hace |
+|------|------|
+| `read_canvas` | Las tarjetas de un lienzo (id, tipo, posición, tamaño, texto, archivo y su sección, url, etiqueta, fondo, color) y las conexiones entre ellas, con sus flechas |
+| `create_canvas` | Crea un lienzo, vacío o con tarjetas y conexiones, en una carpeta que existe; nunca encima de un archivo que ya está |
+| `add_to_canvas` | Añade tarjetas y conexiones; una tarjeta sin `x`/`y` va en una fila debajo de lo que tiene el lienzo, y una conexión puede nombrar una tarjeta de la misma llamada por su `ref` |
+| `update_canvas_node` | Cambia el texto, la etiqueta, el color, la posición o el tamaño de una tarjeta; lo que no se da queda igual |
+| `remove_from_canvas` | Quita tarjetas (con sus conexiones) y conexiones |
+
+Editan el archivo con el propio modelo de lienzo de la app, así que el resto de sus campos,
+también los que Jylos no conoce, queda como estaba. Cada llamada se comprueba entera antes de
+escribir nada: una conexión a una tarjeta que no está, o un color o un lado que no lo son, dejan
+el archivo intacto y dicen por qué. Un lienzo cifrado (privado) no se lee ni se cambia. Un lienzo
+abierto en la app muestra el cambio al momento.
+
 El id de una nota es su ruta dentro de la bóveda, así que `rename_note` y `move_note` lo
 cambian. Ambas devuelven el id nuevo — úsalo en las llamadas siguientes o dejarán de
 resolver.
@@ -220,6 +236,41 @@ guardando muchas notas seguidas) se muestra una sola vez, cuando para 400 ms (o 
 del plugin falla si una herramienta que el servidor declara de escritura
 (`readOnlyHint: false`) no tiene comprobado lo que avisa, así que una herramienta nueva no
 puede olvidarlo.
+
+### Guías de formatos (recursos)
+
+El servidor ofrece también recursos: guías que un agente lee antes de escribir un formato que
+manejan las herramientas, para que el lienzo o la base que escriba se lea como tal.
+
+| Recurso | Qué explica |
+| --- | --- |
+| `jylos://guides/notes` | La sintaxis de una nota: propiedades (YAML 1.2, los nombres que significan algo), enlaces, incrustaciones, etiquetas, callouts, resaltado, comentarios, tareas, ids de bloque, notas al pie, fórmulas, y cómo toman las propiedades las herramientas de notas (`read_note` da el texto sin ellas; `update_note` sin ellas las conserva) |
+| `jylos://guides/canvas` | El formato de los lienzos (JSON Canvas): las tarjetas y sus tipos, la sección de una nota, el fondo de un grupo, las conexiones, los lados, las flechas, los colores, y cómo los toman las herramientas de lienzos |
+| `jylos://guides/bases` | El formato de las bases, que ofrece el plugin Bases mientras está activo: filtros, fórmulas, propiedades, vistas (tabla, lista, tarjetas), orden, grupos, resúmenes y las funciones de las fórmulas |
+
+Las instrucciones del servidor y las descripciones de las herramientas que escriben esos formatos
+remiten a ellas. Un plugin ofrece las suyas con `PluginContext.registerMcpResource` (ver
+[PLUGINS.md](PLUGINS.md)); como las herramientas, van y vienen mientras el servidor funciona (se
+avisa a los clientes, `notifications/resources/list_changed`), y nunca toman la dirección de una
+del propio servidor. Las guías las comprueban tests: el ejemplo de la de notas lo dibuja la vista de lectura como
+dice (enlaces, incrustaciones, etiquetas, callout, tareas…) y sus propiedades se leen como
+propiedades; el de la de lienzos se lee como un lienzo; el de la de Bases se ejecuta como una base
+y cada fórmula que cita funciona.
+
+### Herramientas que ofrecen otros plugins
+
+Un plugin puede ofrecer a los agentes herramientas propias con
+`PluginContext.registerMcpTool` (ver [PLUGINS.md](PLUGINS.md)); el servidor las lista y las
+atiende junto a las suyas, sin que un plugin vea el código del otro. Una herramienta que se
+ofrece, se sustituye o se quita mientras el servidor funciona (un plugin que se activa o se
+desactiva) se añade, se sustituye o se quita, y se avisa a los clientes de que la lista cambió
+(`notifications/tools/list_changed`). La herramienta de un plugin nunca toma el nombre de una
+de las del servidor: no se atiende. Bases ofrece dos:
+
+| Herramienta | Qué hace |
+| --- | --- |
+| `query_base` | Ejecuta una base (un archivo `.base`, por su ruta, o el YAML de una base) y devuelve las filas de una de sus vistas: el archivo de cada fila y los valores de las columnas de la vista, como datos y como texto. Nunca incluye notas privadas |
+| `create_base` | Crea un archivo `.base` a partir de su YAML, que se comprueba antes de escribir nada; nunca escribe encima de un archivo que ya existe |
 
 ### Deliberadamente no expuesto
 

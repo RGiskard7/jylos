@@ -10,12 +10,15 @@ import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
+import org.kordamp.ikonli.javafx.FontIcon;
 
 import com.example.jylos.event.EventBus;
 import com.example.jylos.event.events.SystemActionEvent;
+import com.example.jylos.plugin.PluginContext;
 import com.example.jylos.tests.FxTestSupport;
 
 import javafx.fxml.FXMLLoader;
@@ -28,6 +31,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.layout.TilePane;
+import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
 /**
@@ -107,6 +111,50 @@ class EditorEmptyStateTest {
             return out;
         });
         assertEquals(List.of("1000: 4 across, 4 tiles", "shortcuts true 3", "520: 2 across, 4 tiles", "260: 1 across, 4 tiles"), seen);
+    }
+
+    /**
+     * A plugin's action (such as "New base") is one more tile, after the app's, with its label
+     * and icon, and does what the plugin says. The rows stay even: five across, three and two,
+     * two a row, or one under another. It goes with the plugin.
+     */
+    @Test
+    void aPluginsActionIsOneMoreTileAndTheRowsStayEven() throws Exception {
+        Assumptions.assumeTrue(FxTestSupport.isFxRuntimeAvailable());
+        PluginContext plugin = new PluginContext("tab-test", null, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null);
+        List<String> ran = new CopyOnWriteArrayList<>();
+        plugin.registerNewTabAction("new-base", "Nueva base", "fth-database", () -> ran.add("base"));
+        AtomicReference<TilePane> shown = new AtomicReference<>();
+        try {
+            List<String> seen = onFx(() -> {
+                FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/example/jylos/ui/view/EditorView.fxml"),
+                        ResourceBundle.getBundle("com.example.jylos.i18n.messages", Locale.forLanguageTag("es")));
+                Parent root = loader.load();
+                new Scene(root, 1000, 700);
+                root.applyCss(); // the tiles are in a scroll pane, in the scene graph with its skin
+                TilePane tiles = (TilePane) root.lookup("#emptyStateTiles");
+                shown.set(tiles);
+                List<String> out = new ArrayList<>();
+                for (double width : new double[] {1000, 640, 400, 260}) {
+                    root.resize(width, 700);
+                    root.applyCss();
+                    root.layout();
+                    out.add((int) width + ": " + tiles.getPrefColumns() + " across, " + tiles.getChildren().size() + " tiles");
+                }
+                Button last = (Button) tiles.getChildren().get(tiles.getChildren().size() - 1);
+                Node icon = ((VBox) last.getGraphic()).getChildren().get(0);
+                out.add(last.getText() + " " + (icon instanceof FontIcon font ? font.getIconLiteral() : "no icon"));
+                last.fire();
+                return out;
+            });
+            assertEquals(List.of("1000: 5 across, 5 tiles", "640: 3 across, 5 tiles", "400: 2 across, 5 tiles",
+                    "260: 1 across, 5 tiles", "Nueva base fth-database"), seen);
+            assertEquals(List.of("base"), ran);
+        } finally {
+            plugin.unregisterNewTabActions();
+        }
+        assertEquals(4, (int) onFx(() -> shown.get().getChildren().size()), "the tile goes with the plugin");
     }
 
     /**

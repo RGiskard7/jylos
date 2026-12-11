@@ -122,7 +122,8 @@ Jylos es una app de escritorio Java 21 + JavaFX 23 para notas Markdown enlazadas
 - **Plantillas**, con la sintaxis de **Templater** opcional, **nota diaria** y ajustes de cada bóveda en Preferencias → Bóveda
 - **Comparte bóveda con Obsidian**: Jylos no escribe nada suyo en las notas, deja las propiedades como estaban escritas y puede tomar de Obsidian los ajustes de plantillas, nota diaria y Templater y los marcadores (de `.obsidian` solo lee)
 - **Tablero Kanban** guardado dentro de una nota, y **modo concentración** sin distracciones
-- **Editor de Canvas**: abre y edita ficheros `.canvas` compatibles con Obsidian en un lienzo infinito con pan/zoom — crea/mueve/redimensiona/colorea nodos de texto, enlace y grupo, conecta y borra aristas (con flechas) y crea nuevos canvas; el guardado hace round-trip seguro (preserva campos desconocidos)
+- **Editor de Canvas**: abre y edita ficheros `.canvas` compatibles con Obsidian (JSON Canvas 1.0) en un lienzo infinito con pan/zoom — tarjetas de texto, archivo, enlace y grupo; aristas sin flecha, con una o con dos; tarjetas que muestran su nota (o solo una sección), PDF, imagen, otro lienzo o página web; imagen de fondo en los grupos; traer al frente / enviar al fondo, convertir en nota, exportar como PNG; incrustar un lienzo en una nota con `![[Tablero.canvas]]`; el guardado hace round-trip seguro (preserva campos desconocidos)
+- **Bases**: tablas, listas y tarjetas de tus notas a partir de una base en YAML (un bloque ```` ```base ```` o un archivo `.base`, el formato de las bases de Obsidian), con filtros, fórmulas, grupos y resúmenes; los `.base` se abren en su pestaña, donde sus vistas se ordenan, filtran y editan
 - **Notas privadas**: cifrado opcional del cuerpo con AES-256 tras una contraseña maestra, con desbloqueo por-nota o global y protección frente a borrado
 - Paleta de comandos (`Ctrl+P`) y conmutador rápido (`Ctrl+O`)
 - Plugins externos (JAR en `jylos/plugins/`, desde `plugins-source/`) y temas (`themes/` → `jylos/themes/`)
@@ -135,7 +136,7 @@ Jylos es una app de escritorio Java 21 + JavaFX 23 para notas Markdown enlazadas
 - Crear, editar, guardar, eliminar y restaurar notas
 - Carpetas y subcarpetas jerárquicas
 - **Diseño Explorador**: un solo árbol con carpetas y notas, que lee cada carpeta al desplegarla; un filtro que busca por nombre en toda la bóveda (sin distinguir mayúsculas ni acentos), orden de notas por nombre, edición o creación, y un botón para mostrar en el árbol la nota abierta. El panel de notas solo aparece para los resultados de búsquedas y etiquetas
-- **Pestaña nueva** (`Ctrl/Cmd+T`) con nueva nota, nuevo lienzo, ir a archivo, grafo y Kanban
+- **Pestaña nueva** (`Ctrl/Cmd+T`) con nueva nota, nuevo lienzo, ir a archivo, grafo, Kanban y nueva base
 - **Espacios de trabajo como contextos**: la barra de estado muestra el espacio en uso y permite cambiarlo, guardarlo o gestionarlos; la última sesión (pestañas con su atrás y adelante) vuelve al arrancar
 - Etiquetas con asignación/eliminación (SQLite y bóveda)
 - Favoritos y notas recientes
@@ -236,7 +237,7 @@ Jylos es una app de escritorio Java 21 + JavaFX 23 para notas Markdown enlazadas
 
 - Plugins JAR en `jylos/plugins/` (`scripts/build-plugins.sh`; bytecode **Java 21**)
 - Gestor de plugins con **plugins principales** (vienen y se actualizan con Jylos, solo se encienden o apagan) y **plugins de la comunidad** (en tu carpeta de plugins; modo restringido hasta que los permites), IDs estables y carga/deshabilitado seguro
-- API de plugins: paleta de comandos, menús, paneles laterales, enhancers del preview, **botones de toolbar** y **hooks del editor** (`onBeforeTextInsert` / `onBeforeSave` / `onAfterSave`) — ver [docs/PLUGINS.md](docs/PLUGINS.md)
+- API de plugins: paleta de comandos, menús, paneles laterales, enhancers del preview, **botones de toolbar**, **hooks del editor** (`onBeforeTextInsert` / `onBeforeSave` / `onAfterSave`), vistas de archivo, acciones pulsables, render de Markdown y herramientas y recursos MCP — ver [docs/PLUGINS.md](docs/PLUGINS.md)
 - **Mermaid** integrado en preview (fuente en `plugins-source/`)
 - Catálogo de temas externos con fallback seguro
 

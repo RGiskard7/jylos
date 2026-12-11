@@ -6,11 +6,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.text.MessageFormat;
-import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -19,23 +17,18 @@ import com.example.jylos.config.LoggerConfig;
 import com.example.jylos.service.UpdateChecker;
 import com.example.jylos.service.UpdateInstaller;
 import com.example.jylos.ui.UiDialogs;
-import com.example.jylos.ui.components.PageTextMenu;
-import com.example.jylos.ui.web.ExternalLinksBridge;
-import com.example.jylos.ui.web.HtmlView;
-import com.example.jylos.ui.web.JavaFxHtmlView;
-import com.example.jylos.util.MarkdownPreview;
 
 import javafx.application.Platform;
 import javafx.concurrent.Task;
 import javafx.event.ActionEvent;
+import javafx.scene.Node;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
-import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 /**
@@ -67,11 +60,8 @@ final class UpdateInstallSupport {
     private Supplier<Boolean> requestApplicationClose;
     private Runnable exitApplication;
 
-    private BooleanSupplier darkTheme = () -> false;
-
     void wire(Function<String, String> i18n, Consumer<String> status, Consumer<String> openBrowser,
-            Supplier<Boolean> requestApplicationClose, Runnable exitApplication, BooleanSupplier darkTheme) {
-        this.darkTheme = darkTheme != null ? darkTheme : () -> false;
+            Supplier<Boolean> requestApplicationClose, Runnable exitApplication) {
         this.i18n = i18n;
         this.status = status;
         this.openBrowser = openBrowser;
@@ -107,24 +97,7 @@ final class UpdateInstallSupport {
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
         alert.setTitle(getString("update.install.confirm.title"));
         alert.setHeaderText(MessageFormat.format(getString("update.install.confirm.header"), release.tagName()));
-        String content = MessageFormat.format(getString("update.install.confirm.content"), asset.name());
-        if (release.notes() == null || release.notes().isBlank()) {
-            alert.setContentText(content);
-        } else {
-            // The release notes are the version's changelog section: what changed and,
-            // when needed, what to do before updating. Shown here because this is the
-            // last thing someone updating from inside the app sees before installing.
-            Label notesTitle = new Label(getString("update.install.release_notes"));
-            notesTitle.setStyle("-fx-font-weight: bold;");
-            Region notes = (Region) releaseNotesView(release.notes()).node();
-            notes.setPrefSize(560, 320);
-            Label contentLabel = new Label(content);
-            contentLabel.setWrapText(true);
-            VBox box = new VBox(8, contentLabel, notesTitle, notes);
-            VBox.setVgrow(notes, Priority.ALWAYS);
-            alert.getDialogPane().setContent(box);
-            alert.setResizable(true);
-        }
+        alert.getDialogPane().setContent(confirmContent(release, asset));
         ButtonType downloadButton = new ButtonType(getString("update.install.confirm.button"));
         ButtonType cancelButton = new ButtonType(getString("action.cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
         alert.getButtonTypes().setAll(downloadButton, cancelButton);
@@ -133,15 +106,25 @@ final class UpdateInstallSupport {
         return result.isPresent() && result.get() == downloadButton;
     }
 
-    /** The release notes as the reading view shows them; their links open in the browser. */
-    HtmlView releaseNotesView(String notes) {
-        JavaFxHtmlView view = new JavaFxHtmlView();
-        // Its links open in the browser, as the reading view's do.
-        view.exposeBridge("javaApp", new ExternalLinksBridge(
-                url -> openBrowser.accept(url)));
-        view.loadHtml(MarkdownPreview.buildPreviewHtml(notes, darkTheme.getAsBoolean(), List.of()));
-        PageTextMenu.install(view, getString("action.copy"), getString("action.select_all"));
-        return view;
+    /**
+     * What the dialog shows before the download: what will happen, wrapped to the dialog's
+     * width, and a link to the version's notes on its release page (all of them did not fit).
+     */
+    Node confirmContent(UpdateChecker.ReleaseInfo release, UpdateChecker.AssetInfo asset) {
+        Label content = new Label(MessageFormat.format(getString("update.install.confirm.content"), asset.name()));
+        content.setWrapText(true);
+        content.setPrefWidth(520);
+        VBox box = new VBox(10, content);
+        if (release.htmlUrl() != null && !release.htmlUrl().isBlank()) {
+            Hyperlink notes = new Hyperlink(getString("update.install.release_notes_link"));
+            notes.setOnAction(event -> {
+                if (openBrowser != null) {
+                    openBrowser.accept(release.htmlUrl());
+                }
+            });
+            box.getChildren().add(notes);
+        }
+        return box;
     }
 
     private void runDownloadAndVerify(UpdateChecker.ReleaseInfo release, UpdateChecker.AssetInfo asset) {

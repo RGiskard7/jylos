@@ -27,13 +27,14 @@ public final class CorePlugins {
             Map.entry("daily-notes", true),
             Map.entry("calendar", true),
             Map.entry("dataview", true),
+            Map.entry("bases", true),
             Map.entry("mcp-server", false),
             Map.entry("publish", false),
             Map.entry("auto-backup", false));
 
     /** The names of the JARs the installation ships them as (Mermaid is in the app itself). */
     private static final Set<String> SHIPPED_JARS = Set.of(
-            "AutoBackupPlugin.jar", "CalendarPlugin.jar", "DailyNotesPlugin.jar", "DataviewPlugin.jar",
+            "AutoBackupPlugin.jar", "BasesPlugin.jar", "CalendarPlugin.jar", "DailyNotesPlugin.jar", "DataviewPlugin.jar",
             "McpServerPlugin.jar", "OutlinePlugin.jar", "PublishPlugin.jar", "ReadingTimePlugin.jar",
             "TableOfContentsPlugin.jar", "TemplatesPlugin.jar", "WordCountPlugin.jar");
 

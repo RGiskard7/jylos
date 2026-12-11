@@ -46,4 +46,17 @@ class AttachmentTypeTest {
         assertTrue(AttachmentType.isSupportedVaultFile("doc.pdf"));
         assertFalse(AttachmentType.isSupportedVaultFile("archive.zip"));
     }
+
+    /** A base (Obsidian's {@code .base}): a text file of the vault, listed and opened like the others. */
+    @Test
+    void aBaseIsATextFileOfTheVault() {
+        assertEquals(AttachmentType.BASE, AttachmentType.fromName("Proyectos/Libros.BASE"));
+        assertTrue(AttachmentType.isAttachment("Libros.base"));
+        assertTrue(AttachmentType.isSupportedVaultFile("Libros.base"));
+        assertTrue(AttachmentType.BASE.isText());
+        assertTrue(AttachmentType.CANVAS.isText());
+        assertFalse(AttachmentType.PDF.isText());
+        assertFalse(AttachmentType.IMAGE.isText());
+        assertFalse(AttachmentType.MARKDOWN.isText(), "a note is text, but not a file read and written as it is");
+    }
 }

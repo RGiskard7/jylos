@@ -157,7 +157,7 @@ if [ -z "$MVN_CLASSPATH" ] || [ "$MVN_CLASSPATH" = "" ]; then
     done
     
     # Add other dependencies
-    for dep in "org/xerial/sqlite-jdbc" "org/commonmark/commonmark" "org/controlsfx/controlsfx"; do
+    for dep in "org/xerial/sqlite-jdbc" "org/commonmark/commonmark" "org/controlsfx/controlsfx" "org/yaml/snakeyaml"; do
         DEP_PATH="$M2_REPO/$dep"
         if [ -d "$DEP_PATH" ]; then
             JAR_FILE=$(find "$DEP_PATH" -name "*.jar" -not -name "*-sources.jar" -not -name "*-javadoc.jar" | head -n 1)

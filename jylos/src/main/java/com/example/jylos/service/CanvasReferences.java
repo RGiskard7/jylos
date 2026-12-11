@@ -6,6 +6,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
 
@@ -141,6 +143,23 @@ public final class CanvasReferences {
      */
     public String linkToOpen(String ref) {
         return canonical(ref);
+    }
+
+    /**
+     * {@link #suggestions}, looked up the first time they are asked for and then kept: the
+     * walk of the vault is done once per canvas opened, not on every keystroke.
+     */
+    public Supplier<List<String>> memoizedSuggestions(Supplier<List<String>> titles) {
+        AtomicReference<List<String>> cache = new AtomicReference<>();
+        return () -> {
+            List<String> cached = cache.get();
+            if (cached != null) {
+                return cached;
+            }
+            List<String> loaded = suggestions(titles.get());
+            cache.compareAndSet(null, loaded);
+            return cache.get();
+        };
     }
 
     /**

@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -15,6 +17,7 @@ import com.example.jylos.data.dao.filesystem.NoteDAOFileSystem;
 import com.example.jylos.data.dao.sqlite.FolderDAOSQLite;
 import com.example.jylos.data.dao.sqlite.NoteDAOSQLite;
 import com.example.jylos.data.models.Folder;
+import com.example.jylos.data.models.Note;
 import com.example.jylos.data.models.VaultSettings;
 import com.example.jylos.data.models.VaultSettings.DailyNotes;
 import com.example.jylos.data.models.VaultSettings.Templates;
@@ -48,6 +51,44 @@ class VaultSettingsFollowFoldersTest {
         folders.moveFolderToFolder(folderDAO.getFolderById("Modelos"), folderDAO.getFolderById("Archivo"));
         assertEquals("Archivo/Modelos", settings.get().templates().folder());
         assertEquals("Archivo/Modelos/diaria.md", settings.get().daily().template());
+    }
+
+    /** Whoever listens hears where a folder was and where it is now, with no settings kept. */
+    @Test
+    void aFolderRenamedOrMovedIsAnnouncedWithItsOldAndNewPath() throws Exception {
+        Path vault = Files.createDirectories(dir.resolve("vault2"));
+        Files.createDirectories(vault.resolve("Notas"));
+        Files.createDirectories(vault.resolve("Archivo"));
+        FolderDAOFileSystem folderDAO = new FolderDAOFileSystem(vault.toString());
+        FolderService folders = new FolderService(folderDAO, new NoteDAOFileSystem(vault.toString()), null, null);
+        List<String> heard = new ArrayList<>();
+        folders.addFolderMovedListener((from, to) -> heard.add(from + " -> " + to));
+
+        folders.renameFolder(folderDAO.getFolderById("Notas"), "Apuntes");
+        folders.moveFolderToFolder(folderDAO.getFolderById("Apuntes"), folderDAO.getFolderById("Archivo"));
+
+        assertEquals(List.of("Notas -> Apuntes", "Apuntes -> Archivo/Apuntes"), heard);
+    }
+
+    /** The notes of a renamed folder are listed where they are now, not lost until a reload. */
+    @Test
+    void theNotesOfARenamedFolderAreListedUnderItsNewName() throws Exception {
+        Path vault = Files.createDirectories(dir.resolve("vault3"));
+        Files.createDirectories(vault.resolve("Notas"));
+        Files.writeString(vault.resolve("Notas/Ref.md"), "Ref");
+        Files.writeString(vault.resolve("Otra.md"), "Otra");
+        FolderDAOFileSystem folderDAO = new FolderDAOFileSystem(vault.toString());
+        NoteDAOFileSystem noteDAO = new NoteDAOFileSystem(vault.toString());
+        FolderService folders = new FolderService(folderDAO, noteDAO, null, null);
+        assertEquals(List.of("Notas/Ref.md", "Otra.md"), ids(noteDAO));
+
+        folders.renameFolder(folderDAO.getFolderById("Notas"), "Apuntes");
+
+        assertEquals(List.of("Apuntes/Ref.md", "Otra.md"), ids(noteDAO));
+    }
+
+    private static List<String> ids(NoteDAOFileSystem noteDAO) {
+        return noteDAO.fetchAllNotes().stream().map(Note::getId).sorted().toList();
     }
 
     @Test

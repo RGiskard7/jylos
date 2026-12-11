@@ -9,7 +9,8 @@ Una bóveda de Jylos es una carpeta de ficheros Markdown, igual que una de Obsid
 - **Las plantillas**, con las variables de Obsidian (<span v-pre>`{{date:YYYY-MM-DD}}`</span>…) y, si lo activas, la sintaxis de Templater (`<% tp.date.now() %>`). La nota diaria se nombra y se coloca igual en las dos apps. Consulta [Plantillas y nota diaria](/es/guides/templates).
 - **Los enlaces**: `[[Nota]]`, `[[Carpeta/Nota]]`, `[[Nota#Encabezado]]`, `[[Nota|texto]]`, incrustaciones `![[…]]`, `aliases` y enlaces dentro de propiedades (`up: "[[Índice]]"`).
 - **Las etiquetas**, escritas en el texto (`#idea`) o en la propiedad `tags`.
-- **Los lienzos** (`.canvas`) y los adjuntos.
+- **Los lienzos** (`.canvas`, JSON Canvas 1.0) y los adjuntos. Una nota puede incrustar un lienzo con `![[Tablero.canvas]]`.
+- **Las bases**: archivos `.base` y bloques ```` ```base ````, con sus filtros, fórmulas y vistas de tabla, lista y tarjetas. Consulta [Bases](/es/guides/bases).
 - **La papelera**, la carpeta `.trash`.
 
 ## Lo que cada app guarda para sí

@@ -293,6 +293,20 @@ public class NoteService {
      * @return the note's file path, or empty when storage has no files (SQLite)
      */
     /**
+     * Every property of {@code note}, by key and in the order they would be written: those
+     * Jylos keeps in its own fields (tags, status…) and the rest. Works from what the note
+     * carries, so it reads no file and is the same with either storage.
+     *
+     * @return the properties; empty for a note without any, or for {@code null}
+     */
+    public Map<String, Object> properties(Note note) {
+        if (note == null) {
+            return new LinkedHashMap<>();
+        }
+        return FrontmatterHandler.propertiesOf(note);
+    }
+
+    /**
      * The text of the note's properties block as written in its file (file storage only; ""
      * otherwise), to show where a link in the properties is.
      */

@@ -4,6 +4,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.prefs.Preferences;
 
 import com.example.jylos.data.models.Note;
 import com.example.jylos.ui.UiNodes;
@@ -366,5 +367,16 @@ class UiLayout {
         if (bar != null && bar.getNotesPanelToggleBtn() != null) {
             bar.getNotesPanelToggleBtn().setSelected(selected);
         }
+    }
+
+    /** Restores a divider position from preferences and registers a listener to persist future drag changes. */
+    static void persistDivider(Preferences prefs, SplitPane splitPane, String key, double defaultPos) {
+        if (splitPane == null || splitPane.getDividers().isEmpty()) {
+            return;
+        }
+        double saved = prefs.getDouble(key, defaultPos);
+        splitPane.setDividerPositions(saved);
+        splitPane.getDividers().get(0).positionProperty().addListener(
+                (obs, oldV, newV) -> prefs.putDouble(key, newV.doubleValue()));
     }
 }

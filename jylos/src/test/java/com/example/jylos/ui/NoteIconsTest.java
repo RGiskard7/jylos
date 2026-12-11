@@ -24,9 +24,11 @@ class NoteIconsTest {
                 NoteIcons.literalFor(note("Mapa.canvas", "{}")),
                 NoteIcons.literalFor(note("foto.png", "")),
                 NoteIcons.literalFor(note("doc.pdf", "")),
+                NoteIcons.literalFor(note("Libros.base", "views: []")),
                 NoteIcons.literalFor(null));
 
-        assertEquals(List.of("fth-file-text", "fth-columns", "fth-grid", "fth-image", "fth-file", "fth-file-text"),
+        assertEquals(List.of("fth-file-text", "fth-columns", "fth-grid", "fth-image", "fth-file", "fth-database",
+                "fth-file-text"),
                 icons);
     }
 
@@ -36,20 +38,23 @@ class NoteIconsTest {
         List<String> icons = new ArrayList<>();
         icons.add(NoteIcons.tabIconFor(note("Tablero.md", "%% jylos-kanban %%\n")));
         icons.add(NoteIcons.tabIconFor(note("Mapa.canvas", "{}")));
+        icons.add(NoteIcons.tabIconFor(note("Libros.base", "")));
         icons.add(NoteIcons.tabIconFor(note("Nota.md", "texto")));
 
-        assertEquals(Arrays.asList("fth-columns", "fth-grid", null), icons);
+        assertEquals(Arrays.asList("fth-columns", "fth-grid", "fth-database", null), icons);
     }
 
     /** Each kind has a style class the theme can colour it by (only when coloured icons are on). */
     @Test
     void eachKindOfFileHasItsColourClass() {
-        assertEquals(List.of("icon-type-note", "icon-type-board", "icon-type-canvas", "icon-type-image", "icon-type-pdf"),
+        assertEquals(List.of("icon-type-note", "icon-type-board", "icon-type-canvas", "icon-type-image", "icon-type-pdf",
+                "icon-type-base"),
                 List.of(NoteIcons.typeClassFor(note("Nota.md", "texto")),
                         NoteIcons.typeClassFor(note("Tablero.md", "%% jylos-kanban %%\n## Por hacer\n")),
                         NoteIcons.typeClassFor(note("Mapa.canvas", "{}")),
                         NoteIcons.typeClassFor(note("foto.png", "")),
-                        NoteIcons.typeClassFor(note("doc.pdf", ""))));
+                        NoteIcons.typeClassFor(note("doc.pdf", "")),
+                        NoteIcons.typeClassFor(note("Libros.base", ""))));
         assertEquals("icon-type-folder", NoteIcons.FOLDER_CLASS);
     }
 

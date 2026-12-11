@@ -2,7 +2,9 @@ package com.example.jylos.plugin.builtin.mcp;
 
 import java.net.InetAddress;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -18,6 +20,7 @@ import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
 
 import io.modelcontextprotocol.server.McpServer;
+import io.modelcontextprotocol.server.McpServerFeatures.SyncResourceSpecification;
 import io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification;
 import io.modelcontextprotocol.server.McpSyncServer;
 import io.modelcontextprotocol.server.transport.DefaultServerTransportSecurityValidator;
@@ -61,6 +64,8 @@ final class JylosMcpServer {
 
     private Server jettyServer;
     private McpSyncServer mcpServer;
+    private PluginTools pluginTools;
+    private PluginResources pluginResources;
     private int boundPort = -1;
 
     /** @param onChange gets what each write tool changed, once it is done */
@@ -100,15 +105,23 @@ final class JylosMcpServer {
                     .securityValidator(localhostSecurityValidator(port))
                     .build();
 
+            List<SyncToolSpecification> ownTools = allTools();
+            List<SyncResourceSpecification> ownResources = Guides.build();
             mcpServer = McpServer.sync(transportProvider)
                     .serverInfo("jylos", pluginVersion())
-                    .instructions("Local Jylos vault: notes, folders, tags and full-text search. "
+                    .instructions("Local Jylos vault: notes, folders, tags, canvases and full-text search. "
                             + "Deleting a note or a folder moves it to the trash and is undoable "
                             + "(list_trash, restore_note); nothing here removes content permanently. "
-                            + "Private (encrypted) notes are never readable or editable through these tools.")
-                    .capabilities(McpSchema.ServerCapabilities.builder().tools(true).build())
-                    .tools(allTools())
+                            + "Private (encrypted) notes are never readable or editable through these tools. "
+                            + "Before writing, read the guide to the format: the resources " + Guides.NOTES_URI
+                            + " (notes), " + Guides.CANVAS_URI + " (canvases) and jylos://guides/bases "
+                            + "(bases, when the Bases plugin is on).")
+                    .capabilities(McpSchema.ServerCapabilities.builder().tools(true).resources(false, true).build())
+                    .tools(ownTools)
+                    .resources(ownResources)
                     .build();
+            pluginTools = new PluginTools(mcpServer, ownNames(ownTools));
+            pluginResources = new PluginResources(mcpServer, ownUris(ownResources));
 
             Server server = new Server();
             ServerConnector connector = new ServerConnector(server);
@@ -144,6 +157,14 @@ final class JylosMcpServer {
 
     /** Stops both the MCP server and the embedded Jetty instance. Safe to call twice. */
     void stop() {
+        if (pluginTools != null) {
+            pluginTools.close();
+            pluginTools = null;
+        }
+        if (pluginResources != null) {
+            pluginResources.close();
+            pluginResources = null;
+        }
         if (mcpServer != null) {
             try {
                 mcpServer.close();
@@ -172,12 +193,29 @@ final class JylosMcpServer {
         return isRunning() ? "http://127.0.0.1:" + boundPort + MCP_ENDPOINT : null;
     }
 
+    private static Set<String> ownUris(List<SyncResourceSpecification> resources) {
+        Set<String> uris = new HashSet<>();
+        for (SyncResourceSpecification resource : resources) {
+            uris.add(resource.resource().uri());
+        }
+        return uris;
+    }
+
+    private static Set<String> ownNames(List<SyncToolSpecification> tools) {
+        Set<String> names = new HashSet<>();
+        for (SyncToolSpecification tool : tools) {
+            names.add(tool.tool().name());
+        }
+        return names;
+    }
+
     /** Every tool this server exposes, grouped by the part of the vault it works on. */
     private List<SyncToolSpecification> allTools() {
         List<SyncToolSpecification> tools = new ArrayList<>();
         tools.addAll(NoteTools.build(noteService, folderService, changes));
         tools.addAll(FolderTools.build(folderService, noteService, changes));
         tools.addAll(TagTools.build(noteService, tagService, changes));
+        tools.addAll(CanvasTools.build(noteService, changes));
         return tools;
     }
 

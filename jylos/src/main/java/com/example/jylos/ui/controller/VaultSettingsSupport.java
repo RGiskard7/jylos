@@ -13,6 +13,7 @@ import com.example.jylos.data.dao.VaultSettingsStore;
 import com.example.jylos.data.models.VaultSettings;
 import com.example.jylos.data.models.VaultSettings.DailyNotes;
 import com.example.jylos.data.models.VaultSettings.FolderTemplate;
+import com.example.jylos.data.models.VaultSettings.LinkUpdate;
 import com.example.jylos.data.models.VaultSettings.NewNoteLocation;
 import com.example.jylos.data.models.VaultSettings.NewNotes;
 import com.example.jylos.data.models.VaultSettings.Startup;
@@ -40,7 +41,7 @@ import javafx.scene.layout.VBox;
 /**
  * Preferences > Vault: the open vault's own settings ({@link VaultSettings}): what opens with it
  * and its home page, its templates folder and their date and time formats, its daily note,
- * where new notes go, and Templater.
+ * where new notes go, Templater, and whether links follow a file renamed or moved.
  * A folder or a note is typed or chosen from the vault's; a date format shows what it writes
  * today. Nothing is kept until the window is saved: {@link #edited} gives what it shows.
  *
@@ -68,6 +69,7 @@ final class VaultSettingsSupport {
     private final TextField dailyTemplate;
     private final ComboBox<String> newLocation = new ComboBox<>();
     private final TextField newFolder;
+    private final ComboBox<String> linkUpdate = new ComboBox<>();
     private final CheckBox templaterEnabled = new CheckBox();
     private final CheckBox templaterTrigger = new CheckBox();
     private final VBox folderTemplates = new VBox();
@@ -111,6 +113,8 @@ final class VaultSettingsSupport {
         newFolder = choosing(this.folders);
         newLocation.getItems().setAll(i18n.apply("pref.vault.new_location.current"),
                 i18n.apply("pref.vault.new_location.root"), i18n.apply("pref.vault.new_location.folder"));
+        linkUpdate.getItems().setAll(i18n.apply("pref.vault.link_update.ask"),
+                i18n.apply("pref.vault.link_update.always"), i18n.apply("pref.vault.link_update.never"));
         newLocation.getSelectionModel().selectedIndexProperty()
                 .addListener((o, was, index) -> newFolder.setDisable(index.intValue() != 2));
         show(this.current);
@@ -169,6 +173,8 @@ final class VaultSettingsSupport {
                 .subheading(i18n.apply("pref.vault.new_notes"))
                 .row(i18n.apply("pref.vault.new_location"), null, newLocation)
                 .row(i18n.apply("pref.vault.new_folder"), null, newFolder)
+                .subheading(i18n.apply("pref.vault.links"))
+                .row(i18n.apply("pref.vault.link_update"), i18n.apply("pref.vault.link_update_desc"), linkUpdate)
                 .subheading(i18n.apply("pref.vault.templater"))
                 .row(i18n.apply("pref.vault.templater_enabled"), i18n.apply("pref.vault.templater_enabled_desc"),
                         templaterEnabled)
@@ -198,7 +204,8 @@ final class VaultSettingsSupport {
                 .withTemplater(new Templater(templaterEnabled.isSelected(), templaterTrigger.isSelected(), byFolder))
                 .withStartup(new Startup(value(home),
                         StartupTabs.values()[Math.max(0, startupTabs.getSelectionModel().getSelectedIndex())],
-                        StartupFront.values()[Math.max(0, startupFront.getSelectionModel().getSelectedIndex())]));
+                        StartupFront.values()[Math.max(0, startupFront.getSelectionModel().getSelectedIndex())]))
+                .withLinkUpdate(LinkUpdate.values()[Math.max(0, linkUpdate.getSelectionModel().getSelectedIndex())]);
     }
 
     private void show(VaultSettings settings) {
@@ -212,6 +219,7 @@ final class VaultSettingsSupport {
         dailyFolder.setText(settings.daily().folder());
         dailyTemplate.setText(settings.daily().template());
         newLocation.getSelectionModel().select(settings.newNotes().location().ordinal());
+        linkUpdate.getSelectionModel().select(settings.linkUpdate().ordinal());
         newFolder.setText(settings.newNotes().folder());
         newFolder.setDisable(settings.newNotes().location() != NewNoteLocation.FOLDER);
         templaterEnabled.setSelected(settings.templater().enabled());

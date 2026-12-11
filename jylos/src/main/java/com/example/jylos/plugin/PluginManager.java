@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -76,6 +77,7 @@ public class PluginManager {
     private final Consumer<Note> noteOpenAction;
     /** The note open in the editor, told to the plugins that start (see {@link #setOpenNote}). */
     private Supplier<Note> openNote = () -> null;
+    private Predicate<String> textInserter = text -> false;
     private final BiConsumer<Integer, String> editorNavigateAction;
 
     // Plugin storage
@@ -273,6 +275,8 @@ public class PluginManager {
                     editorNavigateAction,
                     noteContextMenuRegistry,
                     statusBarRegistry);
+            // Read when asked, so a window wired after the plugins start is seen.
+            context.useEditor(() -> openNote.get(), text -> textInserter.test(text));
             pluginContexts.put(pluginId, context);
 
             // Initialize plugin
@@ -317,6 +321,16 @@ public class PluginManager {
      */
     public void setOpenNote(Supplier<Note> openNote) {
         this.openNote = openNote != null ? openNote : () -> null;
+    }
+
+    /**
+     * Writes text at the cursor of the note open for editing, for {@link PluginContext#insertText}:
+     * {@code false} when no note is open for editing.
+     *
+     * @since 2.9.0
+     */
+    public void setTextInserter(Predicate<String> inserter) {
+        this.textInserter = inserter != null ? inserter : text -> false;
     }
 
     private void announceOpenNote() {
@@ -653,6 +667,10 @@ public class PluginManager {
         if (editorBlockRendererRegistry != null) {
             editorBlockRendererRegistry.unregisterEditorBlockRenderers(pluginId);
         }
+        FileViews.unregisterAll(pluginId);
+        NewTabActions.unregisterAll(pluginId);
+        McpTools.unregisterAll(pluginId);
+        McpResources.unregisterAll(pluginId);
         PluginContext context = pluginContexts.get(pluginId);
         if (context != null) {
             context.unregisterAllCommands();

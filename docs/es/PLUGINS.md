@@ -205,6 +205,12 @@ fichero independiente, sin `isPluginRemovable`) a cambio de disponibilidad incon
 | `registerEditorBlockRenderer(language, renderer)` | Renderiza un bloque cercado dentro del Live Preview del editor |
 | `registerEditorInlineRenderer(prefix, renderer)` | Renderiza el código en línea que empieza por `prefix` (como `` `= expresión` ``) dentro del Live Preview del editor |
 | `renderMarkdown(markdown, source, darkTheme)` | El HTML que dibuja la vista de lectura para un trozo de Markdown escrito en `source` (más abajo) |
+| `getNoteService().properties(nota)` | Todas las propiedades de una nota, por clave y en el orden en que se escriben: las que Jylos guarda en sus propios campos (etiquetas, estado…) y las demás. No lee ningún archivo y da lo mismo con cualquier almacenamiento |
+| `registerFileView(extension, renderer)` / `refreshFileViews()` / `unregisterFileViews()` | Dibuja un tipo de archivo de la bóveda que no es una nota (hoy, `.base`) en su pestaña y donde una nota lo incrusta (más abajo) |
+| `registerNewTabAction(actionId, etiqueta, iconLiteral, acción)` / `unregisterNewTabActions()` | Una ficha en la pestaña vacía (una pestaña nueva, o sin nota abierta), después de las de la app: como *Nueva base* de Bases. Icono Feather como `fth-database`, o ninguno; el mismo `actionId` la sustituye; se quita sola al desactivar el plugin. Las fichas van en filas parejas (cinco: cinco en fila, tres y dos, dos por fila o una) |
+| `registerMcpTool(nombre, descripción, inputSchema, pistas, handler)` / `unregisterMcpTools()` | Una herramienta que los agentes llaman por el servidor MCP, junto a las suyas (más abajo, y [MCP.md](MCP.md)) |
+| `registerMcpResource(uri, nombre, descripción, mimeType, contenido)` / `unregisterMcpResources()` | Un recurso que los agentes leen por el servidor MCP, como la guía de un formato (`jylos://guides/bases`): la dirección empieza por `jylos://`; el texto se pide cada vez que se lee, en el hilo del servidor; la misma dirección lo sustituye, una que ya tiene otro plugin se rechaza (`false`); se quita solo al desactivar el plugin |
+| `getOpenNote()` / `insertText(text)` | La nota abierta en el editor, y escribir en su cursor (`false` si no hay ninguna abierta para editar) |
 | `registerActionHandler(action, handler)` / `actionLink(action, parameters)` | Hace que un elemento de lo que dibuja el plugin se pueda pulsar, como una casilla o un botón, en la vista de lectura y en el Live Preview (más abajo) |
 | `requestOpenNote(note)` | Pedir al shell abrir nota |
 | `requestRefreshNotes()` | Pedir refresh fan-out |
@@ -317,6 +323,76 @@ se convierte en un aviso corto.
 El HTML que lleve el Markdown pasa tal cual, como en la vista de lectura, cuya
 Content-Security-Policy impide que se ejecuten scripts. Escapa `<` en el texto que deba
 seguir siendo texto antes de pasarlo. `darkTheme` decide el color de los emojis.
+
+### Vistas de archivo (`registerFileView`)
+
+`registerFileView(String extension, FileViewRenderer renderer)` hace que el plugin dibuje los
+archivos de la bóveda con esa extensión. Solo vale para los tipos de archivo que la bóveda lista;
+hoy, además de notas, imágenes, PDF y lienzos, las bases (`base`). El renderer recibe un
+`FileViewRequest`:
+
+| Campo | Qué es |
+| --- | --- |
+| `file()` | El archivo como lo nombra el enlace; en su pestaña, su ruta desde la raíz |
+| `content()` | Su texto, tal como está guardado |
+| `subpath()` | Lo que va tras `#` en la incrustación (`![[Libros.base#Vista]]`), o `null` |
+| `source()` | La nota que lo muestra: la que lo incrusta, o el propio archivo en su pestaña |
+| `darkTheme()` | Si la página es oscura |
+
+Devuelve el HTML que se muestra, o `null` para un aviso de que no se pudo dibujar. Se usa:
+- en la pestaña del archivo, sobre su texto; un botón de la cabecera cambia entre la vista y el
+  texto, que se edita y se guarda como una nota;
+- donde una nota lo incrusta, en la vista de lectura, en el Live Preview y en lo que dibuja
+  `renderMarkdown`.
+
+Se llama fuera del hilo de JavaFX, cada vez que se vuelve a dibujar. El HTML va tal cual, sin
+estilos del plugin alrededor: incluye su `<style>` y escapa lo que venga de la bóveda. No se
+ejecutan scripts; los controles sin script (radio y CSS) funcionan, y `actionLink` llega al
+plugin. Si lanza una excepción, sale un aviso con el mensaje y el resto de la página sigue. Un
+archivo dibujado dentro de otro se corta a los dos niveles.
+
+`refreshFileViews()` vuelve a dibujar los archivos abiertos en su pestaña cuando cambia algo del
+plugin que no es la bóveda (la vista elegida, por ejemplo); los cambios de la bóveda ya los
+redibujan. Las vistas se quitan al desactivar el plugin.
+
+### Herramientas MCP (`registerMcpTool`)
+
+`registerMcpTool(String nombre, String descripción, Map<String, Object> inputSchema,
+McpToolHints pistas, McpToolHandler handler)` ofrece a los agentes una herramienta que el plugin
+del servidor MCP, cuando está activo, lista y atiende junto a las suyas; así se atienden
+`query_base` y `create_base` de Bases. Los plugins no ven el código de los demás: el registro
+está en la app.
+
+- **Nombre:** minúsculas, cifras y `_`, empieza por letra, máximo 64. El mismo nombre sustituye
+  la herramienta; uno que ya tiene otro plugin se rechaza (`false`), y el de una herramienta del
+  propio servidor no se atiende.
+- **Argumentos:** `inputSchema` es un objeto JSON Schema (`{"type": "object", "properties": …}`);
+  el handler los recibe como `Map` (números como `Number`, listas como `List`, objetos como
+  `Map`).
+- **Pistas:** `McpToolHints.READS` para una herramienta que solo lee, `McpToolHints.writes(destructive,
+  idempotent)` para una que escribe: `destructive` cuando quita o sobrescribe lo que había,
+  `idempotent` cuando repetirla con los mismos argumentos no cambia nada más. Se le dicen al
+  cliente antes de llamarla (un cliente puede preguntar al usuario antes de una destructiva). Sin
+  pistas se toma como una herramienta que puede quitar contenido.
+- **Resultado:** un `McpToolResult`: `of(texto)`, `of(texto, datos)` (lo mismo como un objeto que
+  el agente lee campo a campo) o `error(mensaje)`. Una excepción del handler le llega al agente
+  como error con su mensaje.
+
+Lo que las herramientas del propio servidor hacen por sí mismas, la de un plugin tiene que
+hacerlo:
+
+- **Notas privadas:** nunca devolver, buscar ni cambiar una (`Note.isPrivate()`), aunque esté
+  desbloqueada en la app.
+- **La bóveda:** nunca leer ni escribir fuera de ella. Una ruta que da un agente puede ser
+  absoluta o salir con `..`: hay que rechazarla antes de usarla.
+- **Avisar a la app de lo que cambió:** publicar un `NoteEvents.ExternalNoteChangesEvent` con lo
+  creado, cambiado o borrado, cuando ha terminado y solo si ha pasado; la app actualiza el
+  explorador, las listas y la nota abierta como con un cambio hecho fuera de ella, y muestra una
+  tanda de ellos una sola vez (`VaultWatchSupport` los agrupa, los publique quien los publique).
+- **Hilos:** el handler se ejecuta en el hilo del servidor, no en el de JavaFX: no puede tocar
+  la interfaz, y lo que comparte con el resto del plugin tiene que poder usarse desde dos hilos.
+- **Al desactivar:** las herramientas se quitan al desactivar el plugin; `unregisterMcpTools()`
+  las quita antes.
 
 ### Colores del tema
 

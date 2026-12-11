@@ -15,11 +15,13 @@ import java.util.function.UnaryOperator;
  * @param templater           Templater's syntax and its templates by folder
  * @param obsidianImportAsked whether importing Obsidian's settings has already been offered
  * @param startup             what opens with the vault, and its home page
+ * @param linkUpdate          whether the links to a file renamed or moved in the app are
+ *                            written again to reach it: asked each time, always or never
  * @author Edu Díaz (RGiskard7)
  * @since 2.6.0
  */
 public record VaultSettings(Templates templates, DailyNotes daily, NewNotes newNotes, Templater templater,
-        boolean obsidianImportAsked, Startup startup) {
+        boolean obsidianImportAsked, Startup startup, LinkUpdate linkUpdate) {
 
     /** The date format of templates and daily notes when none is set: Obsidian's. */
     public static final String DEFAULT_DATE_FORMAT = "YYYY-MM-DD";
@@ -32,35 +34,40 @@ public record VaultSettings(Templates templates, DailyNotes daily, NewNotes newN
         newNotes = newNotes != null ? newNotes : new NewNotes(null, "");
         templater = templater != null ? templater : new Templater(false, false, null);
         startup = startup != null ? startup : new Startup("", null, null);
+        linkUpdate = linkUpdate != null ? linkUpdate : LinkUpdate.ASK;
     }
 
     /** No setting chosen. */
     public static VaultSettings defaults() {
-        return new VaultSettings(null, null, null, null, false, null);
+        return new VaultSettings(null, null, null, null, false, null, null);
     }
 
     public VaultSettings withTemplates(Templates value) {
-        return new VaultSettings(value, daily, newNotes, templater, obsidianImportAsked, startup);
+        return new VaultSettings(value, daily, newNotes, templater, obsidianImportAsked, startup, linkUpdate);
     }
 
     public VaultSettings withDaily(DailyNotes value) {
-        return new VaultSettings(templates, value, newNotes, templater, obsidianImportAsked, startup);
+        return new VaultSettings(templates, value, newNotes, templater, obsidianImportAsked, startup, linkUpdate);
     }
 
     public VaultSettings withNewNotes(NewNotes value) {
-        return new VaultSettings(templates, daily, value, templater, obsidianImportAsked, startup);
+        return new VaultSettings(templates, daily, value, templater, obsidianImportAsked, startup, linkUpdate);
     }
 
     public VaultSettings withTemplater(Templater value) {
-        return new VaultSettings(templates, daily, newNotes, value, obsidianImportAsked, startup);
+        return new VaultSettings(templates, daily, newNotes, value, obsidianImportAsked, startup, linkUpdate);
     }
 
     public VaultSettings withObsidianImportAsked(boolean value) {
-        return new VaultSettings(templates, daily, newNotes, templater, value, startup);
+        return new VaultSettings(templates, daily, newNotes, templater, value, startup, linkUpdate);
     }
 
     public VaultSettings withStartup(Startup value) {
-        return new VaultSettings(templates, daily, newNotes, templater, obsidianImportAsked, value);
+        return new VaultSettings(templates, daily, newNotes, templater, obsidianImportAsked, value, linkUpdate);
+    }
+
+    public VaultSettings withLinkUpdate(LinkUpdate value) {
+        return new VaultSettings(templates, daily, newNotes, templater, obsidianImportAsked, startup, value);
     }
 
     /** These settings with every path under the folder {@code from} now under {@code to}. */
@@ -72,7 +79,8 @@ public record VaultSettings(Templates templates, DailyNotes daily, NewNotes newN
                 new NewNotes(newNotes.location(), move.apply(newNotes.folder())),
                 new Templater(templater.enabled(), templater.triggerOnCreate(), templater.folderTemplates().stream()
                         .map(t -> new FolderTemplate(move.apply(t.folder()), move.apply(t.template()))).toList()),
-                obsidianImportAsked, new Startup(move.apply(startup.home()), startup.tabs(), startup.front()));
+                obsidianImportAsked, new Startup(move.apply(startup.home()), startup.tabs(), startup.front()),
+                linkUpdate);
     }
 
     private static String moved(String path, String from, String to) {
@@ -145,6 +153,11 @@ public record VaultSettings(Templates templates, DailyNotes daily, NewNotes newN
             tabs = tabs != null ? tabs : StartupTabs.LAST_SESSION;
             front = front != null ? front : StartupFront.LAST_ACTIVE;
         }
+    }
+
+    /** Whether links follow a file renamed or moved in the app: asked each time, always, never. */
+    public enum LinkUpdate {
+        ASK, ALWAYS, NEVER
     }
 
     /** Where a new note is created: the folder in view, the vault's root, or a given folder. */

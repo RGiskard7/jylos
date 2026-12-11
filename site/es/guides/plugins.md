@@ -27,7 +27,7 @@ Hay dos tipos de plugins:
 MCP Server abre un puerto local, y Publish y Auto Backup escriben ficheros fuera de tu bóveda, así
 que empiezan apagados hasta que los quieras. Al actualizar Jylos, cada plugin sigue como lo tenías.
 
-Ver también la [guía de Dataview](/es/guides/dataview).
+Ver también la [guía de Dataview](/es/guides/dataview) y la [guía de Bases](/es/guides/bases).
 
 ## Modo restringido
 
@@ -55,9 +55,16 @@ Un plugin extiende `AbstractPlugin` y recibe un `PluginContext` que expone estos
 - `registerSidePanel(...)` — un nodo en el panel derecho.
 - `registerPreviewEnhancer(...)` — CSS/JS y post-procesado HTML por nota para la vista previa.
 - `registerToolbarButton(...)` — un botón en la barra de herramientas principal.
+- `registerNewTabAction(...)` — una ficha en la pestaña vacía, como *Nueva base*.
+- `registerMcpTool(...)` — una herramienta que los agentes llaman por el servidor MCP, como `query_base` de Bases.
 - `registerStatusBarItem(...)` — un elemento en la barra de estado, que el plugin guarda y actualiza.
 - `registerEditorHook(...)` — `onBeforeTextInsert`, `onBeforeSave`, `onAfterSave`.
 - `registerEditorBlockRenderer(...)` — renderiza un bloque cercado inline en Live Preview.
+- `registerEditorInlineRenderer(...)` — dibuja en Live Preview el código en línea que empieza por un prefijo, como `` `= …` `` de Dataview.
+- `registerFileView(...)` — dibuja un tipo de archivo que no es una nota en su pestaña y donde una nota lo incrusta, como hace Bases con los `.base`.
+- `registerActionHandler(...)` y `actionLink(...)` — hacen que algo que dibuja el plugin (una casilla, un botón) se pueda pulsar en la vista de lectura y en Live Preview.
+- `registerMcpResource(...)` — un recurso que los agentes leen por el servidor MCP, como una guía.
+- `renderMarkdown(...)` — el HTML de la vista de lectura para un trozo de Markdown escrito en una nota; `getOpenNote()` e `insertText(...)` — la nota abierta en el editor y escribir en su cursor; `getNoteService().properties(nota)` — las propiedades de una nota, sin leer el archivo.
 - Acceso al bus de eventos, diálogos con tema, diálogos de progreso y preferencias por plugin.
 
 Cada plugin recibe su propio classloader con un límite impuesto: puede alcanzar la superficie documentada de la API de plugins, pero las peticiones a otras clases internas `com.example.jylos.*` fallan rápido.

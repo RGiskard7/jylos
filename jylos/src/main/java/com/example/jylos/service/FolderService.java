@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BiConsumer;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
@@ -45,6 +47,8 @@ public class FolderService {
     private final FolderColorStore colors;
     /** The vault's settings, which name folders by path; {@code null} where they are not kept. */
     private final VaultSettingsStore settings;
+    /** Hear where a folder renamed or moved was and is. */
+    private final List<BiConsumer<String, String>> folderMoved = new CopyOnWriteArrayList<>();
 
     /**
      * Creates a new FolderService with the required DAOs.
@@ -175,6 +179,8 @@ public class FolderService {
         if (colors != null) {
             colors.move(previousId, folder.getId());
         }
+        // The notes inside changed path too: listed where they were, they would be lost.
+        noteDAO.refreshCache();
         settingsFollow(previousPath, folder.getId());
         return folder;
     }
@@ -423,19 +429,42 @@ public class FolderService {
         settingsFollow(previousPath, folder.getId());
     }
 
-    /** The path of the folder {@code folderId} in the vault, as the settings name it. */
-    private String pathOf(String folderId) {
-        return settings != null ? FolderPaths.of(folderDAO, noteDAO.storageRoot().isPresent(), folderId) : "";
+    /**
+     * Tells {@code listener} where each folder renamed or moved here was and where it is now,
+     * by its path in the vault ({@code Notas}, {@code Archivo/Notas}), until the returned
+     * action is run.
+     */
+    public Runnable addFolderMovedListener(BiConsumer<String, String> listener) {
+        if (listener == null) {
+            return () -> { };
+        }
+        folderMoved.add(listener);
+        return () -> folderMoved.remove(listener);
     }
 
-    /** The settings naming the folder that was at {@code previousPath} follow it to where {@code folderId} is now. */
+    /** The path of the folder {@code folderId} in the vault, when someone follows folders. */
+    private String pathOf(String folderId) {
+        return settings != null || !folderMoved.isEmpty()
+                ? FolderPaths.of(folderDAO, noteDAO.storageRoot().isPresent(), folderId) : "";
+    }
+
+    /**
+     * The settings naming the folder that was at {@code previousPath} follow it to where
+     * {@code folderId} is now, and the listener hears of it.
+     */
     private void settingsFollow(String previousPath, String folderId) {
-        if (settings == null || previousPath.isEmpty()) {
+        if (previousPath.isEmpty()) {
             return;
         }
         String now = pathOf(folderDAO.currentId(folderId));
-        if (!now.isEmpty() && !now.equals(previousPath)) {
+        if (now.isEmpty() || now.equals(previousPath)) {
+            return;
+        }
+        if (settings != null) {
             settings.movePath(previousPath, now);
+        }
+        for (BiConsumer<String, String> listener : folderMoved) {
+            listener.accept(previousPath, now);
         }
     }
 

@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -62,9 +63,15 @@ public final class CanvasModel {
      * @param url URL for link nodes
      * @param label optional display label
      * @param color optional Obsidian color token
+     * @param subpath for a file node, the part of the file it shows ({@code #Heading} or
+     *        {@code #^block}), or empty for the whole file
+     * @param background for a group, the vault path of its background image, or empty
+     * @param backgroundStyle for a group, how its background fills it: {@code cover} (the
+     *        default), {@code ratio} or {@code repeat}
      */
     public record CanvasNode(String id, String type, double x, double y, double width, double height,
-            String text, String file, String url, String label, String color) {
+            String text, String file, String url, String label, String color,
+            String subpath, String background, String backgroundStyle) {
     }
 
     /**
@@ -77,9 +84,21 @@ public final class CanvasModel {
      * @param toSide optional target side
      * @param label optional edge label
      * @param color optional Obsidian color token
+     * @param fromEnd how the edge ends at its source: {@code arrow}, or {@code none} (the default)
+     * @param toEnd how the edge ends at its target: {@code none}, or {@code arrow} (the default)
      */
     public record CanvasEdge(String id, String fromNode, String toNode,
-            String fromSide, String toSide, String label, String color) {
+            String fromSide, String toSide, String label, String color, String fromEnd, String toEnd) {
+
+        /** Whether an arrowhead is drawn where the edge leaves its source. */
+        public boolean arrowAtStart() {
+            return "arrow".equals(fromEnd);
+        }
+
+        /** Whether an arrowhead is drawn where the edge reaches its target. */
+        public boolean arrowAtEnd() {
+            return !"none".equals(toEnd);
+        }
     }
 
     /**
@@ -93,6 +112,48 @@ public final class CanvasModel {
         parseNodes(obj, nodes);
         parseEdges(obj, edges);
         return new CanvasDoc(nodes, edges);
+    }
+
+    /**
+     * What a canvas links to, as a note's links are kept: {@code notes}, the notes its cards
+     * show (their path, with the section they show) and the {@code [[links]]} of its text
+     * cards; {@code files}, the other files its cards show (PDF, image, canvas…), the files
+     * its text cards link to or embed, and its groups' background images. Each as written,
+     * in the order of the cards.
+     */
+    public record Links(List<String> notes, List<String> files) {
+    }
+
+    /** The links of the canvas {@code json} (see {@link Links}); none for an invalid one. */
+    public static Links linksOf(String json) {
+        List<String> notes = new ArrayList<>();
+        List<String> files = new ArrayList<>();
+        for (CanvasNode node : parse(json).nodes()) {
+            switch (node.type()) {
+                case "file" -> {
+                    if (node.file().isBlank()) {
+                        break;
+                    }
+                    if (node.file().toLowerCase(Locale.ROOT).endsWith(".md")) {
+                        notes.add(node.file() + node.subpath());
+                    } else {
+                        files.add(node.file());
+                    }
+                }
+                case "text" -> {
+                    notes.addAll(WikiLinkResolver.extractRawLinks(node.text()));
+                    files.addAll(WikiLinkResolver.extractFileLinks(node.text()));
+                }
+                case "group" -> {
+                    if (!node.background().isBlank()) {
+                        files.add(node.background());
+                    }
+                }
+                default -> {
+                }
+            }
+        }
+        return new Links(List.copyOf(notes), List.copyOf(files));
     }
 
     /** Parses {@code json} to a root object, or an empty object for null/blank/invalid input. */
@@ -255,6 +316,32 @@ public final class CanvasModel {
             }
         }
 
+        /**
+         * Sets whether an edge has an arrowhead at its source and at its target, writing only
+         * what differs from the default (no arrow at the source, an arrow at the target).
+         */
+        public void setEdgeEnds(String id, boolean arrowAtStart, boolean arrowAtEnd) {
+            if (id == null || !root.get("edges").isJsonArray()) {
+                return;
+            }
+            for (JsonElement el : root.getAsJsonArray("edges")) {
+                if (el.isJsonObject() && id.equals(str(el.getAsJsonObject(), "id"))) {
+                    JsonObject edge = el.getAsJsonObject();
+                    if (arrowAtStart) {
+                        edge.addProperty("fromEnd", "arrow");
+                    } else {
+                        edge.remove("fromEnd");
+                    }
+                    if (arrowAtEnd) {
+                        edge.remove("toEnd");
+                    } else {
+                        edge.addProperty("toEnd", "none");
+                    }
+                    return;
+                }
+            }
+        }
+
         private static void applyColorProperty(JsonObject o, String color) {
             if (color == null || color.isBlank()) {
                 o.remove("color");
@@ -285,6 +372,55 @@ public final class CanvasModel {
                     n.addProperty("label", label);
                 }
             });
+        }
+
+        /** Sets (or clears, when blank) the part of its file a file node shows: {@code #Heading} or {@code #^block}. */
+        /** Points the file card {@code id} to {@code file} (a vault path), keeping what it shows of it. */
+        public void setNodeFile(String id, String file) {
+            forNode(id, n -> n.addProperty("file", file == null ? "" : file));
+        }
+
+        public void setNodeSubpath(String id, String subpath) {
+            forNode(id, n -> setOrRemove(n, "subpath", subpath));
+        }
+
+        /**
+         * Sets a group's background image and how it fills the group ({@code cover},
+         * {@code ratio} or {@code repeat}; blank for the default); a blank path clears both.
+         */
+        public void setGroupBackground(String id, String path, String style) {
+            forNode(id, n -> {
+                boolean none = path == null || path.isBlank();
+                setOrRemove(n, "background", path);
+                setOrRemove(n, "backgroundStyle", none ? null : style);
+            });
+        }
+
+        private static void setOrRemove(JsonObject o, String key, String value) {
+            if (value == null || value.isBlank()) {
+                o.remove(key);
+            } else {
+                o.addProperty(key, value);
+            }
+        }
+
+        /**
+         * Turns the text card {@code id} into a card of the file {@code fileRef}, keeping its id
+         * (so its connections), place, size and colour.
+         *
+         * @return whether a text card with that id was there
+         */
+        public boolean convertToFile(String id, String fileRef) {
+            boolean[] done = {false};
+            forNode(id, n -> {
+                if ("text".equals(str(n, "type"))) {
+                    n.addProperty("type", "file");
+                    n.remove("text");
+                    n.addProperty("file", fileRef);
+                    done[0] = true;
+                }
+            });
+            return done[0];
         }
 
         /** Updates the {@code text} of a text node. */
@@ -326,6 +462,43 @@ public final class CanvasModel {
                 return;
             }
             root.add("edges", filtered(root.getAsJsonArray("edges"), o -> !id.equals(str(o, "id"))));
+        }
+
+        /**
+         * Puts the cards {@code ids} over the others: last in the file, in the order they had.
+         * Each card moves whole; whether anything changed.
+         */
+        public boolean bringToFront(Collection<String> ids) {
+            return restack(ids, true);
+        }
+
+        /**
+         * Puts the cards {@code ids} under the others: first in the file, in the order they had.
+         * Each card moves whole; whether anything changed.
+         */
+        public boolean sendToBack(Collection<String> ids) {
+            return restack(ids, false);
+        }
+
+        private boolean restack(Collection<String> ids, boolean toFront) {
+            if (ids == null || ids.isEmpty() || !root.has("nodes") || !root.get("nodes").isJsonArray()) {
+                return false;
+            }
+            JsonArray nodes = root.getAsJsonArray("nodes");
+            JsonArray moving = new JsonArray();
+            JsonArray staying = new JsonArray();
+            for (JsonElement el : nodes) {
+                boolean picked = el.isJsonObject() && ids.contains(str(el.getAsJsonObject(), "id"));
+                (picked ? moving : staying).add(el);
+            }
+            JsonArray restacked = new JsonArray();
+            restacked.addAll(toFront ? staying : moving);
+            restacked.addAll(toFront ? moving : staying);
+            if (restacked.equals(nodes)) {
+                return false;
+            }
+            root.add("nodes", restacked);
+            return true;
         }
 
         /** Removes a node and every edge attached to it. */
@@ -456,7 +629,8 @@ public final class CanvasModel {
                     num(n, "x"), num(n, "y"),
                     num(n, "width"), num(n, "height"),
                     str(n, "text"), str(n, "file"), str(n, "url"),
-                    str(n, "label"), str(n, "color")));
+                    str(n, "label"), str(n, "color"),
+                    str(n, "subpath"), str(n, "background"), str(n, "backgroundStyle")));
         }
     }
 
@@ -477,7 +651,8 @@ public final class CanvasModel {
             out.add(new CanvasEdge(
                     str(e, "id"), from, to,
                     str(e, "fromSide"), str(e, "toSide"),
-                    str(e, "label"), str(e, "color")));
+                    str(e, "label"), str(e, "color"),
+                    str(e, "fromEnd"), str(e, "toEnd")));
         }
     }
 

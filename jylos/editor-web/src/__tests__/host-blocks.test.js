@@ -52,4 +52,21 @@ describe("host-rendered block layout", () => {
     expect(getComputedStyle(block).whiteSpace).toBe("normal");
     view.destroy();
   });
+
+  it("fits the images of an embedded note to the block, and leaves emoji as they are", () => {
+    const parent = document.createElement("div");
+    document.body.appendChild(parent);
+    const doc = "![[Con imagen]]\n\nfin";
+    const view = new EditorView({
+      state: State.create({ doc, selection: { anchor: doc.length }, extensions: [blockRenderField, livePreview()] }),
+      parent
+    });
+    view.dispatch({ effects: setBlockRenders.of({ "embed\nCon imagen":
+      "<div class=\"embed\"><p>Texto <img class=\"emoji\" src=\"data:image/png;base64,AA\"></p>"
+        + "<p><img src=\"data:image/png;base64,BB\" alt=\"\"></p></div>" }) });
+    const images = [...view.dom.querySelectorAll(".cm-live-block-render img")];
+    expect(images.map(img => [img.className, getComputedStyle(img).maxWidth, getComputedStyle(img).height]))
+      .toEqual([["emoji", "", ""], ["", "100%", "auto"]]);
+    view.destroy();
+  });
 });

@@ -191,6 +191,22 @@ calling it.
 | `remove_tag` | Removes a tag from one note |
 | `rename_tag` | Renames a tag across the whole vault |
 
+**Canvases** (`.canvas`, the open JSON Canvas format)
+
+| Tool | Does |
+|------|------|
+| `read_canvas` | A canvas's cards (id, type, position, size, text, file and its section, url, label, background, colour) and the connections between them, with their arrows |
+| `create_canvas` | Creates a canvas, empty or with cards and connections, in a folder that exists; never over a file that is there |
+| `add_to_canvas` | Adds cards and connections; a card without `x`/`y` goes in a row below what the canvas has, and a connection can name a card of the same call by its `ref` |
+| `update_canvas_node` | Changes a card's text, label, colour, position or size; what is not given stays |
+| `remove_from_canvas` | Takes cards (with their connections) and connections out |
+
+They edit the file through the app's own canvas model, so every other field of it, also those
+Jylos does not know, stays as it was. A call is checked whole before anything is written: a
+connection to a card that is not there, or a colour or side that is not one, leaves the file
+untouched and says why. An encrypted (private) canvas is neither read nor changed. A canvas open
+in the app shows the change at once.
+
 A note's id is its path inside the vault, so `rename_note` and `move_note` change it.
 Both return the new id — use it for any further call, or the next one will not resolve.
 
@@ -213,6 +229,40 @@ what it changed instead. A tool that fails or is refused publishes nothing. A ru
 2 s after the first at most), so the lists are not rebuilt once per note. The plugin test
 fails if a tool the server declares as writing (`readOnlyHint: false`) has no check of what
 it reports, so a new write tool cannot forget it.
+
+### Format guides (resources)
+
+The server also offers resources: guides an agent reads before it writes a format the tools
+handle, so a canvas or a base it writes reads as one.
+
+| Resource | What it explains |
+| --- | --- |
+| `jylos://guides/notes` | The syntax of a note: properties (YAML 1.2, the names that mean something), links, embeds, tags, callouts, highlights, comments, tasks, block ids, footnotes, math, and how the note tools take properties (`read_note` gives the text without them; `update_note` without them keeps them) |
+| `jylos://guides/canvas` | The canvas format (JSON Canvas): cards and their types, a note's section, a group's background, connections, sides, arrows, colours, and how the canvas tools take them |
+| `jylos://guides/bases` | The base format, offered by the Bases plugin while it is on: filters, formulas, properties, views (table, list, cards), sorting, grouping, summaries and the functions of formulas |
+
+The server's instructions and the descriptions of the tools that write those formats point to
+them. A plugin offers its own with `PluginContext.registerMcpResource` (see
+[PLUGINS.md](PLUGINS.md)); as with tools, they come and go while the server runs (the clients are
+told, `notifications/resources/list_changed`), and one never takes the address of one of the
+server's own. The guides are checked by tests: the notes guide's example is drawn by the reading view as it
+says (links, embeds, tags, callout, tasks…) and its properties read as properties; the canvas
+guide's example reads as a canvas; the Bases guide's example runs as a base and every formula it
+cites works.
+
+### Tools other plugins offer
+
+A plugin can offer agents tools of its own with `PluginContext.registerMcpTool` (see
+[PLUGINS.md](PLUGINS.md)); the server lists and serves them next to its own, without either
+plugin seeing the other's code. A tool offered, replaced or taken away while the server runs
+(a plugin turned on or off) is added, replaced or removed, and the clients are told the list
+changed (`notifications/tools/list_changed`). A plugin's tool never takes the name of one of
+the server's own: it is not served. Bases offers two:
+
+| Tool | What it does |
+| --- | --- |
+| `query_base` | Runs a base (a `.base` file, by its path, or a base's YAML) and returns the rows of one of its views: each row's file and the values of the view's columns, as data and as text. Private notes are never included |
+| `create_base` | Creates a `.base` file from its YAML, checked before anything is written; an existing file is never written over |
 
 ### Deliberately not exposed
 

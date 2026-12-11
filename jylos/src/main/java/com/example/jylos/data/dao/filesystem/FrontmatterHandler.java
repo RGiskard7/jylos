@@ -129,7 +129,10 @@ public final class FrontmatterHandler {
      *       were; of the fields an older Jylos wrote ({@link #isJylosFrontmatter}) only
      *       {@code created} stays.</li>
      *   <li>Unchanged properties are copied byte for byte (comments, quotes, order, line ends),
-     *       and so are properties that do not read as YAML, which Jylos cannot know.</li>
+     *       and so are properties that do not read as YAML, which Jylos cannot know. When some
+     *       change, only their text is written ({@link FrontmatterEdit}); the block is written
+     *       again whole only when its text cannot be followed (written in one line, repeated
+     *       names) or was written by an older Jylos.</li>
      *   <li>A note with no properties is written without a properties block.</li>
      *   <li>Its {@code tags:} keep the ones it had that the note still has, in their order, and
      *       gain those added from the app; a {@code #tag} of the text stays in the text.</li>
@@ -142,6 +145,39 @@ public final class FrontmatterHandler {
         if (previous == null) {
             return before.head() + text; // unreadable properties: kept as the user wrote them
         }
+        boolean byJylos = isJylosFrontmatter(previous);
+        Map<String, Object> root = rootOf(note, previous, previousFile);
+        if (before != null && root.equals(previous)) {
+            return before.head() + text;
+        }
+        if (root.isEmpty()) {
+            return text;
+        }
+        String yaml = trimTrailingDocumentMarker(newYamlDumper().dump(root));
+        if (before != null && !byJylos) {
+            String edited = FrontmatterEdit.edit(before.yaml(), previous, root,
+                    map -> trimTrailingDocumentMarker(newYamlDumper().dump(map)),
+                    value -> newYamlDumper(DumperOptions.FlowStyle.FLOW).dump(value).stripTrailing());
+            if (edited != null && readsAs(edited, yaml)) {
+                int yamlStart = skipLineBreak(before.head(), SEPARATOR.length());
+                return before.head().substring(0, yamlStart) + edited
+                        + before.head().substring(yamlStart + before.yaml().length()) + text;
+            }
+        }
+        String lineEnd = before != null && before.head().contains("\r\n") ? "\r\n" : "\n";
+        if (!"\n".equals(lineEnd)) {
+            yaml = yaml.replace("\n", lineEnd);
+        }
+        // New properties go right before the text, as Obsidian writes them; existing ones keep their gap.
+        return SEPARATOR + lineEnd + yaml + SEPARATOR + lineEnd + (before != null ? before.gap() : "") + text;
+    }
+
+    /**
+     * The properties of {@code note} as they go in its file, by key and in their order, given
+     * those of the file as it is ({@code previous}, read from {@code previousFile}; empty and
+     * {@code null} for a new note).
+     */
+    private static Map<String, Object> rootOf(Note note, Map<String, Object> previous, String previousFile) {
         boolean byJylos = isJylosFrontmatter(previous);
         Map<String, Object> root = new LinkedHashMap<>();
 
@@ -208,19 +244,7 @@ public final class FrontmatterHandler {
 
         root = inPreviousOrder(root, previous);
         root = withAdded(root, previous, note);
-        if (before != null && root.equals(previous)) {
-            return before.head() + text;
-        }
-        if (root.isEmpty()) {
-            return text;
-        }
-        String lineEnd = before != null && before.head().contains("\r\n") ? "\r\n" : "\n";
-        String yaml = trimTrailingDocumentMarker(newYamlDumper().dump(root));
-        if (!"\n".equals(lineEnd)) {
-            yaml = yaml.replace("\n", lineEnd);
-        }
-        // New properties go right before the text, as Obsidian writes them; existing ones keep their gap.
-        return SEPARATOR + lineEnd + yaml + SEPARATOR + lineEnd + (before != null ? before.gap() : "") + text;
+        return root;
     }
 
     /**
@@ -447,9 +471,42 @@ public final class FrontmatterHandler {
 
     /** The properties of {@code note} as they would be written, by key, in their order. */
     public static Map<String, Object> propertiesOf(Note note) {
-        FrontmatterBlock block = extractLeadingFrontmatter(generate(note));
-        Map<String, Object> properties = block != null ? readableYaml(block.yaml()) : null;
-        return properties != null ? properties : new LinkedHashMap<>();
+        Map<String, Object> properties = new LinkedHashMap<>();
+        rootOf(note, Map.of(), null).forEach((key, value) -> properties.put(key, asRead(value)));
+        return properties;
+    }
+
+    /**
+     * {@code value} as it is read back once written: a whole number as the reader builds it
+     * ({@code int}, {@code long} or {@link BigInteger}, by its size), a set as a list, and the
+     * same inside lists and maps (keys as text).
+     */
+    private static Object asRead(Object value) {
+        if (value instanceof Integer || value instanceof Long || value instanceof Short || value instanceof Byte
+                || value instanceof BigInteger) {
+            BigInteger whole = value instanceof BigInteger big ? big : BigInteger.valueOf(((Number) value).longValue());
+            if (whole.bitLength() < 32) {
+                return whole.intValue();
+            }
+            return whole.bitLength() < 64 ? (Object) whole.longValue() : whole;
+        }
+        if (value instanceof Map<?, ?> map) {
+            Map<String, Object> read = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                if (entry.getKey() != null) {
+                    read.put(String.valueOf(entry.getKey()), asRead(entry.getValue()));
+                }
+            }
+            return read;
+        }
+        if (value instanceof Collection<?> items) {
+            List<Object> read = new ArrayList<>(items.size());
+            for (Object item : items) {
+                read.add(asRead(item));
+            }
+            return read;
+        }
+        return value;
     }
 
     /**
@@ -712,8 +769,29 @@ public final class FrontmatterHandler {
                 loaderOptions, new FrontmatterResolver());
     }
 
+    /**
+     * Whether the properties {@code edited} keeps the user's text of are read as those
+     * {@code written} again would be: the same names, in the same order, with the same values.
+     */
+    private static boolean readsAs(String edited, String written) {
+        Map<String, Object> mine = readableYaml(edited);
+        Map<String, Object> theirs = readableYaml(written);
+        return mine != null && theirs != null && mine.equals(theirs)
+                && List.copyOf(mine.keySet()).equals(List.copyOf(theirs.keySet()));
+    }
+
     private static Yaml newYamlDumper() {
+        return newYamlDumper(DumperOptions.FlowStyle.BLOCK);
+    }
+
+    private static Yaml newYamlDumper(DumperOptions.FlowStyle style) {
         DumperOptions options = createDumperOptions();
+        options.setDefaultFlowStyle(style);
+        if (style == DumperOptions.FlowStyle.FLOW) {
+            options.setPrettyFlow(false); // [a, b], in one line
+            options.setWidth(Integer.MAX_VALUE);
+            options.setSplitLines(false);
+        }
         LoaderOptions loaderOptions = new LoaderOptions();
         // The reader's resolver: a date stays plain text ("created: 2026-01-01"), as Obsidian writes it.
         return new Yaml(new FrontmatterConstructor(loaderOptions), new EmptyNullRepresenter(options), options, loaderOptions,

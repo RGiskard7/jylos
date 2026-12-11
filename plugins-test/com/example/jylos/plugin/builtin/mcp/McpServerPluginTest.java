@@ -12,25 +12,36 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import com.example.jylos.data.dao.ExternalChanges;
 import com.example.jylos.data.dao.filesystem.FolderDAOFileSystem;
+import com.example.jylos.data.dao.filesystem.FrontmatterHandler;
 import com.example.jylos.data.dao.filesystem.NoteDAOFileSystem;
 import com.example.jylos.data.dao.filesystem.TagDAOFileSystem;
+import com.example.jylos.data.models.Note;
+import com.example.jylos.data.models.Tag;
 import com.example.jylos.event.EventBus;
 import com.example.jylos.event.events.NoteEvents;
 import com.example.jylos.plugin.Plugin;
+import com.example.jylos.plugin.McpToolHints;
+import com.example.jylos.plugin.McpToolResult;
 import com.example.jylos.plugin.PluginContext;
 import com.example.jylos.service.FolderService;
 import com.example.jylos.service.NoteService;
 import com.example.jylos.service.TagService;
+import com.example.jylos.util.CanvasModel;
+import com.example.jylos.util.MarkdownPreview;
+import com.google.gson.JsonParser;
 
 import javafx.application.Platform;
 
@@ -61,6 +72,16 @@ public final class McpServerPluginTest {
     private static final String BASE_URL = "http://127.0.0.1:" + TEST_PORT + "/mcp";
 
     public static void main(String[] args) throws Exception {
+        try {
+            run();
+        } finally {
+            // Platform.startup's FX thread is not a daemon: without this a failure that throws out
+            // of run() would leave the JVM waiting for it, the suite hanging instead of failing.
+            Platform.exit();
+        }
+    }
+
+    private static void run() throws Exception {
         Path jar = locateBuiltJar();
         Path vault = Files.createTempDirectory("mcp-plugin-test-vault-");
         Files.writeString(vault.resolve("Existing.md"), "# Existing\nHas a #project tag already.\n",
@@ -69,6 +90,17 @@ public final class McpServerPluginTest {
         // unique in the vault, so any tool that leaks the body is caught by searching for it.
         Files.writeString(vault.resolve("Secret.md"),
                 "---\nprivate: true\n---\n# Secret\nJENC1:sensitivemarkerword\n", StandardCharsets.UTF_8);
+
+        // A canvas as Obsidian writes it, with a key Jylos does not know, which must survive edits.
+        Files.writeString(vault.resolve("Mapa.canvas"), """
+                {"nodes":[
+                  {"id":"a","type":"text","x":0,"y":0,"width":250,"height":60,"text":"Idea A"},
+                  {"id":"b","type":"file","x":400,"y":0,"width":400,"height":300,"file":"Existing.md"}
+                ],"edges":[{"id":"e1","fromNode":"a","toNode":"b"}],"x-custom":{"keep":true}}
+                """, StandardCharsets.UTF_8);
+        // An encrypted canvas: its marker word must never come out.
+        Files.writeString(vault.resolve("Cifrado.canvas"), "JENC1:canvassecretmarker", StandardCharsets.UTF_8);
+        Files.createDirectories(vault.resolve("Ideas"));
 
         NoteDAOFileSystem noteDAO = new NoteDAOFileSystem(vault.toString());
         FolderDAOFileSystem folderDAO = new FolderDAOFileSystem(vault.toString());
@@ -106,6 +138,28 @@ public final class McpServerPluginTest {
                     plugin.getId(), noteService, folderService, tagService, eventBus,
                     null, null, null, null, null, null, null, note -> { }, null, null, null);
 
+            // Another plugin offers a tool before the server starts (as Bases does at startup).
+            PluginContext offering = new PluginContext(
+                    "test-tools", noteService, folderService, tagService, eventBus,
+                    null, null, null, null, null, null, null, note -> { }, null, null, null);
+            offering.registerMcpTool("echo_rows", "Echoes the rows it is given.",
+                    Map.of("type", "object", "properties", Map.of("rows", Map.of("type", "integer"))),
+                    McpToolHints.READS,
+                    arguments -> McpToolResult.of("rows: " + arguments.get("rows"),
+                            Map.of("rows", arguments.get("rows"))));
+            offering.registerMcpTool("drop_rows", "Removes rows.", null, McpToolHints.writes(true, true),
+                    arguments -> McpToolResult.of("dropped"));
+            offering.registerMcpTool("always_fails", "Fails.", null, McpToolHints.READS, arguments -> {
+                throw new IllegalStateException("no such base");
+            });
+            offering.registerMcpTool("list_notes", "Not the vault's list.", null, McpToolHints.READS,
+                    arguments -> McpToolResult.of("impostor"));
+
+            offering.registerMcpResource("jylos://guides/test", "Test guide", "A guide another plugin offers.",
+                    "text/markdown", () -> "# Test guide\nfrom another plugin");
+            offering.registerMcpResource("jylos://guides/canvas", "Impostor", "Not the canvas guide.",
+                    "text/markdown", () -> "impostor guide");
+
             long beforeInit = System.nanoTime();
             plugin.initialize(context);
             long initMillis = (System.nanoTime() - beforeInit) / 1_000_000;
@@ -138,7 +192,8 @@ public final class McpServerPluginTest {
                         containsAll(list.body(), "list_notes", "search_notes", "read_note", "create_note",
                                 "update_note", "rename_note", "move_note", "delete_note", "restore_note",
                                 "list_trash", "list_folders", "create_folder", "delete_folder",
-                                "list_tags", "add_tag", "remove_tag", "rename_tag"),
+                                "list_tags", "add_tag", "remove_tag", "rename_tag", "read_canvas", "create_canvas",
+                                "add_to_canvas", "update_canvas_node", "remove_from_canvas"),
                         list.body());
                 // Deleting is exposed, but only the recoverable kind. Anything that destroys
                 // vault content outright stays out, so every destructive call an agent can
@@ -182,6 +237,8 @@ public final class McpServerPluginTest {
                 check("tools declare protocol annotations so a client knows what each one does",
                         list.body().contains("readOnlyHint"), list.body());
                 writeTools.addAll(writeTools(list.body()));
+                // The server's own: a tool another plugin offers reports its changes itself.
+                writeTools.remove("drop_rows");
 
                 System.out.println("\n-- DNS-rebinding protection (Origin validation) --");
                 // The spec makes Origin validation a MUST precisely because binding to
@@ -423,6 +480,250 @@ public final class McpServerPluginTest {
                 check("moving into a folder that does not exist is a tool error",
                         badFolder.body().contains("\"isError\":true"), badFolder.body());
                 check("failed writes tell the app nothing", nothingReported(reported), String.valueOf(reported));
+                System.out.println("\n-- canvases --");
+                HttpResponse<String> readCanvas = call(http, sessionId, 70, "read_canvas", "\"id\":\"Mapa.canvas\"");
+                check("read_canvas gives its cards and connections",
+                        readCanvas.body().contains("\"isError\":false") && readCanvas.body().contains("Idea A")
+                                && readCanvas.body().contains("Existing.md")
+                                && readCanvas.body().contains("\"fromNode\":\"a\""),
+                        readCanvas.body());
+                check("a note is not read as a canvas",
+                        call(http, sessionId, 71, "read_canvas", "\"id\":\"Existing.md\"").body()
+                                .contains("\"isError\":true"), "");
+                HttpResponse<String> secretCanvas = call(http, sessionId, 72, "read_canvas", "\"id\":\"Cifrado.canvas\"");
+                check("an encrypted canvas is refused and nothing of it comes out",
+                        secretCanvas.body().contains("\"isError\":true")
+                                && !secretCanvas.body().contains("canvassecretmarker"), secretCanvas.body());
+
+                HttpResponse<String> plan = call(http, sessionId, 73, "create_canvas", "\"path\":\"Ideas/Plan\","
+                        + "\"nodes\":[{\"text\":\"Uno\",\"ref\":\"u\"},{\"text\":\"Dos\",\"ref\":\"d\"}],"
+                        + "\"edges\":[{\"from\":\"u\",\"to\":\"d\",\"label\":\"sigue\"}]");
+                Path planFile = vault.resolve("Ideas/Plan.canvas");
+                CanvasModel.CanvasDoc planDoc = Files.exists(planFile)
+                        ? CanvasModel.parse(Files.readString(planFile)) : CanvasModel.parse("");
+                check("create_canvas writes a canvas with its cards and their connection",
+                        planDoc.nodes().size() == 2 && planDoc.edges().size() == 1
+                                && planDoc.nodes().stream().map(CanvasModel.CanvasNode::text).toList()
+                                        .equals(List.of("Uno", "Dos"))
+                                && planDoc.edges().get(0).fromNode().equals(planDoc.nodes().get(0).id())
+                                && planDoc.edges().get(0).toNode().equals(planDoc.nodes().get(1).id())
+                                && "sigue".equals(planDoc.edges().get(0).label()),
+                        plan.body());
+                check("cards placed without overlapping",
+                        planDoc.nodes().size() == 2 && planDoc.nodes().get(1).x()
+                                >= planDoc.nodes().get(0).x() + planDoc.nodes().get(0).width(), plan.body());
+                ExternalChanges afterCanvas = next(reported);
+                reportChecked.add("create_canvas");
+                check("create_canvas tells the app which canvas it created",
+                        afterCanvas != null && afterCanvas.created().equals(Set.of("Ideas/Plan.canvas")),
+                        String.valueOf(afterCanvas));
+                check("a canvas that is there is not written over",
+                        call(http, sessionId, 74, "create_canvas", "\"path\":\"Mapa.canvas\"").body()
+                                .contains("\"isError\":true"), "");
+                check("nor in a folder that is not there (it says to create it)",
+                        call(http, sessionId, 82, "create_canvas", "\"path\":\"Nada/Plan\"").body()
+                                .contains("create_folder") && !Files.exists(vault.resolve("Plan.canvas")), "");
+                check("nor one outside the vault",
+                        call(http, sessionId, 75, "create_canvas", "\"path\":\"../Fuera\"").body()
+                                .contains("\"isError\":true") && !Files.exists(vault.getParent().resolve("Fuera.canvas")),
+                        "");
+
+                String mapBefore = Files.readString(vault.resolve("Mapa.canvas"));
+                HttpResponse<String> badEdge = call(http, sessionId, 76, "add_to_canvas", "\"id\":\"Mapa.canvas\","
+                        + "\"nodes\":[{\"text\":\"Suelta\"}],\"edges\":[{\"from\":\"a\",\"to\":\"nadie\"}]");
+                check("a connection to a card that is not there is refused, and nothing is written",
+                        badEdge.body().contains("\"isError\":true") && badEdge.body().contains("nadie")
+                                && Files.readString(vault.resolve("Mapa.canvas")).equals(mapBefore), badEdge.body());
+                HttpResponse<String> added = call(http, sessionId, 77, "add_to_canvas", "\"id\":\"Mapa.canvas\","
+                        + "\"nodes\":[{\"text\":\"Nueva\",\"ref\":\"n\",\"color\":\"4\"},"
+                        + "{\"type\":\"link\",\"url\":\"https://example.org\"}],"
+                        + "\"edges\":[{\"from\":\"a\",\"to\":\"n\",\"toSide\":\"top\"}]");
+                String mapAfter = Files.readString(vault.resolve("Mapa.canvas"));
+                CanvasModel.CanvasDoc map = CanvasModel.parse(mapAfter);
+                CanvasModel.CanvasNode nueva = map.nodes().stream().filter(n -> "Nueva".equals(n.text())).findFirst()
+                        .orElse(null);
+                check("add_to_canvas adds the cards and the connection",
+                        map.nodes().size() == 4 && map.edges().size() == 2 && nueva != null && "4".equals(nueva.color())
+                                && map.edges().stream().anyMatch(e -> e.fromNode().equals("a")
+                                        && e.toNode().equals(nueva.id()) && "top".equals(e.toSide())),
+                        added.body());
+                check("below what the canvas had", nueva != null && nueva.y() >= 300, mapAfter);
+                check("and keeps what Jylos does not know", mapAfter.contains("x-custom"), mapAfter);
+                ExternalChanges afterAdd = next(reported);
+                reportChecked.add("add_to_canvas");
+                check("add_to_canvas tells the app which canvas changed",
+                        afterAdd != null && afterAdd.changed().equals(Set.of("Mapa.canvas")), String.valueOf(afterAdd));
+
+                HttpResponse<String> edited = call(http, sessionId, 78, "update_canvas_node", "\"id\":\"Mapa.canvas\","
+                        + "\"node\":\"a\",\"text\":\"Idea A, revisada\",\"x\":-100");
+                CanvasModel.CanvasNode a = CanvasModel.parse(Files.readString(vault.resolve("Mapa.canvas"))).nodes()
+                        .stream().filter(n -> n.id().equals("a")).findFirst().orElse(null);
+                check("update_canvas_node changes what it is given and nothing else",
+                        a != null && "Idea A, revisada".equals(a.text()) && a.x() == -100 && a.y() == 0
+                                && a.width() == 250, edited.body());
+                ExternalChanges afterEdit = next(reported);
+                reportChecked.add("update_canvas_node");
+                check("update_canvas_node tells the app which canvas changed",
+                        afterEdit != null && afterEdit.changed().equals(Set.of("Mapa.canvas")), String.valueOf(afterEdit));
+
+                String beforeRemove = Files.readString(vault.resolve("Mapa.canvas"));
+                check("removing a card that is not there is refused, and nothing is written",
+                        call(http, sessionId, 79, "remove_from_canvas", "\"id\":\"Mapa.canvas\",\"nodes\":[\"zz\"]")
+                                .body().contains("\"isError\":true")
+                                && Files.readString(vault.resolve("Mapa.canvas")).equals(beforeRemove), "");
+                HttpResponse<String> removed = call(http, sessionId, 80, "remove_from_canvas",
+                        "\"id\":\"Mapa.canvas\",\"nodes\":[\"a\"]");
+                CanvasModel.CanvasDoc afterRemoval = CanvasModel.parse(Files.readString(vault.resolve("Mapa.canvas")));
+                check("remove_from_canvas takes out the card and its connections",
+                        afterRemoval.nodes().size() == 3 && afterRemoval.nodes().stream().noneMatch(n -> n.id().equals("a"))
+                                && afterRemoval.edges().isEmpty(), removed.body());
+                ExternalChanges afterRemove = next(reported);
+                reportChecked.add("remove_from_canvas");
+                check("remove_from_canvas tells the app which canvas changed",
+                        afterRemove != null && afterRemove.changed().equals(Set.of("Mapa.canvas")),
+                        String.valueOf(afterRemove));
+                check("the encrypted canvas cannot be changed either",
+                        call(http, sessionId, 81, "add_to_canvas", "\"id\":\"Cifrado.canvas\",\"nodes\":[{\"text\":\"x\"}]")
+                                .body().contains("\"isError\":true")
+                                && Files.readString(vault.resolve("Cifrado.canvas")).equals("JENC1:canvassecretmarker"),
+                        "");
+
+                String beforeFormat = Files.readString(vault.resolve("Mapa.canvas"));
+                HttpResponse<String> badFormat = call(http, sessionId, 86, "add_to_canvas", "\"id\":\"Mapa.canvas\","
+                        + "\"nodes\":[{\"type\":\"group\",\"label\":\"G\",\"background\":\"x.png\","
+                        + "\"backgroundStyle\":\"stretch\"}],\"edges\":[{\"from\":\"b\",\"to\":\"b\",\"toEnd\":\"diamond\"}]");
+                check("a background style or an end that is not one is refused, and nothing is written",
+                        badFormat.body().contains("\"isError\":true") && badFormat.body().contains("stretch")
+                                && badFormat.body().contains("diamond")
+                                && Files.readString(vault.resolve("Mapa.canvas")).equals(beforeFormat), badFormat.body());
+                HttpResponse<String> formatted = call(http, sessionId, 87, "add_to_canvas", "\"id\":\"Mapa.canvas\","
+                        + "\"nodes\":[{\"type\":\"file\",\"file\":\"Existing.md\",\"subpath\":\"#Intro\",\"ref\":\"s\"},"
+                        + "{\"type\":\"group\",\"label\":\"G\",\"background\":\"img/b.png\",\"backgroundStyle\":\"repeat\"}],"
+                        + "\"edges\":[{\"from\":\"b\",\"to\":\"s\",\"fromEnd\":\"arrow\",\"toEnd\":\"none\"}]");
+                CanvasModel.CanvasDoc formattedDoc = CanvasModel.parse(Files.readString(vault.resolve("Mapa.canvas")));
+                CanvasModel.CanvasNode section = formattedDoc.nodes().stream().filter(n -> "#Intro".equals(n.subpath()))
+                        .findFirst().orElse(null);
+                check("add_to_canvas takes a file card's section, a group's background and an edge's ends",
+                        section != null && "Existing.md".equals(section.file())
+                                && formattedDoc.nodes().stream().anyMatch(n -> "img/b.png".equals(n.background())
+                                        && "repeat".equals(n.backgroundStyle()))
+                                && formattedDoc.edges().stream().anyMatch(e -> e.toNode().equals(section.id())
+                                        && e.arrowAtStart() && !e.arrowAtEnd()), formatted.body());
+                next(reported);
+                String readFormatted = call(http, sessionId, 88, "read_canvas", "\"id\":\"Mapa.canvas\"").body();
+                check("and read_canvas gives them back", readFormatted.contains("#Intro") && readFormatted.contains("img/b.png")
+                        && readFormatted.contains("repeat") && readFormatted.contains("fromEnd")
+                        && readFormatted.contains("toEnd"), readFormatted);
+
+                System.out.println("\n-- format guides --");
+                HttpResponse<String> resources = post(http,
+                        "{\"jsonrpc\":\"2.0\",\"id\":90,\"method\":\"resources/list\",\"params\":{}}", sessionId);
+                check("the guides are listed: the server's own and those other plugins offer",
+                        resources.body().contains("\"uri\":\"jylos://guides/canvas\"")
+                                && resources.body().contains("\"uri\":\"jylos://guides/test\""), resources.body());
+                check("a plugin's resource does not take the address of one of the server's own",
+                        count(resources.body(), "\"uri\":\"jylos://guides/canvas\"") == 1
+                                && !resources.body().contains("Impostor"), resources.body());
+                String canvasGuide = readResource(http, sessionId, 91, "jylos://guides/canvas");
+                String example = between(canvasGuide, "```json\\n", "```");
+                CanvasModel.CanvasDoc exampleDoc = CanvasModel.parse(example.replace("\\n", "\n").replace("\\\"", "\""));
+                check("the canvas guide explains the format with an example that reads as a canvas",
+                        canvasGuide.contains("fromNode") && canvasGuide.contains("add_to_canvas")
+                                && !canvasGuide.contains("impostor") && exampleDoc.nodes().size() >= 2
+                                && !exampleDoc.edges().isEmpty(), canvasGuide);
+                check("its example shows a section of a note and an edge with two arrows",
+                        exampleDoc.nodes().stream().anyMatch(n -> "#Goals".equals(n.subpath()))
+                                && exampleDoc.edges().stream().anyMatch(e -> e.arrowAtStart() && e.arrowAtEnd())
+                                && canvasGuide.contains("backgroundStyle"), example);
+                String notesGuide = resourceText(http, sessionId, 96, "jylos://guides/notes");
+                String noteExample = between(notesGuide, "```markdown\n", "\n```\n");
+                Note guideNote = FrontmatterHandler.parse(noteExample);
+                String noteHtml = MarkdownPreview.buildPreviewHtml(FrontmatterHandler.bodyOf(noteExample), false, List.of());
+                check("the notes guide is listed", resources.body().contains("\"uri\":\"jylos://guides/notes\""),
+                        resources.body());
+                // Its tags: those of its properties and those written in its text, as the guide says.
+                check("its example's properties read as properties",
+                        guideNote.getTags().stream().map(Tag::getTitle).sorted().toList()
+                                .equals(List.of("idea", "project", "project/jylos", "tag"))
+                                && "draft".equals(guideNote.getCustomProperties().get("status"))
+                                && !noteHtml.contains("status: draft"), noteExample);
+                check("its example's links, embeds and tags are drawn as such",
+                        noteHtml.contains("data-target=\"Other note\"") && noteHtml.contains(">shown text</a>")
+                                && noteHtml.contains("data-subpath=\"Heading\"")
+                                && noteHtml.contains("data-subpath=\"^block-1\"")
+                                && noteHtml.contains("class=\"embed") && noteHtml.contains("width=\"300\"")
+                                && noteHtml.contains("jylos://tag/project/jylos"), noteHtml);
+                check("and its callout, highlight, comment, tasks, block, table and footnote",
+                        noteHtml.contains("data-callout=\"warning\"") && noteHtml.contains("<mark>Highlighted</mark>")
+                                && noteHtml.contains("<del>struck</del>") && !noteHtml.contains("A comment")
+                                && count(noteHtml, "type=\"checkbox\"") == 2
+                                && noteHtml.contains("id=\"blockref-block-1\"") && noteHtml.contains("<table>")
+                                && noteHtml.contains("footnote-ref"), noteHtml);
+                check("another plugin's guide is read from it",
+                        readResource(http, sessionId, 92, "jylos://guides/test").contains("from another plugin"), "");
+                check("the tools point to their guide",
+                        toolJson(list.body(), "create_canvas").contains("jylos://guides/canvas"),
+                        toolJson(list.body(), "create_canvas"));
+                offering.registerMcpResource("jylos://guides/later", "Later", "Offered while the server runs.",
+                        "text/plain", () -> "later guide");
+                check("a resource offered while the server runs is listed and read",
+                        post(http, "{\"jsonrpc\":\"2.0\",\"id\":93,\"method\":\"resources/list\",\"params\":{}}",
+                                sessionId).body().contains("jylos://guides/later")
+                                && readResource(http, sessionId, 94, "jylos://guides/later").contains("later guide"),
+                        "");
+                offering.unregisterMcpResources();
+                HttpResponse<String> afterResources = post(http,
+                        "{\"jsonrpc\":\"2.0\",\"id\":95,\"method\":\"resources/list\",\"params\":{}}", sessionId);
+                check("the resources go with the plugin that offered them, the server's own stay",
+                        !afterResources.body().contains("jylos://guides/test")
+                                && !afterResources.body().contains("jylos://guides/later")
+                                && afterResources.body().contains("jylos://guides/canvas"), afterResources.body());
+
+                System.out.println("\n-- tools other plugins offer --");
+                HttpResponse<String> offered = post(http,
+                        "{\"jsonrpc\":\"2.0\",\"id\":60,\"method\":\"tools/list\",\"params\":{}}", sessionId);
+                check("a tool another plugin offered before the server started is listed",
+                        offered.body().contains("\"echo_rows\"") && offered.body().contains("Echoes the rows"),
+                        offered.body());
+                check("a plugin's tool does not take the name of one of the server's own",
+                        count(offered.body(), "\"name\":\"list_notes\"") == 1, offered.body());
+                check("what a plugin's tool does to the vault reaches the client",
+                        toolJson(offered.body(), "drop_rows").contains("\"destructiveHint\":true")
+                                && toolJson(offered.body(), "drop_rows").contains("\"idempotentHint\":true")
+                                && toolJson(offered.body(), "drop_rows").contains("\"readOnlyHint\":false")
+                                && toolJson(offered.body(), "echo_rows").contains("\"readOnlyHint\":true"),
+                        toolJson(offered.body(), "drop_rows"));
+                HttpResponse<String> echoed = call(http, sessionId, 61, "echo_rows", "\"rows\":2");
+                check("calling it runs the plugin's handler with the arguments",
+                        echoed.body().contains("rows: 2") && echoed.body().contains("\"isError\":false"),
+                        echoed.body());
+                check("and gives its data as structured content",
+                        echoed.body().contains("\"structuredContent\":{\"rows\":2}"), echoed.body());
+                HttpResponse<String> failed = call(http, sessionId, 62, "always_fails", "");
+                check("a handler that throws is a tool error with its message",
+                        failed.body().contains("\"isError\":true") && failed.body().contains("no such base"),
+                        failed.body());
+                HttpResponse<String> realList = call(http, sessionId, 63, "list_notes", "");
+                check("the server's own tool still answers under its name",
+                        !realList.body().contains("impostor") && realList.body().contains("Existing"), realList.body());
+
+                offering.registerMcpTool("echo_later", "Offered while the server runs.", null, McpToolHints.READS,
+                        arguments -> McpToolResult.of("later"));
+                HttpResponse<String> withLater = post(http,
+                        "{\"jsonrpc\":\"2.0\",\"id\":64,\"method\":\"tools/list\",\"params\":{}}", sessionId);
+                check("a tool offered while the server runs is listed", withLater.body().contains("\"echo_later\""),
+                        withLater.body());
+                HttpResponse<String> later = call(http, sessionId, 65, "echo_later", "");
+                check("and answers", later.body().contains("\"text\":\"later\"")
+                        && later.body().contains("\"isError\":false"), later.body());
+                offering.unregisterMcpTools();
+                HttpResponse<String> gone = post(http,
+                        "{\"jsonrpc\":\"2.0\",\"id\":66,\"method\":\"tools/list\",\"params\":{}}", sessionId);
+                check("the tools go with the plugin that offered them",
+                        !gone.body().contains("echo_rows") && !gone.body().contains("echo_later")
+                                && gone.body().contains("\"list_notes\""),
+                        gone.body());
+                // Last, once every write tool has been called.
                 check("every tool that writes has its report to the app checked",
                         !writeTools.isEmpty() && writeTools.equals(reportChecked),
                         "writing: " + writeTools + ", checked: " + reportChecked);
@@ -487,7 +788,12 @@ public final class McpServerPluginTest {
         if (origin != null) {
             builder.header("Origin", origin);
         }
-        return http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+        // The request's timeout covers the headers only: a reply that never ends would hang here.
+        try {
+            return http.sendAsync(builder.build(), HttpResponse.BodyHandlers.ofString()).get(10, TimeUnit.SECONDS);
+        } catch (ExecutionException | TimeoutException e) {
+            throw new IOException("No whole reply to " + body, e);
+        }
     }
 
     private static boolean portReachable(HttpClient http) {
@@ -550,6 +856,62 @@ public final class McpServerPluginTest {
     /** Whether no change reached the app (none pending, none arriving shortly). */
     private static boolean nothingReported(BlockingQueue<ExternalChanges> reported) throws InterruptedException {
         return reported.poll(500, TimeUnit.MILLISECONDS) == null;
+    }
+
+    /** The text of the resource at {@code uri}, as resources/read gives it (JSON-escaped). */
+    private static String readResource(HttpClient http, String sessionId, int id, String uri)
+            throws IOException, InterruptedException {
+        String body = post(http, "{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"method\":\"resources/read\","
+                + "\"params\":{\"uri\":\"" + uri + "\"}}", sessionId).body();
+        int at = body.indexOf("\"text\":\"");
+        return at < 0 ? body : body.substring(at + 8);
+    }
+
+    /** The text of the resource at {@code uri}, read as JSON (so with its line breaks and quotes). */
+    private static String resourceText(HttpClient http, String sessionId, int id, String uri)
+            throws IOException, InterruptedException {
+        String body = post(http, "{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"method\":\"resources/read\","
+                + "\"params\":{\"uri\":\"" + uri + "\"}}", sessionId).body();
+        int start = body.indexOf('{');
+        if (start < 0) {
+            return body;
+        }
+        try {
+            return JsonParser.parseString(body.substring(start).strip()).getAsJsonObject().getAsJsonObject("result")
+                    .getAsJsonArray("contents").get(0).getAsJsonObject().get("text").getAsString();
+        } catch (RuntimeException e) {
+            return body;
+        }
+    }
+
+    /** The text between {@code from} and the next {@code to}, or "" when it is not there. */
+    private static String between(String text, String from, String to) {
+        int start = text.indexOf(from);
+        if (start < 0) {
+            return "";
+        }
+        start += from.length();
+        int end = text.indexOf(to, start);
+        return end < 0 ? "" : text.substring(start, end);
+    }
+
+    /** The part of a tools/list response that describes {@code name}: from its name to the next tool's. */
+    private static String toolJson(String body, String name) {
+        int at = body.indexOf("\"name\":\"" + name + "\"");
+        if (at < 0) {
+            return "";
+        }
+        int next = body.indexOf("\"name\":", at + 1);
+        int start = body.lastIndexOf('{', at);
+        return body.substring(Math.max(0, start), next < 0 ? body.length() : next);
+    }
+
+    private static int count(String text, String part) {
+        int count = 0;
+        for (int at = text.indexOf(part); at >= 0; at = text.indexOf(part, at + 1)) {
+            count++;
+        }
+        return count;
     }
 
     private static boolean containsAll(String haystack, String... needles) {

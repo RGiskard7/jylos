@@ -58,6 +58,14 @@ public final class CanvasGeometry {
                     a * start.y() + b * control1.y() + c * control2.y() + d * end.y());
         }
 
+        /**
+         * The unit direction an arrowhead at the start points in: back along the curve, into
+         * the card the edge leaves.
+         */
+        public Point startDirection() {
+            return new Curve(end, control2, control1, start).endDirection();
+        }
+
         /** The unit direction the curve arrives at its end with, for the arrowhead. */
         public Point endDirection() {
             double dx = end.x() - control2.x();
@@ -94,6 +102,28 @@ public final class CanvasGeometry {
             case "bottom" -> new Point(point.x(), point.y() + distance);
             default -> point;
         };
+    }
+
+    /** Length of an arrowhead along its line. */
+    public static final double ARROW_LENGTH = 11;
+    /** Half the width of an arrowhead's base. */
+    public static final double ARROW_HALF_WIDTH = 5;
+
+    /**
+     * The three corners of an arrowhead with its tip at {@code tip}, pointing along the unit
+     * vector {@code direction}: the tip first. Empty when there is no direction.
+     */
+    public static List<Point> arrowHead(Point tip, Point direction) {
+        if (direction.x() == 0 && direction.y() == 0) {
+            return List.of();
+        }
+        double baseX = tip.x() - direction.x() * ARROW_LENGTH;
+        double baseY = tip.y() - direction.y() * ARROW_LENGTH;
+        double px = -direction.y();
+        double py = direction.x();
+        return List.of(tip,
+                new Point(baseX + px * ARROW_HALF_WIDTH, baseY + py * ARROW_HALF_WIDTH),
+                new Point(baseX - px * ARROW_HALF_WIDTH, baseY - py * ARROW_HALF_WIDTH));
     }
 
     /** The grid cards snap to: coarser as the canvas zooms out. */

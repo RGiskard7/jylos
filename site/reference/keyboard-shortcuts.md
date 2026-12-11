@@ -37,6 +37,18 @@ Shortcuts use `Cmd` on macOS and `Ctrl` on Windows and Linux (shown here as `Ctr
 | `Enter` in the Explorer tree | Open the selected note, or expand/collapse the selected folder |
 | `Ctrl/Cmd+Enter` in the Explorer tree | Open the selected note in a new tab |
 
+## Canvas
+
+| Shortcut | Action |
+| --- | --- |
+| `Shift+1` | Fit every card in view (while typing in a card, it types `!`) |
+| `Ctrl/Cmd+A` | Select every card |
+| `Ctrl/Cmd+C`, `X`, `V` | Copy, cut and paste the selected cards |
+| `Ctrl/Cmd+Z` / `Ctrl/Cmd+Shift+Z` | Undo / redo |
+| `Delete` or `Backspace` | Delete the selection |
+
+More in the [Canvas guide](/guides/canvas).
+
 ## Search and commands
 
 | Shortcut | Action |

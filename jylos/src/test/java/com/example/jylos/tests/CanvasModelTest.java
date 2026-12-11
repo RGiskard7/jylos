@@ -1,7 +1,11 @@
 package com.example.jylos.tests;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.Collections;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
@@ -303,10 +307,10 @@ class CanvasModelTest {
     @Test
     void copyingCardsTakesThemWithTheEdgesBetweenThemOnly() {
         CanvasModel.Document doc = CanvasModel.Document.parse(THREE_CARDS);
-        CanvasModel.Document copied = CanvasModel.Document.parse(doc.copyFragment(java.util.List.of("a", "b")));
+        CanvasModel.Document copied = CanvasModel.Document.parse(doc.copyFragment(List.of("a", "b")));
 
-        assertEquals(java.util.List.of("a", "b"), copied.nodes().stream().map(CanvasNode::id).toList());
-        assertEquals(java.util.List.of("ab"), copied.edges().stream().map(CanvasModel.CanvasEdge::id).toList(),
+        assertEquals(List.of("a", "b"), copied.nodes().stream().map(CanvasNode::id).toList());
+        assertEquals(List.of("ab"), copied.edges().stream().map(CanvasModel.CanvasEdge::id).toList(),
                 "bc leaves the copy: c was not copied");
         assertEquals(3, doc.nodes().size(), "copying leaves the canvas as it was");
     }
@@ -314,13 +318,13 @@ class CanvasModelTest {
     @Test
     void pastingAddsNewCardsWithNewIdsMovedAndConnectedAmongThemselves() {
         CanvasModel.Document source = CanvasModel.Document.parse(THREE_CARDS);
-        String fragment = source.copyFragment(java.util.List.of("a", "b"));
+        String fragment = source.copyFragment(List.of("a", "b"));
         CanvasModel.Document target = CanvasModel.Document.parse(THREE_CARDS);
 
         java.util.List<String> pasted = target.pasteFragment(fragment, 30, 40);
 
         assertEquals(2, pasted.size());
-        assertTrue(java.util.Collections.disjoint(pasted, java.util.List.of("a", "b", "c")), "new ids: " + pasted);
+        assertTrue(Collections.disjoint(pasted, List.of("a", "b", "c")), "new ids: " + pasted);
         assertEquals(5, target.nodes().size());
         CanvasNode a2 = target.nodes().stream().filter(n -> n.id().equals(pasted.get(0))).findFirst().orElseThrow();
         CanvasNode b2 = target.nodes().stream().filter(n -> n.id().equals(pasted.get(1))).findFirst().orElseThrow();
@@ -347,8 +351,182 @@ class CanvasModelTest {
         CanvasModel.Document doc = CanvasModel.Document.parse(THREE_CARDS);
         String before = doc.toJson();
         for (String junk : new String[] {null, "", "hola", "{\"nodes\":[]}", "[1,2]"}) {
-            assertEquals(java.util.List.of(), doc.pasteFragment(junk, 30, 30), "pasting " + junk);
+            assertEquals(List.of(), doc.pasteFragment(junk, 30, 30), "pasting " + junk);
         }
+        assertEquals(before, doc.toJson());
+    }
+    @Test
+    void anEdgeHasAnArrowAtItsEndUnlessItSaysNoneAndAtItsStartOnlyIfItSaysArrow() {
+        CanvasDoc doc = CanvasModel.parse("""
+                {"nodes":[],"edges":[
+                  {"id":"plain","fromNode":"a","toNode":"b"},
+                  {"id":"none","fromNode":"a","toNode":"b","toEnd":"none"},
+                  {"id":"both","fromNode":"a","toNode":"b","fromEnd":"arrow","toEnd":"arrow"},
+                  {"id":"back","fromNode":"a","toNode":"b","fromEnd":"arrow","toEnd":"none"}
+                ]}""");
+        assertEquals(List.of("plain:-+", "none:--", "both:++", "back:+-"), doc.edges().stream()
+                .map(e -> e.id() + ":" + (e.arrowAtStart() ? "+" : "-") + (e.arrowAtEnd() ? "+" : "-"))
+                .toList());
+    }
+
+    @Test
+    void settingTheDirectionOfAnEdgeWritesOnlyWhatDiffersFromTheDefaultAndKeepsTheRest() {
+        CanvasModel.Document doc = CanvasModel.Document.parse("""
+                {"nodes":[],"edges":[{"id":"e","fromNode":"a","toNode":"b","toEnd":"arrow","x-mine":1}]}""");
+        doc.setEdgeEnds("e", false, false);
+        assertEquals("--", ends(doc));
+        assertTrue(doc.toJson().contains("\"toEnd\": \"none\""), doc.toJson());
+        assertFalse(doc.toJson().contains("fromEnd"), doc.toJson());
+
+        doc.setEdgeEnds("e", true, true);
+        assertEquals("++", ends(doc));
+        assertTrue(doc.toJson().contains("\"fromEnd\": \"arrow\""), doc.toJson());
+        assertFalse(doc.toJson().contains("toEnd"), doc.toJson());
+
+        doc.setEdgeEnds("e", false, true);
+        assertEquals("-+", ends(doc));
+        assertFalse(doc.toJson().contains("fromEnd") || doc.toJson().contains("toEnd"), doc.toJson());
+        assertTrue(doc.toJson().contains("x-mine"), doc.toJson());
+    }
+
+    private static String ends(CanvasModel.Document doc) {
+        CanvasModel.CanvasEdge e = doc.edges().get(0);
+        return (e.arrowAtStart() ? "+" : "-") + (e.arrowAtEnd() ? "+" : "-");
+    }
+
+    @Test
+    void aFileCardKeepsItsSubpathAndAGroupItsBackground() {
+        CanvasDoc doc = CanvasModel.parse("""
+                {"nodes":[
+                  {"id":"f","type":"file","x":0,"y":0,"width":10,"height":10,"file":"Plan.md","subpath":"#Second"},
+                  {"id":"g","type":"group","x":0,"y":0,"width":10,"height":10,"background":"img/b.png","backgroundStyle":"repeat"},
+                  {"id":"h","type":"group","x":0,"y":0,"width":10,"height":10}
+                ],"edges":[]}""");
+        assertEquals("#Second", doc.nodes().get(0).subpath());
+        assertEquals("img/b.png", doc.nodes().get(1).background());
+        assertEquals("repeat", doc.nodes().get(1).backgroundStyle());
+        assertEquals("", doc.nodes().get(2).background());
+        assertEquals("", doc.nodes().get(0).background());
+        assertEquals("", doc.nodes().get(2).subpath());
+    }
+    @Test
+    void aFileCardsSubpathAndAGroupsBackgroundAreSetAndClearedKeepingTheRest() {
+        CanvasModel.Document doc = CanvasModel.Document.parse("""
+                {"nodes":[
+                  {"id":"f","type":"file","x":0,"y":0,"width":10,"height":10,"file":"Plan.md","x-mine":1},
+                  {"id":"g","type":"group","x":0,"y":0,"width":10,"height":10,"label":"G"}
+                ],"edges":[]}""");
+        doc.setNodeSubpath("f", "#Second");
+        doc.setGroupBackground("g", "img/b.png", "ratio");
+        assertEquals("#Second", doc.nodes().get(0).subpath());
+        assertEquals(List.of("img/b.png", "ratio", "G"), List.of(doc.nodes().get(1).background(),
+                doc.nodes().get(1).backgroundStyle(), doc.nodes().get(1).label()));
+
+        doc.setGroupBackground("g", "img/c.png", null);
+        assertEquals(List.of("img/c.png", ""), List.of(doc.nodes().get(1).background(),
+                doc.nodes().get(1).backgroundStyle()));
+
+        doc.setNodeSubpath("f", "");
+        doc.setGroupBackground("g", "", "repeat");
+        assertFalse(doc.toJson().contains("subpath") || doc.toJson().contains("background"), doc.toJson());
+        assertTrue(doc.toJson().contains("x-mine") && doc.toJson().contains("Plan.md"), doc.toJson());
+    }
+    @Test
+    void aTextCardBecomesAFileCardKeepingItsIdPlaceSizeColourAndConnections() {
+        CanvasModel.Document doc = CanvasModel.Document.parse("""
+                {"nodes":[
+                  {"id":"t","type":"text","x":10,"y":20,"width":300,"height":150,"text":"# Idea","color":"2","x-mine":1},
+                  {"id":"o","type":"text","x":500,"y":20,"width":100,"height":100,"text":"Other"}
+                ],"edges":[{"id":"e","fromNode":"o","toNode":"t"}]}""");
+        assertTrue(doc.convertToFile("t", "Ideas/Idea.md"));
+        CanvasNode card = doc.nodes().get(0);
+        assertEquals(List.of("t", "file", "Ideas/Idea.md", "", "2"),
+                List.of(card.id(), card.type(), card.file(), card.text(), card.color()));
+        assertEquals(List.of(10.0, 20.0, 300.0, 150.0), List.of(card.x(), card.y(), card.width(), card.height()));
+        assertEquals("t", doc.edges().get(0).toNode());
+        assertTrue(doc.toJson().contains("x-mine") && !doc.toJson().contains("# Idea"), doc.toJson());
+
+        assertFalse(doc.convertToFile("t", "Other.md"), "a file card is not converted");
+        assertFalse(doc.convertToFile("nobody", "Other.md"));
+        assertEquals("Ideas/Idea.md", doc.nodes().get(0).file());
+    }
+
+    @Test
+    void aCanvasLinksToTheNotesOfItsCardsAndTheFilesOfItsCardsAndGroupBackgrounds() {
+        String json = """
+                {"nodes":[
+                  {"id":"n","type":"file","x":0,"y":0,"width":10,"height":10,"file":"Plans/Plan.md","subpath":"#Second"},
+                  {"id":"p","type":"file","x":0,"y":0,"width":10,"height":10,"file":"doc.pdf"},
+                  {"id":"o","type":"file","x":0,"y":0,"width":10,"height":10,"file":"Other.canvas"},
+                  {"id":"t","type":"text","x":0,"y":0,"width":10,"height":10,
+                   "text":"See [[Idea]] and [[Folder/Note#H|this]], ![[photo.png]] and `[[not a link]]`"},
+                  {"id":"g","type":"group","x":0,"y":0,"width":10,"height":10,"background":"img/back.jpg"},
+                  {"id":"l","type":"link","x":0,"y":0,"width":10,"height":10,"url":"https://example.com"},
+                  {"id":"e","type":"file","x":0,"y":0,"width":10,"height":10,"file":""}
+                ],"edges":[]}""";
+
+        CanvasModel.Links links = CanvasModel.linksOf(json);
+
+        assertEquals(List.of("Plans/Plan.md#Second", "Idea", "Folder/Note"), links.notes());
+        assertEquals(List.of("doc.pdf", "Other.canvas", "photo.png", "img/back.jpg"), links.files());
+    }
+
+    @Test
+    void aCanvasThatIsEmptyOrNotACanvasLinksToNothing() {
+        for (String json : new String[] {null, "", "not json", "[]", "{\"nodes\":[]}"}) {
+            CanvasModel.Links links = CanvasModel.linksOf(json);
+            assertEquals(List.of(), links.notes(), String.valueOf(json));
+            assertEquals(List.of(), links.files(), String.valueOf(json));
+        }
+    }
+
+    /** a, b, c, d in this order (each with a field of its own), and an edge a -> d. */
+    private static final String STACK = """
+            {"nodes":[
+              {"id":"a","type":"text","x":0,"y":0,"width":10,"height":10,"text":"A","color":"1"},
+              {"id":"b","type":"text","x":0,"y":0,"width":10,"height":10,"text":"B"},
+              {"id":"c","type":"group","x":0,"y":0,"width":10,"height":10,"label":"C","extra":{"k":1}},
+              {"id":"d","type":"file","x":0,"y":0,"width":10,"height":10,"file":"D.md"}
+            ],"edges":[{"id":"ad","fromNode":"a","toNode":"d"}]}""";
+
+    private static List<String> order(CanvasModel.Document doc) {
+        return doc.nodes().stream().map(CanvasNode::id).toList();
+    }
+
+    @Test
+    void bringingCardsToTheFrontPutsThemLastInTheFileInTheirOrder() {
+        CanvasModel.Document doc = CanvasModel.Document.parse(STACK);
+        String before = doc.toJson();
+
+        boolean moved = doc.bringToFront(List.of("c", "a"));
+
+        assertEquals(List.of(true, List.of("b", "d", "a", "c")), List.of(moved, order(doc)));
+        // Each card moves whole, with every field, and the edges stay as they were.
+        assertEquals(CanvasModel.Document.parse(before).toJson().length(), doc.toJson().length());
+        assertTrue(doc.toJson().replaceAll("\\s", "").contains("\"label\":\"C\",\"extra\":{\"k\":1}"),
+                doc.toJson());
+        assertEquals(List.of("ad"), doc.edges().stream().map(CanvasModel.CanvasEdge::id).toList());
+    }
+
+    @Test
+    void sendingCardsToTheBackPutsThemFirstInTheFileInTheirOrder() {
+        CanvasModel.Document doc = CanvasModel.Document.parse(STACK);
+
+        boolean moved = doc.sendToBack(List.of("d", "b"));
+
+        assertEquals(List.of(true, List.of("b", "d", "a", "c")), List.of(moved, order(doc)));
+    }
+
+    @Test
+    void cardsAlreadyThereOrUnknownChangeNothing() {
+        CanvasModel.Document doc = CanvasModel.Document.parse(STACK);
+        String before = doc.toJson();
+
+        List<Boolean> moved = List.of(doc.bringToFront(List.of("d")), doc.sendToBack(List.of("a")),
+                doc.bringToFront(List.of("c", "d")), doc.sendToBack(List.of("a", "b")),
+                doc.bringToFront(List.of("zz")), doc.sendToBack(List.of()));
+
+        assertEquals(List.of(false, false, false, false, false, false), moved);
         assertEquals(before, doc.toJson());
     }
 }

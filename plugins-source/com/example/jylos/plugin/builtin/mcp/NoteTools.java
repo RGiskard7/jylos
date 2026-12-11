@@ -205,7 +205,8 @@ final class NoteTools {
                 "content", stringProperty("Initial Markdown content (optional).")),
                 "title");
         Tool tool = Tool.builder("create_note", schema)
-                .description("Creates a new note at the vault root.")
+                .description("Creates a new note at the vault root. Its syntax (properties, links, tags, "
+                        + "callouts…): the resource " + Guides.NOTES_URI + ".")
                 .annotations(writes(false, false))
                 .build();
 
@@ -240,7 +241,9 @@ final class NoteTools {
                 "content", stringProperty("New Markdown content, replacing the note in full.")),
                 "id", "content");
         Tool tool = Tool.builder("update_note", schema)
-                .description("Replaces a note's content. The title and metadata are left unchanged.")
+                .description("Replaces a note's content. The title and metadata are left unchanged; a text "
+                        + "without a properties block keeps the note's properties. Syntax: the resource "
+                        + Guides.NOTES_URI + ".")
                 .annotations(writes(false, true))
                 .build();
 

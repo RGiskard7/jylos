@@ -1535,6 +1535,8 @@ const livePreviewTheme = EditorView.baseTheme({
     fontFamily: UI_FONT_FAMILY,
     cursor: "default"
   },
+  // The images of an embedded note fit the block, as in the reading view (emoji keep their size).
+  ".cm-live-block-render img:not(.emoji)": { maxWidth: "100%", height: "auto" },
   ".cm-live-block-render table": { borderCollapse: "collapse", width: "100%" },
   ".cm-live-block-render th, .cm-live-block-render td": {
     border: "1px solid var(--jylos-border)",

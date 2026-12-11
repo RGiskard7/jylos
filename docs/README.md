@@ -20,6 +20,7 @@ Technical docs for Jylos. User-facing overview: [README.md](../README.md).
 | [GIT.md](GIT.md) | Vault Git integration and sync panel |
 | [GRAPH.md](GRAPH.md) | Knowledge graph and Knowledge Insights |
 | [DATAVIEW.md](DATAVIEW.md) | Dataview plugin: query language, metadata sources, indexing |
+| [BASES.md](BASES.md) | Bases plugin: base YAML, formula language, views, summaries |
 | [MCP.md](MCP.md) | MCP server plugin: exposed tools, transport, dependency bundling |
 | [SEARCH.md](SEARCH.md) | Advanced search syntax and architecture |
 | [WORKSPACES.md](WORKSPACES.md) | Saved workspace behaviour and persistence |
