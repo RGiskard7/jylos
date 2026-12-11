@@ -4,11 +4,25 @@ El editor Canvas abre y edita ficheros `.canvas` compatibles con Obsidian sobre 
 
 ## Qué puedes hacer
 
-- Crear, mover, redimensionar y colorear nodos de texto, enlace y grupo.
-- Conectar y borrar aristas, con puntas de flecha.
+- Crear, mover, redimensionar y colorear tarjetas de texto, de archivo (una nota, una imagen, un PDF u otro lienzo), de enlace y de grupo.
+- Conectar y borrar aristas. Cada arista lleva las flechas que dice su archivo: ninguna, una al final o una en cada punta; el menú de una arista tiene **Dirección** (*Sin flechas*, *En un sentido*, *En los dos sentidos*).
 - Crear nuevos canvas.
 - Seleccionar varias tarjetas y moverlas, borrarlas, copiarlas y pegarlas juntas.
 - Ver el lienzo en los enlaces entrantes de las notas que muestran sus tarjetas, y en el grafo. Si renombras o mueves una de esas notas, o la imagen de fondo de un grupo, Jylos puede actualizar el lienzo: ver [Renombrar y mover](/es/guides/wiki-links#renombrar-y-mover).
+
+## Qué muestra una tarjeta
+
+Un lienzo muestra todo lo que dice su archivo (formato JSON Canvas 1.0):
+
+- **Una nota**, renderizada. Una tarjeta de nota que apunta a una sección (`#Encabezado`) o a un bloque (`#^id`) muestra solo esa parte, con el nombre de la sección junto al de la nota.
+- **Otro lienzo**, dibujado y encajado en la tarjeta, con sus grupos, tarjetas, aristas y colores.
+- **Un PDF**, su primera página y cuántas páginas tiene.
+- **Una página web**: una tarjeta de enlace tiene el botón **Cargar página**, que muestra la página dentro de la tarjeta. Abrir un lienzo no conecta con ninguna web: la página se carga solo cuando lo pides, y sigue cargada mientras editas el lienzo.
+- **La imagen de fondo de un grupo**, como dice el archivo: llenando el grupo (`cover`), entera (`ratio`) o en mosaico (`repeat`).
+
+## Lienzos en notas
+
+`![[Tablero.canvas]]` en una nota muestra un dibujo del lienzo (sus grupos con su imagen de fondo, tarjetas, aristas, flechas y colores) a todo el ancho de la nota, en la vista de lectura y en la vista previa en vivo. Un lienzo vacío, que no existe o privado muestra un aviso, y nada de lo que contiene un lienzo privado.
 
 ## Controles
 
@@ -35,6 +49,10 @@ El editor Canvas abre y edita ficheros `.canvas` compatibles con Obsidian sobre 
 ## Seguridad
 
 El guardado hace round-trip de forma segura: los campos desconocidos se conservan, de modo que un canvas producido o editado por otra herramienta compatible con Obsidian se mantiene intacto.
+
+## Para agentes
+
+Con el servidor MCP activo, un agente puede leer un lienzo (`read_canvas`), crear uno (`create_canvas`), añadirle tarjetas y aristas (`add_to_canvas`), cambiar una tarjeta (`update_canvas_node`) y quitar tarjetas y aristas (`remove_from_canvas`). El resto del archivo queda como estaba, un lienzo privado no se lee ni se cambia, y un lienzo abierto en la app muestra el cambio al momento. Ver [MCP.md](https://github.com/RGiskard7/jylos/blob/main/docs/MCP.md).
 
 ## Relacionado
 

@@ -17,7 +17,7 @@ import com.example.jylos.workspace.CanvasViewStore;
  * renamed or moved in the app.
  *
  * @author Edu Díaz (RGiskard7)
- * @since 2.8.0
+ * @since 2.9.0
  */
 final class CanvasViewSupport {
 

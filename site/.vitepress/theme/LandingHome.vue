@@ -106,7 +106,7 @@ const downloadPlatforms: DownloadPlatform[] = [
 const en: Copy = {
   heroTitle: "Your knowledge, local and yours.",
   heroLede:
-    "A local-first desktop app for Markdown notes, wiki-links, backlinks, knowledge graphs, Kanban, Canvas, plugins and Git sync.",
+    "A local-first desktop app for Markdown notes, wiki-links, backlinks, knowledge graphs, Kanban, Canvas, Bases, plugins and Git sync.",
   heroDownload: "Download Jylos",
   heroGithub: "Check on GitHub",
   heroDocs: "Read the docs",
@@ -124,12 +124,12 @@ const en: Copy = {
   allReleases: "View all releases",
   featuresLabel: "Features",
   featuresTitle: "More than a notes app",
-  featuresSubtitle: "Notes, wiki-links, a knowledge graph, Kanban, Canvas, plugins and Git — all offline.",
+  featuresSubtitle: "Notes, wiki-links, a knowledge graph, Kanban, Canvas, Bases, plugins and Git — all offline.",
   features: [
     { icon: "editor", title: "Markdown Editor", text: "WYSIWYG: type Markdown and it renders as you type — GFM tables, KaTeX math and emoji." },
     { icon: "wiki", title: "Wiki-links", text: "Wiki-link autocomplete, a links panel with linked and unlinked mentions, and click-to-open navigation." },
     { icon: "graph", title: "Knowledge Graph", text: "Force-directed graph with colour groups and local neighbourhood views." },
-    { icon: "board", title: "Canvas & Kanban", text: "Obsidian-compatible Canvas boards and Kanban workflows for projects and planning." },
+    { icon: "board", title: "Canvas & Kanban", text: "JSON Canvas boards that show notes, PDFs, other canvases and web pages, and Kanban workflows for projects and planning." },
     { icon: "git", title: "Git Sync", text: "Stage, commit, push and pull from a unified panel. Full Git integration in vault mode." },
     { icon: "lock", title: "AES-256 Encryption", text: "Encrypt note bodies with AES-256-GCM behind a master password, with delete protection." },
     { icon: "storage", title: "Storage Freedom", text: "SQLite database or plain Markdown vault. Switch anytime, your choice." },
@@ -168,7 +168,7 @@ const en: Copy = {
       label: "Organize",
       title: "Kanban and Canvas, in plain notes",
       description:
-        "A board is just a note whose headings are columns and its list items are cards — drag cards across columns, set WIP limits and colors. The Canvas editor opens Obsidian-compatible `.canvas` files on an infinite surface.",
+        "A board is just a note whose headings are columns and its list items are cards — drag cards across columns, set WIP limits and colors. The Canvas editor opens Obsidian-compatible `.canvas` files on an infinite surface: cards show their note, PDF, canvas or web page, groups their background image, and a canvas can be embedded in a note or exported as an image.",
       cards: [
         { title: "Kanban boards inside notes", image: "interfaz-39.png", alt: "Kanban board" },
         { title: "Obsidian-compatible Canvas", image: "interfaz-40.png", alt: "Canvas editor" },
@@ -211,7 +211,7 @@ const en: Copy = {
   ],
   pluginsLabel: "Power features",
   pluginsTitle: "Ask your notes, connect your AI, publish your vault",
-  pluginsSubtitle: "Three core plugins that go beyond note-taking: Dataview is on by default, MCP Server and Publish one switch away.",
+  pluginsSubtitle: "Four core plugins that go beyond note-taking: Dataview and Bases are on by default, MCP Server and Publish one switch away.",
   plugins: [
     {
       title: "Dataview",
@@ -220,15 +220,25 @@ const en: Copy = {
         "TABLE / LIST / TASK queries, with FROM, WHERE, SORT, GROUP BY, FLATTEN and LIMIT",
         "Reads frontmatter, inline key:: value fields, tags and the implicit file.* attributes",
         "Inline = expression results anywhere in a note's text",
+        "Functions written (x) => …, a CALENDAR view, and tasks you tick right in a TASK query",
+      ],
+    },
+    {
+      title: "Bases",
+      text: "Tables, lists and cards of your notes from a base written in YAML, in a base block or a .base file, in the format of Obsidian bases.",
+      bullets: [
+        "Filters, formulas, sorting, grouping and summaries under each column",
+        ".base files open in their own tab, where a bar sorts, filters and picks the properties, and a cell's pencil edits the note",
+        "Embed a whole base or one of its views in a note with ![[Books.base#To read]]",
       ],
     },
     {
       title: "MCP Server",
       text: "Exposes your vault to Claude Desktop, Claude Code and any Streamable HTTP MCP client over a local server.",
       bullets: [
-        "Search notes, read full content, create notes and replace a note's body",
+        "Notes, folders, tags, the trash, canvases and bases, with guides to their formats so agents write them well",
         "Runs entirely on your machine — no cloud round-trip, no vault upload",
-        "Read-mostly by design: no irreversible delete exposed to clients",
+        "Nothing irreversible: deleting moves to the trash, and private notes are never read",
       ],
     },
     {
@@ -274,7 +284,7 @@ const en: Copy = {
 const es: Copy = {
   heroTitle: "Tu conocimiento, local y tuyo.",
   heroLede:
-    "Una aplicación de escritorio local-first para notas Markdown, wiki-links, backlinks, grafos de conocimiento, Kanban, Canvas, plugins y sincronización Git.",
+    "Una aplicación de escritorio local-first para notas Markdown, wiki-links, backlinks, grafos de conocimiento, Kanban, Canvas, Bases, plugins y sincronización Git.",
   heroDownload: "Descargar Jylos",
   heroGithub: "Ver en GitHub",
   heroDocs: "Leer la documentación",
@@ -323,12 +333,12 @@ const es: Copy = {
   allReleases: "Ver todas las versiones",
   featuresLabel: "Funciones",
   featuresTitle: "Más que una app de notas",
-  featuresSubtitle: "Notas, wiki-links, un grafo de conocimiento, Kanban, Canvas, plugins y Git — todo sin conexión.",
+  featuresSubtitle: "Notas, wiki-links, un grafo de conocimiento, Kanban, Canvas, Bases, plugins y Git — todo sin conexión.",
   features: [
     { icon: "editor", title: "Editor Markdown", text: "WYSIWYG: escribe Markdown y se renderiza al instante — tablas GFM, fórmulas KaTeX y emoji." },
     { icon: "wiki", title: "Wiki-links", text: "Autocompletado de wiki-links, un panel de enlaces con menciones con y sin enlace, y navegación con un clic." },
     { icon: "graph", title: "Grafo de conocimiento", text: "Grafo por fuerzas con grupos de color y vistas de vecindario local." },
-    { icon: "board", title: "Canvas y Kanban", text: "Canvas compatible con Obsidian y flujos Kanban para proyectos y planificación." },
+    { icon: "board", title: "Canvas y Kanban", text: "Lienzos JSON Canvas que muestran notas, PDF, otros lienzos y páginas web, y flujos Kanban para proyectos y planificación." },
     { icon: "git", title: "Sincronización Git", text: "Prepara, confirma, haz push y pull desde un panel unificado. Integración Git completa en modo vault." },
     { icon: "lock", title: "Cifrado AES-256", text: "Cifra el contenido de las notas con AES-256-GCM tras una contraseña maestra, con protección de borrado." },
     { icon: "storage", title: "Libertad de almacenamiento", text: "Base de datos SQLite o vault Markdown plano. Cambia cuando quieras." },
@@ -367,7 +377,7 @@ const es: Copy = {
       label: "Organiza",
       title: "Kanban y Canvas, en notas normales",
       description:
-        "Un tablero es solo una nota cuyos encabezados son columnas y sus elementos de lista son tarjetas — arrastra tarjetas entre columnas, define límites WIP y colores. El editor Canvas abre ficheros `.canvas` compatibles con Obsidian sobre una superficie infinita.",
+        "Un tablero es solo una nota cuyos encabezados son columnas y sus elementos de lista son tarjetas — arrastra tarjetas entre columnas, define límites WIP y colores. El editor Canvas abre ficheros `.canvas` compatibles con Obsidian sobre una superficie infinita: las tarjetas muestran su nota, PDF, lienzo o página web, los grupos su imagen de fondo, y un lienzo se puede incrustar en una nota o exportar como imagen.",
       cards: [
         { title: "Tableros Kanban dentro de notas", image: "interfaz-39.png", alt: "Tablero Kanban" },
         { title: "Canvas compatible con Obsidian", image: "interfaz-40.png", alt: "Editor Canvas" },
@@ -410,7 +420,7 @@ const es: Copy = {
   ],
   pluginsLabel: "Capacidades destacadas",
   pluginsTitle: "Consulta tus notas, conecta tu IA, publica tu vault",
-  pluginsSubtitle: "Tres plugins principales que van más allá de tomar notas: Dataview viene activado y MCP Server y Publish, a un clic.",
+  pluginsSubtitle: "Cuatro plugins principales que van más allá de tomar notas: Dataview y Bases vienen activados, y MCP Server y Publish, a un clic.",
   plugins: [
     {
       title: "Dataview",
@@ -419,15 +429,25 @@ const es: Copy = {
         "Consultas TABLE / LIST / TASK, con FROM, WHERE, SORT, GROUP BY, FLATTEN y LIMIT",
         "Lee frontmatter, campos inline key:: value, etiquetas y los atributos implícitos file.*",
         "Resultados inline con = expresión en cualquier parte del texto de una nota",
+        "Funciones escritas (x) => …, la vista CALENDAR y tareas que se marcan desde la propia consulta TASK",
+      ],
+    },
+    {
+      title: "Bases",
+      text: "Tablas, listas y tarjetas de tus notas a partir de una base escrita en YAML, en un bloque base o un archivo .base, con el formato de las bases de Obsidian.",
+      bullets: [
+        "Filtros, fórmulas, orden, agrupación y resúmenes bajo cada columna",
+        "Los .base se abren en su pestaña, con una barra para ordenar, filtrar y elegir las propiedades, y el lápiz de una celda edita la nota",
+        "Incrusta una base entera o una de sus vistas en una nota con ![[Libros.base#Por leer]]",
       ],
     },
     {
       title: "Servidor MCP",
       text: "Expone tu vault a Claude Desktop, Claude Code y cualquier cliente MCP con Streamable HTTP mediante un servidor local.",
       bullets: [
-        "Busca notas, lee su contenido completo, crea notas y reemplaza el cuerpo de una nota",
+        "Notas, carpetas, etiquetas, la papelera, lienzos y bases, con guías de sus formatos para que los agentes los escriban bien",
         "Se ejecuta enteramente en tu máquina — sin ida y vuelta a la nube, sin subir el vault",
-        "Pensado para ser mayormente de lectura: no expone ningún borrado irreversible",
+        "Nada irreversible: borrar lleva a la papelera, y las notas privadas nunca se leen",
       ],
     },
     {

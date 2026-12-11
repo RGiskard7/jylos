@@ -23,7 +23,7 @@ import com.example.jylos.util.AttachmentType;
  * moves are done, from the vault as it is then. Private notes are left as they are.
  *
  * @author Edu Díaz (RGiskard7)
- * @since 2.8.0
+ * @since 2.9.0
  */
 public final class LinkUpdateService {
 

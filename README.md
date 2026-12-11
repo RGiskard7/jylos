@@ -122,7 +122,8 @@ Jylos is a Java 21 + JavaFX 23 desktop application for linked Markdown notes:
 - **Templates**, with optional **Templater** syntax, a **daily note**, and per-vault settings in Preferences → Vault
 - **Shares a vault with Obsidian**: Jylos writes nothing of its own into your notes, keeps properties as they were written, and can take Obsidian's template, daily-note and Templater settings and bookmarks (it only reads `.obsidian`)
 - **Kanban board** stored inside a note, and a distraction-free **focus / writing mode**
-- **Canvas editor**: open and edit Obsidian-compatible `.canvas` files on an infinite, pan/zoom surface — create/move/resize/colour text, link and group nodes, connect and delete edges (with arrowheads), and create new canvases; saves round-trip safely (unknown fields preserved)
+- **Canvas editor**: open and edit Obsidian-compatible `.canvas` files (JSON Canvas 1.0) on an infinite, pan/zoom surface — text, file, link and group cards; edges with no arrow, one or two; cards that show their note (or just a section), PDF, image, another canvas or web page; group background images; bring to front / send to back, convert to note, export as PNG; embed a canvas in a note with `![[Board.canvas]]`; saves round-trip safely (unknown fields preserved)
+- **Bases**: tables, lists and cards of your notes from a base in YAML (a ```` ```base ```` block or a `.base` file, the format of Obsidian bases), with filters, formulas, groups and summaries; `.base` files open in their own tab, where views can be sorted, filtered and edited
 - **Private notes**: optional AES-256 body encryption behind a master password, with per-note or global unlock and delete protection
 - Command palette (`Ctrl+P`) and quick switcher (`Ctrl+O`)
 - External plugins (JARs in `jylos/plugins/`, built from `plugins-source/`) and themes (`themes/` → `jylos/themes/`)
@@ -135,7 +136,7 @@ Jylos is a Java 21 + JavaFX 23 desktop application for linked Markdown notes:
 - Create, edit, save, delete, and restore notes
 - Hierarchical folders and subfolders
 - **Explorer layout**: one tree with folders and notes, read folder by folder as you expand it; a filter that searches names across the whole vault (case and accents ignored), note order by name, edit or creation date, and a button to show the open note in the tree. The notes panel only appears for search and tag results
-- **New tab page** (`Ctrl/Cmd+T`) with new note, new canvas, go to file, graph and Kanban
+- **New tab page** (`Ctrl/Cmd+T`) with new note, new canvas, go to file, graph, Kanban and new base
 - **Workspaces as contexts**: the status bar shows the workspace in use and switches, saves or manages them; the last session (tabs and their back/forward history) comes back on start
 - Tags with assignment/removal workflows (SQLite and vault modes)
 - Favorites and recent notes
@@ -236,7 +237,7 @@ Jylos is a Java 21 + JavaFX 23 desktop application for linked Markdown notes:
 
 - External plugin JARs loaded from `jylos/plugins/` (see `scripts/build-plugins.sh`; bytecode **Java 21**)
 - Plugin manager with **core plugins** (shipped and updated with Jylos, only switched on or off) and **community plugins** (in your plugins folder; restricted mode until you allow them), stable command IDs and a safe load/disable lifecycle
-- Plugin API: command palette, menus, side panels, preview enhancers, **toolbar buttons** and **editor hooks** (`onBeforeTextInsert` / `onBeforeSave` / `onAfterSave`) — see [docs/PLUGINS.md](docs/PLUGINS.md)
+- Plugin API: command palette, menus, side panels, preview enhancers, **toolbar buttons**, **editor hooks** (`onBeforeTextInsert` / `onBeforeSave` / `onAfterSave`), file views, clickable actions, Markdown rendering and MCP tools and resources — see [docs/PLUGINS.md](docs/PLUGINS.md)
 - Built-in **Mermaid** diagram support in preview (plugin source under `plugins-source/`)
 - Theme catalog with external theme discovery and safe fallback
 

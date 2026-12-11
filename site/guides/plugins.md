@@ -58,6 +58,11 @@ A plugin extends `AbstractPlugin` and receives a `PluginContext` exposing these 
 - `registerStatusBarItem(...)` — an item in the status bar, which the plugin keeps and updates.
 - `registerEditorHook(...)` — `onBeforeTextInsert`, `onBeforeSave`, `onAfterSave`.
 - `registerEditorBlockRenderer(...)` — render a fenced block inline in Live Preview.
+- `registerEditorInlineRenderer(...)` — render inline code that starts with a prefix in Live Preview, as Dataview's `` `= …` ``.
+- `registerFileView(...)` — draw a file type that is not a note in its own tab and where a note embeds it, as Bases does with `.base` files.
+- `registerActionHandler(...)` and `actionLink(...)` — make something the plugin draws (a checkbox, a button) clickable in the reading view and Live Preview.
+- `registerMcpResource(...)` — a resource agents can read through the MCP server, such as a guide.
+- `renderMarkdown(...)` — the reading view's HTML for a piece of Markdown written in a note; `getOpenNote()` and `insertText(...)` — the note open in the editor and writing at its cursor; `getNoteService().properties(note)` — a note's properties, without reading the file.
 - Event bus access, themed dialogs, progress dialogs and per-plugin preferences.
 
 Each plugin gets its own classloader with an enforced boundary: it can reach the documented plugin API surface, but requests for other internal `com.example.jylos.*` classes fail fast.

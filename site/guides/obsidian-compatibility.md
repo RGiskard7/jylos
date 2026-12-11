@@ -9,7 +9,8 @@ A Jylos vault is a plain folder of Markdown files, the same as an Obsidian vault
 - **Templates**, with Obsidian's variables (<span v-pre>`{{date:YYYY-MM-DD}}`</span>…) and, if you turn it on, Templater's syntax (`<% tp.date.now() %>`). The daily note is named and placed the same way in both apps. See [Templates and Daily Note](/guides/templates).
 - **Links**: `[[Note]]`, `[[Folder/Note]]`, `[[Note#Heading]]`, `[[Note|text]]`, embeds `![[…]]`, `aliases`, and links inside properties (`up: "[[Index]]"`).
 - **Tags**, written in the text (`#idea`) or in the `tags` property.
-- **Canvas files** (`.canvas`) and attachments.
+- **Canvas files** (`.canvas`, JSON Canvas 1.0) and attachments. A note can embed a canvas with `![[Board.canvas]]`.
+- **Bases**: `.base` files and ```` ```base ```` blocks, with their filters, formulas and table, list and card views. See [Bases](/guides/bases).
 - **The trash**, the `.trash` folder.
 
 ## What each app keeps to itself

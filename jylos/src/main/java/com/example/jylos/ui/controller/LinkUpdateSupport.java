@@ -49,7 +49,7 @@ import javafx.util.Duration;
  * off the interface thread; asking and announcing on it.
  *
  * @author Edu Díaz (RGiskard7)
- * @since 2.8.0
+ * @since 2.9.0
  */
 final class LinkUpdateSupport {
 

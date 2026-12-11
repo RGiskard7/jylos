@@ -4,11 +4,25 @@ The Canvas editor opens and edits Obsidian-compatible `.canvas` files on an infi
 
 ## What you can do
 
-- Create, move, resize and colour text, link and group nodes.
-- Connect and delete edges, with arrowheads.
+- Create, move, resize and colour text, file (a note, an image, a PDF or another canvas), link and group cards.
+- Connect and delete edges. Each edge has the arrows its file says: none, one at the end or one at each end; an edge's menu has **Direction** (*No arrows*, *One way*, *Both ways*).
 - Create new canvases.
 - Select several cards and move, delete, copy and paste them together.
 - See the canvas among the incoming links of the notes its cards show, and in the graph. If you rename or move one of those notes, or a group's background image, Jylos can update the canvas: see [Renaming and moving](/guides/wiki-links#renaming-and-moving).
+
+## What a card shows
+
+A canvas shows everything its file says (JSON Canvas 1.0 format):
+
+- **A note**, rendered. A note card that points to a section (`#Heading`) or a block (`#^id`) shows only that part, with the section's name next to the note's.
+- **Another canvas**, drawn fitted into the card, with its groups, cards, edges and colours.
+- **A PDF**, its first page and how many pages it has.
+- **A web page**: a link card has a **Load page** button that shows the page inside the card. Opening a canvas connects to no website: a page loads only when you ask, and stays loaded while you edit the canvas.
+- **A group's background image**, as the file says: filling the group (`cover`), whole (`ratio`) or tiled (`repeat`).
+
+## Canvases in notes
+
+`![[Board.canvas]]` in a note shows a drawing of the canvas (its groups with their background image, cards, edges, arrows and colours) across the note's width, in the reading view and in Live Preview. An empty, missing or private canvas shows a notice instead, and nothing of what a private canvas holds.
 
 ## Controls
 
@@ -35,6 +49,10 @@ The Canvas editor opens and edits Obsidian-compatible `.canvas` files on an infi
 ## Safety
 
 Saves round-trip safely: unknown fields are preserved, so a canvas produced or edited by another Obsidian-compatible tool stays intact.
+
+## For agents
+
+With the MCP server on, an agent can read a canvas (`read_canvas`), create one (`create_canvas`), add cards and edges (`add_to_canvas`), change a card (`update_canvas_node`) and remove cards and edges (`remove_from_canvas`). The rest of the file stays as it was, a private canvas is neither read nor changed, and a canvas open in the app shows the change at once. See [MCP.md](https://github.com/RGiskard7/jylos/blob/main/docs/MCP.md).
 
 ## Related
 

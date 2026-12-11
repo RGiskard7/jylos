@@ -37,6 +37,18 @@ Los atajos usan `Cmd` en macOS y `Ctrl` en Windows y Linux (mostrados aquí como
 | `Intro` en el árbol Explorador | Abrir la nota seleccionada, o desplegar/plegar la carpeta seleccionada |
 | `Ctrl/Cmd+Intro` en el árbol Explorador | Abrir la nota seleccionada en una pestaña nueva |
 
+## Lienzos
+
+| Atajo | Acción |
+| --- | --- |
+| `Shift+1` | Encajar todas las tarjetas en la vista (mientras se escribe en una tarjeta, escribe `!`) |
+| `Ctrl/Cmd+A` | Seleccionar todas las tarjetas |
+| `Ctrl/Cmd+C`, `X`, `V` | Copiar, cortar y pegar las tarjetas seleccionadas |
+| `Ctrl/Cmd+Z` / `Ctrl/Cmd+Shift+Z` | Deshacer / rehacer |
+| `Supr` o `Retroceso` | Borrar la selección |
+
+Más en la [guía de Canvas](/es/guides/canvas).
+
 ## Búsqueda y comandos
 
 | Atajo | Acción |

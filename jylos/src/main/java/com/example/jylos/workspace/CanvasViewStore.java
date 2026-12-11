@@ -31,7 +31,7 @@ import com.google.gson.JsonParser;
  * read is ignored, and so is any view in it that could not be shown.</p>
  *
  * @author Edu Díaz (RGiskard7)
- * @since 2.8.0
+ * @since 2.9.0
  */
 public final class CanvasViewStore {
 

@@ -24,7 +24,7 @@ import com.example.jylos.util.WikiLinkResolver;
  * Links in code are not links. Pure text work, no storage.
  *
  * @author Edu Díaz (RGiskard7)
- * @since 2.8.0
+ * @since 2.9.0
  */
 public final class LinkUpdates {
 
