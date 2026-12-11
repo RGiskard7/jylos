@@ -348,6 +348,9 @@ public final class CanvasView extends BorderPane {
             } else if (e.isShortcutDown() && code == KeyCode.A) {
                 setSelection(nodeBoxes.keySet());
                 e.consume();
+            } else if (code == KeyCode.DIGIT1 && e.isShiftDown() && !e.isShortcutDown() && !e.isAltDown()) {
+                fitAll();
+                e.consume();
             } else if (code == KeyCode.SPACE) {
                 spaceDown = true;
                 e.consume();
@@ -379,10 +382,7 @@ public final class CanvasView extends BorderPane {
                 e -> zoomAt(ZOOM_STEP, viewport.getWidth() / 2, viewport.getHeight() / 2));
         Button zoomOut = iconButton("fth-zoom-out", tr("canvas.zoom_out", "Zoom out"),
                 e -> zoomAt(1 / ZOOM_STEP, viewport.getWidth() / 2, viewport.getHeight() / 2));
-        Button fit = iconButton("fth-maximize", tr("canvas.fit", "Fit to content"), e -> {
-            fitted = false;
-            fit();
-        });
+        Button fit = iconButton("fth-maximize", tr("canvas.fit", "Fit to content (Shift+1)"), e -> fitAll());
 
         bar.getChildren().addAll(
                 addText,
@@ -3022,6 +3022,12 @@ public final class CanvasView extends BorderPane {
         } finally {
             placing = false;
         }
+    }
+
+    /** Brings every card into view, as large as fits (the toolbar's Fit button, Shift+1). */
+    private void fitAll() {
+        fitted = false;
+        fit();
     }
 
     /** Centres and scales the canvas to fit the viewport. */

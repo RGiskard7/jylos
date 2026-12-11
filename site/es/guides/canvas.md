@@ -13,7 +13,7 @@ El editor Canvas abre y edita ficheros `.canvas` compatibles con Obsidian sobre 
 ## Controles
 
 - **Desplazarse:** rueda del ratón o dos dedos en el trackpad (con Mayús, en horizontal). También arrastrando el fondo con el botón central, o con el izquierdo mientras mantienes Espacio.
-- **Zoom:** Cmd/Ctrl + rueda, pellizcar en el trackpad, o los botones de la barra.
+- **Zoom:** Cmd/Ctrl + rueda, pellizcar en el trackpad, o los botones de la barra. Mayús+1, o el botón de ajustar de la barra, encaja todas las tarjetas en la vista.
 - **Donde se dejó:** un lienzo se abre donde se miró por última vez, con el mismo zoom, también al volver a abrir la app; uno que se abre por primera vez encaja todas sus tarjetas en la vista. Se guarda en este ordenador, no en el archivo `.canvas`.
 - **Seleccionar:** clic en una tarjeta; Mayús+clic o Cmd/Ctrl+clic añade o quita tarjetas; arrastrar sobre el fondo dibuja un recuadro que selecciona las que toca; Cmd/Ctrl+A selecciona todas.
 - **Mover:** arrastra una tarjeta seleccionada y se mueve toda la selección. Las tarjetas se ajustan a la rejilla y se alinean con los bordes y centros de las demás; los dos ajustes se activan o desactivan en el botón de ajustes de la barra y se recuerdan.

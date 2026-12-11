@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static com.example.jylos.tests.FxTestSupport.onFx;
 
 import java.awt.image.BufferedImage;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -28,6 +29,7 @@ import com.example.jylos.tests.FxTestSupport;
 import com.example.jylos.ui.web.HtmlView;
 import com.example.jylos.util.CanvasModel;
 import com.example.jylos.util.CanvasModel.CanvasNode;
+import com.example.jylos.workspace.CanvasViewStore.View;
 
 import javafx.event.Event;
 import javafx.event.EventType;
@@ -230,6 +232,70 @@ class CanvasViewInteractionTest {
         assertTrue(seen.get(0) < -50, "scrolling down moves the canvas up: " + seen);
         assertEquals(0.0, seen.get(1), 1e-6, "without zooming");
         assertNotEquals(0.0, seen.get(2), "Cmd/Ctrl + wheel zooms");
+    }
+
+    @Test
+    void shiftOneFitsTheWholeCanvasInViewAsTheFitButtonDoes() throws Exception {
+        assumeFx();
+        List<Object> seen = onFx(() -> {
+            Fixture f = new Fixture(DOC);
+            f.show();
+            f.scroll(0, 300, true);
+            f.scroll(0, -400, false);
+            View moved = f.view.currentView();
+
+            f.shiftOnly(KeyCode.DIGIT1, "!");
+            View afterShiftOne = f.view.currentView();
+            Bounds seenArea = f.viewport.localToScene(f.viewport.getLayoutBounds());
+            boolean allInView = f.ids().stream().map(f::boxInScene).allMatch(seenArea::contains);
+
+            f.scroll(0, -400, false);
+            View movedAgain = f.view.currentView();
+            f.key(KeyCode.DIGIT1, false);
+            View afterOne = f.view.currentView();
+            f.keyShift(KeyCode.DIGIT1);
+            View afterShortcutShiftOne = f.view.currentView();
+
+            for (Node node : f.view.lookupAll(".button")) {
+                if (node instanceof Button button && button.getTooltip() != null
+                        && "Fit to content (Shift+1)".equals(button.getTooltip().getText())) {
+                    button.fire();
+                }
+            }
+            View fitButton = f.view.currentView();
+            f.close();
+            return List.of(moved.equals(afterShiftOne), allInView, rounded(afterShiftOne).equals(rounded(fitButton)),
+                    afterOne.equals(movedAgain), afterShortcutShiftOne.equals(movedAgain));
+        });
+        assertEquals(List.of(false, true, true, true, true), seen,
+                "[moved stays, all cards in view, as the fit button, plain 1 does nothing, Cmd/Ctrl+Shift+1 neither]");
+    }
+
+    @Test
+    void shiftOneWhileWritingInACardWritesAndLeavesTheViewAlone() throws Exception {
+        assumeFx();
+        List<Object> seen = onFx(() -> {
+            Fixture f = new Fixture(DOC);
+            f.show();
+            f.scroll(0, -400, false);
+            View moved = f.view.currentView();
+            Method edit = CanvasView.class.getDeclaredMethod("editTextNode", String.class);
+            edit.setAccessible(true);
+            edit.invoke(f.view, "a");
+            Node editor = f.view.lookup(".canvas-node-editor");
+            editor.requestFocus();
+            KeyEvent shiftOne = new KeyEvent(KeyEvent.KEY_PRESSED, "!", "!", KeyCode.DIGIT1, true, false, false, false);
+            Event.fireEvent(editor, shiftOne);
+            View after = f.view.currentView();
+            f.close();
+            return List.of(editor != null, after.equals(moved));
+        });
+        assertEquals(List.of(true, true), seen);
+    }
+
+    private static View rounded(View view) {
+        return new View(Math.round(view.x() * 100) / 100.0, Math.round(view.y() * 100) / 100.0,
+                Math.round(view.zoom() * 1000) / 1000.0);
     }
 
     @Test
@@ -893,6 +959,11 @@ class CanvasViewInteractionTest {
 
         List<String> ids() {
             return document.nodes().stream().map(CanvasNode::id).toList();
+        }
+
+        /** {@code code} with Shift alone, as the key gives it ({@code "!"} for Shift+1). */
+        void shiftOnly(KeyCode code, String text) {
+            Event.fireEvent(view, new KeyEvent(KeyEvent.KEY_PRESSED, text, text, code, true, false, false, false));
         }
 
         void keyShift(KeyCode code) {

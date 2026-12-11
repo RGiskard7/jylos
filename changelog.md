@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **Lienzos:** Mayús+1 encaja todas las tarjetas del lienzo en la vista, como el botón **Ajustar al contenido** de la barra, que ahora lo indica. Mientras se escribe en una tarjeta, Mayús+1 escribe «!» como siempre.
 - **Renombrar y mover actualiza los enlaces:** al renombrar o mover una nota, un archivo o una carpeta desde Jylos, un aviso dice en cuántos archivos hay enlaces que llevaban a él y ofrece **Actualizar** o **No actualizar**, con **Recordar la respuesta**. Al actualizar cambian:
   - los `[[enlaces]]`, las incrustaciones `![[…]]` y los enlaces Markdown de todas las notas, también los de las propiedades;
   - en los lienzos, las tarjetas de archivo, el fondo de los grupos y los enlaces de las tarjetas de texto.
